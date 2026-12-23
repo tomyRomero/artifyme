@@ -47,6 +47,7 @@ const ARRIVAL_DELAY_MS = 350;
 // Waits for a pause in typing before searching
 const SEARCH_DELAY_MS = 300;
 const SEARCH_MAX_LENGTH = 100;
+const ROW_GAP = 23;
 
 export default function GalleryScreen() {
   const signedIn = useSession().status === 'signedIn';
@@ -95,7 +96,6 @@ function Gallery() {
     JSON.stringify(filters),
   );
   const painting = useActiveGeneration();
-  const unpainted = useUnpainted();
   const [refreshing, setRefreshing] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -181,26 +181,16 @@ function Gallery() {
   const busy = searching ? null : painting;
   // It leads the drawings, or stands above what is said when there are none
   const leads = busy !== null && (gallery.isSuccess || outdated);
-  // An empty header would still get a gap below it
-  const above = ((searching && outdated) || (unpainted && !searching) || (busy && !leads)) && (
-    <View style={styles.above}>
-      {unpainted && !searching && (
-        <Banner
-          tone="error"
-          message={unpaintedText(unpainted.title, unpainted.error)}
-          action={{
-            label: 'Open it',
-            onPress: () =>
-              router.push(
-                unpainted.artworkId ? { pathname: '/studio', params: { artwork: unpainted.artworkId } } : '/studio',
-              ),
-          }}
-          dismiss={{ label: 'Close', onPress: unpainted.dismiss }}
-        />
+  const above = (
+    <>
+      {!searching && <Unpainted />}
+      {searching && outdated && <View style={styles.above}>{tryAgain}</View>}
+      {busy && !leads && (
+        <View style={styles.above}>
+          <BusyPair generation={busy} width={pairWidth} />
+        </View>
       )}
-      {searching && tryAgain}
-      {busy && <BusyPair generation={busy} width={pairWidth} />}
-    </View>
+    </>
   );
 
   const empty = loading ? (
@@ -262,7 +252,8 @@ function Gallery() {
           { paddingTop: searching ? 24 : 16, paddingBottom: bottom },
         ]}
         style={styles.list}
-        ListHeaderComponent={above || null}
+        ListHeaderComponent={above}
+        ListHeaderComponentStyle={styles.listHeader}
         ListEmptyComponent={empty}
         ListFooterComponent={
           gallery.isFetchingNextPage ? (
@@ -287,6 +278,29 @@ function Gallery() {
         </View>
       )}
     </Screen>
+  );
+}
+
+// Apart from the gallery, which would render with every stroke that is drawn
+function Unpainted() {
+  const unpainted = useUnpainted();
+  if (!unpainted) {
+    return null;
+  }
+  const { artworkId, title, error, dismiss } = unpainted;
+
+  return (
+    <View style={styles.above}>
+      <Banner
+        tone="error"
+        message={unpaintedText(title, error)}
+        action={{
+          label: 'Open it',
+          onPress: () => router.push(artworkId ? { pathname: '/studio', params: { artwork: artworkId } } : '/studio'),
+        }}
+        dismiss={{ label: 'Close', onPress: dismiss }}
+      />
+    </View>
   );
 }
 
@@ -369,10 +383,14 @@ const styles = StyleSheet.create({
   content: {
     alignSelf: 'center',
     flexGrow: 1,
-    gap: 23,
+    gap: ROW_GAP,
+  },
+  // The list leaves a gap below its header even when the header is empty
+  listHeader: {
+    marginBottom: -ROW_GAP,
   },
   above: {
-    gap: 23,
+    marginBottom: ROW_GAP,
   },
   header: {
     alignSelf: 'center',
