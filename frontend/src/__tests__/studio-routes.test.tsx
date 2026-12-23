@@ -77,13 +77,15 @@ async function open(initialUrl: string) {
   return { path: () => app.getPathnameWithParams() };
 }
 
-// Keeps the app waiting to hear whether a painting is running, until the answer is let go
+// Keeps the studio waiting to hear whether a painting is running, until the answer is let go
 function holdActive() {
   let answer = () => {};
   const held = new Promise<void>((resolve) => (answer = resolve));
   const respond = api.fetch.getMockImplementation()!;
+  let asked = false;
   api.fetch.mockImplementation(async (url, init) => {
-    if (url.endsWith('/active')) {
+    if (url.endsWith('/active') && !asked) {
+      asked = true;
       await held;
     }
     return respond(url, init);

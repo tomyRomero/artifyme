@@ -281,7 +281,8 @@ export interface Drawing {
   start: (paths?: Stroke[], words?: Words) => void;
   send: (paths: Stroke[], words: Words) => void;
   started: (generationId: string) => void;
-  failed: (error: GenerationError) => void;
+  // Without an error it's kept, and nothing is said
+  failed: (error: GenerationError | null) => void;
   leave: () => void;
 }
 
@@ -306,7 +307,7 @@ export function useDrawing(id: string = NEW_DRAWING): Drawing {
       start: (paths: Stroke[] = NO_STROKES, words: Words = NO_WORDS) => dispatch({ type: 'start', id, paths, words }),
       send: (paths: Stroke[], words: Words) => dispatch({ type: 'send', id, paths, words }),
       started: (generationId: string) => dispatch({ type: 'started', id, generationId }),
-      failed: (error: GenerationError) => dispatch({ type: 'failed', id, error }),
+      failed: (error: GenerationError | null) => dispatch({ type: 'failed', id, error }),
       leave: () => dispatch({ type: 'leave', id }),
     }),
     [dispatch, id],

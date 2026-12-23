@@ -1,14 +1,15 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import React from 'react';
 import { AccessibilityInfo, Alert } from 'react-native';
-import { focusManager } from '@tanstack/react-query';
+import { focusManager, type QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
 import GenerationScreen from '@/app/studio/generation';
+import { generationKeys } from '@/hooks/use-generation-flow';
 import type { Studio } from '@/lib/studio';
 import { session } from '@/lib/session';
-import { fakeResponse, fakeTokens, setUpNotifications, storedValue } from '@/test-utils';
+import { fakeResponse, fakeTokens, setUpNotifications, storedValue, testQueryClient } from '@/test-utils';
 import { goBack } from '@/test-utils/router';
 import { couch, fakeStudioApi, generation, line, renderInStudio } from '@/test-utils/studio';
 
@@ -16,6 +17,7 @@ jest.mock('expo-router', () => require('@/test-utils/router').expoRouter);
 
 let api: ReturnType<typeof fakeStudioApi>;
 let studio: () => Studio;
+let queryClient: QueryClient;
 const announce = jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
 
 // Polls are a second apart, longer than waitFor's default timeout
@@ -39,7 +41,8 @@ afterEach(() => {
 });
 
 async function send() {
-  studio = await renderInStudio(<GenerationScreen />);
+  queryClient = testQueryClient();
+  studio = await renderInStudio(<GenerationScreen />, undefined, queryClient);
   await act(async () => {
     studio().drawing.draw(line('#FF0000'));
     studio().setWords({ description: 'a comfy couch', title: 'Comfy couch', style: null });
@@ -245,6 +248,59 @@ describe('leaving the redraw of an artwork', () => {
 
     expect(goBack).toHaveBeenCalled();
     expect(ask).not.toHaveBeenCalled();
+  });
+});
+
+describe('when the sketch may not have arrived', () => {
+  const lost = () => new TypeError('Network request failed');
+
+  it('leaves the painting of another device alone, and tries again as a new drawing', async () => {
+    api.refuseStart = fakeResponse(409, { title: 'A generation is already in progress.' });
+    await send();
+    expect(await screen.findByText('Another one is being colored in')).toBeTruthy();
+
+    api.active = generation({ id: 'g9', status: 'running' });
+    await act(async () => queryClient.refetchQueries({ queryKey: generationKeys.active }));
+    await act(async () => jest.advanceTimersByTime(1000));
+    api.active = generation({ id: 'g9', status: 'succeeded', artworkId: 'a9' });
+    await act(async () => jest.advanceTimersByTime(2000));
+    await act(async () => jest.advanceTimersByTime(1000));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Try again' }));
+
+    await waitFor(() => expect(api.started).toHaveLength(1));
+    expect(api.started[0]).toMatchObject({ title: 'Comfy couch' });
+    expect(api.started[0].artworkId).toBeUndefined();
+  });
+
+  it('follows a redraw that arrived though the answer was lost', async () => {
+    api.artwork = couch;
+    studio = await renderInStudio(<GenerationScreen />, 'a1');
+    await waitFor(() => expect(studio().drawing.paths).toEqual(couch.paths));
+    await act(async () => studio().drawing.draw(line('#FF0000')));
+    api.refuseStart = lost();
+    api.active = generation({ status: 'running', step: 3, artworkId: 'a1' });
+
+    await act(async () => studio().generate('data:image/png;base64,AAAA'));
+
+    expect(await screen.findByText('Step 3 of 25')).toBeTruthy();
+    api.active = generation({ status: 'succeeded', step: 25, artworkId: 'a1' });
+    await waitFor(() => expect(screen.getByText('Saved in My drawings')).toBeTruthy(), nextPoll);
+    expect(studio().drawing.changed).toBe(false);
+  });
+
+  it('keeps a new drawing whose answer was lost, since the painting can be another one', async () => {
+    api.artwork = couch;
+    api.refuseStart = lost();
+    studio = await renderInStudio(<GenerationScreen />);
+    await act(async () => studio().drawing.draw(line('#FF0000')));
+    api.active = generation({ status: 'running', step: 3 });
+
+    await act(async () => studio().generate('data:image/png;base64,AAAA'));
+
+    expect(await screen.findByText('Step 3 of 25')).toBeTruthy();
+    api.active = generation({ status: 'succeeded', step: 25, artworkId: 'a1' });
+    await waitFor(() => expect(screen.getByText('Saved in My drawings')).toBeTruthy(), nextPoll);
+    expect(studio().drawing.paths).toEqual([line('#FF0000')]);
   });
 });
 

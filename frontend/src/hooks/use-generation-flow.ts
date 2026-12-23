@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { getArtwork } from '@/api/artworks';
 import { cancelGeneration, getActiveGeneration, getGeneration, isInProgress, startGeneration } from '@/api/generations';
+import { ApiError } from '@/api/client';
 import type { Generation, GenerationRequest } from '@/api/types';
 import { useSession } from '@/lib/session';
 import { artworkKeys } from './use-artworks';
@@ -19,7 +20,8 @@ export const generationKeys = {
 };
 
 interface StartCallbacks {
-  onStarted?: (generation: Generation) => void;
+  // Not certain when the answer was lost and a new painting is running, which another device can have started
+  onStarted?: (generation: Generation, certain: boolean) => void;
   onError?: (error: unknown) => void;
 }
 
@@ -50,9 +52,11 @@ export function useGenerationFlow(artworkId?: string): GenerationFlow {
     ...EVEN_OFFLINE,
   });
 
-  // Only pick up this screen's own generation; a new drawing has no artworkId yet
+  // Only pick up this screen's own generation; a new drawing has no artworkId yet.
+  // Once something was sent from here, whatever else is running isn't it.
+  const [sentOne, setSentOne] = useState(false);
   const found = active.data;
-  if (id === null && found && (found.artworkId ?? undefined) === artworkId) {
+  if (id === null && !sentOne && found && (found.artworkId ?? undefined) === artworkId) {
     setId(found.id);
   }
 
@@ -83,13 +87,13 @@ export function useGenerationFlow(artworkId?: string): GenerationFlow {
   const starting = useMutation({
     ...EVEN_OFFLINE,
     // Callbacks given to `mutate` are lost when the studio is closed first
-    mutationFn: ({ request }: { request: GenerationRequest } & StartCallbacks) => startGeneration(request),
+    mutationFn: ({ request }: { request: GenerationRequest } & StartCallbacks) => startOrFind(request),
     onError: (error, { onError }) => onError?.(error),
-    onSuccess: (started, { onStarted }) => {
+    onSuccess: ({ started, certain }, { onStarted }) => {
       queryClient.setQueryData(generationKeys.detail(started.id), started);
       queryClient.setQueryData(generationKeys.active, started);
       setId(started.id);
-      onStarted?.(started);
+      onStarted?.(started, certain);
     },
   });
 
@@ -104,7 +108,10 @@ export function useGenerationFlow(artworkId?: string): GenerationFlow {
     lastPreview: generation !== null && seen?.id === generation.id ? seen.preview : null,
     isChecking: status === 'loading' || (signedIn && id === null && active.isPending),
     pollFailed: followed.isError,
-    start: (request, callbacks) => starting.mutate({ request, ...callbacks }),
+    start: (request, callbacks) => {
+      setSentOne(true);
+      starting.mutate({ request, ...callbacks });
+    },
     isStarting: starting.isPending,
     cancel: (callbacks) => {
       if (id !== null) {
@@ -118,6 +125,20 @@ export function useGenerationFlow(artworkId?: string): GenerationFlow {
       cancelling.reset();
     },
   };
+}
+
+async function startOrFind(request: GenerationRequest): Promise<{ started: Generation; certain: boolean }> {
+  try {
+    return { started: await startGeneration(request), certain: true };
+  } catch (error) {
+    // Without an answer, it may have arrived all the same
+    const unanswered = error instanceof ApiError && error.status === 0;
+    const running = unanswered ? await getActiveGeneration().catch(() => null) : null;
+    if (running && (running.artworkId ?? undefined) === request.artworkId) {
+      return { started: running, certain: running.artworkId !== null };
+    }
+    throw error;
+  }
 }
 
 function generationQuery(queryClient: QueryClient, id: string | null) {

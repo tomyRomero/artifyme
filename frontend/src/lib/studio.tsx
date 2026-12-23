@@ -80,7 +80,7 @@ export function StudioProvider({ artworkId, children }: StudioProviderProps) {
     setStartError(null);
     flow.reset();
     flow.start(request, {
-      onStarted: ({ id }) => drawing.started(id),
+      onStarted: ({ id }, certain) => (certain ? drawing.started(id) : drawing.failed(null)),
       onError: (error) => {
         drawing.failed('generation_failed');
         setStartError(error);
@@ -114,8 +114,7 @@ export function StudioProvider({ artworkId, children }: StudioProviderProps) {
       }),
     sendAgain: () => {
       if (sent) {
-        // Redraws the artwork just made, instead of making a second one
-        send({ ...sent, artworkId: flow.generation?.artworkId ?? sent.artworkId });
+        send(sent);
       }
     },
   };
