@@ -81,7 +81,7 @@ public class ImageStorageUnavailableTests : IClassFixture<ImageStorageUnavailabl
     {
         Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
         var problem = await response.ReadJsonAsync();
-        Assert.Equal("Images are unavailable: the server's image storage isn't set up.", problem.GetProperty("title").GetString());
+        Assert.Equal("Images are unavailable: the server’s image storage isn’t set up.", problem.GetProperty("title").GetString());
         Assert.Equal(ImageStorageUnavailableHandler.Code, problem.GetProperty("code").GetString());
     }
 

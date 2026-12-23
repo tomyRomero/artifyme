@@ -23,7 +23,7 @@ public class GenerationNotifier
 
     // A new drawing is still in the studio as a draft; a tap goes back to it
     public Task ArtworkFailedAsync(Generation generation) =>
-        SendAsync(generation, "Your artwork wasn't made", FailureMessage(generation.Error),
+        SendAsync(generation, "Your artwork wasn’t made", FailureMessage(generation.Error),
             generation.ArtworkId is null ? "/studio" : $"/artwork/{generation.ArtworkId}");
 
     private static string FailureMessage(GenerationError? error) => error switch

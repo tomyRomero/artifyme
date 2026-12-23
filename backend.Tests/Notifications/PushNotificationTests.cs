@@ -102,7 +102,7 @@ public class PushNotificationTests : IClassFixture<ApiFactory>
         await _factory.ProcessGenerationsAsync();
 
         var message = Assert.Single(Push.SentTo("ExponentPushToken[failed-1]"));
-        Assert.Equal("Your artwork wasn't made", message.Title);
+        Assert.Equal("Your artwork wasn’t made", message.Title);
         Assert.Equal("The safety filter stopped this one. Try again, or change the words.", message.Body);
         Assert.Equal("/studio", message.Url);
     }

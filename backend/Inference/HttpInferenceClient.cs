@@ -30,7 +30,7 @@ public class HttpInferenceClient : IInferenceClient
             case HttpStatusCode.TooManyRequests:
                 throw new InferenceBusyException(response.Headers.RetryAfter?.Delta ?? TimeSpan.FromSeconds(30));
             case HttpStatusCode.BadRequest:
-                throw new InferenceRejectedException(await ReadDetailAsync(response, cancellationToken) ?? "The sketch couldn't be read.");
+                throw new InferenceRejectedException(await ReadDetailAsync(response, cancellationToken) ?? "The sketch couldn’t be read.");
             default:
                 throw Unexpected(response);
         }

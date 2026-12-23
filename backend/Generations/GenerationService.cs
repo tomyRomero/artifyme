@@ -39,7 +39,7 @@ public class GenerationService
             throw new InvalidArtworkException($"The sketch must be at most {ArtworkLimits.MaxSketchBytes / 1024 / 1024} MB.");
         Strokes.EnsureValid(request.Paths);
         var style = request.Style is null ? null : Styles.Find(request.Style)
-            ?? throw new InvalidArtworkException($"There's no style called \"{request.Style}\".");
+            ?? throw new InvalidArtworkException($"There’s no style called \"{request.Style}\".");
 
         var redrawn = request.ArtworkId is null ? null : await _artworks.FindByIdAsync(request.ArtworkId, ownerId);
         if (request.ArtworkId is not null && redrawn is null)
@@ -114,7 +114,7 @@ public class GenerationService
         if (await WaitForDailyLimitAsync(_settings.DailyLimitPerPerson, ownerId) is { } wait)
         {
             throw new DailyLimitReachedException(
-                $"You've had {_settings.DailyLimitPerPerson} paintings in the last 24 hours. You can start another in {InWords(wait)}.", wait);
+                $"You’ve had {_settings.DailyLimitPerPerson} paintings in the last 24 hours. You can start another in {InWords(wait)}.", wait);
         }
         if (await WaitForDailyLimitAsync(_settings.DailyLimit) is { } waitForAll)
         {

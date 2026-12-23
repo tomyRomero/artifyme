@@ -392,7 +392,7 @@ public sealed class GenerationSendingTests : IDisposable
     {
         var generation = await GenerationAsync(client, id);
         Assert.Equal(("failed", error), (generation.GetProperty("status").GetString(), generation.GetProperty("error").GetString()));
-        Assert.Equal("Your artwork wasn't made", Assert.Single(_factory.Push.SentTo(PhoneToken)).Title);
+        Assert.Equal("Your artwork wasn’t made", Assert.Single(_factory.Push.SentTo(PhoneToken)).Title);
         Assert.Empty(_factory.R2.Keys);
         Assert.Empty(await GalleryAsync(client));
 

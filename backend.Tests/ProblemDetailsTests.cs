@@ -27,7 +27,7 @@ public class ProblemDetailsTests : IClassFixture<ApiFactory>
     {
         var client = await _factory.CreateSignedInClientAsync($"missing.{url.Length}@example.com");
 
-        await AssertProblemAsync(await client.GetAsync(url), HttpStatusCode.NotFound, "That couldn't be found.");
+        await AssertProblemAsync(await client.GetAsync(url), HttpStatusCode.NotFound, "That couldn’t be found.");
     }
 
     [Fact]

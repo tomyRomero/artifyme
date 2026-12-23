@@ -29,7 +29,7 @@ public sealed class DailyLimitTests : IDisposable
         var response = await StartAsync(client);
 
         await AssertRefusedAsync(response, TimeSpan.FromHours(3.5),
-            "You've had 2 paintings in the last 24 hours. You can start another in 4 hours.");
+            "You’ve had 2 paintings in the last 24 hours. You can start another in 4 hours.");
         Assert.Empty(_factory.R2.Keys);
         // Someone else still can
         Assert.Equal(HttpStatusCode.Accepted, (await StartAsync(await api.CreateSignedInClientAsync("other@example.com"))).StatusCode);

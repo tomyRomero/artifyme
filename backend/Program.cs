@@ -81,7 +81,7 @@ builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = 
         problem.Title = status switch
         {
             StatusCodes.Status401Unauthorized => "Your session has ended. Sign in again.",
-            StatusCodes.Status404NotFound => "That couldn't be found.",
+            StatusCodes.Status404NotFound => "That couldn’t be found.",
             StatusCodes.Status429TooManyRequests => "Too many attempts. Wait a minute and try again.",
             _ => problem.Title,
         };
