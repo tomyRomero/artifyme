@@ -9,12 +9,13 @@ import StudioLayout from '@/app/studio/_layout';
 import CanvasScreen from '@/app/studio';
 import DescribeScreen from '@/app/studio/describe';
 import GenerationScreen from '@/app/studio/generation';
+import { generationKeys } from '@/hooks/use-generation-flow';
 import { BrushProvider } from '@/lib/brush';
 import { DrawingProvider } from '@/lib/drawing';
 import { PreferencesProvider } from '@/lib/preferences';
 import { session } from '@/lib/session';
 import { fakeTokens, testQueryClient } from '@/test-utils';
-import { fakeStudioApi, generation } from '@/test-utils/studio';
+import { couch, fakeStudioApi, generation } from '@/test-utils/studio';
 
 // The studio's screens with the real router
 
@@ -64,10 +65,30 @@ async function open(initialUrl: string) {
     { initialUrl },
   );
   await app;
-  return { path: () => app.getPathname() };
+  return { path: () => app.getPathnameWithParams() };
 }
 
 describe('a painting still running from before', () => {
+  it('opens at once when the gallery already knows of it', async () => {
+    api.active = generation({ status: 'running', step: 5 });
+    queryClient.setQueryData(generationKeys.active, api.active);
+    const { path } = await open('/');
+
+    await act(async () => router.push('/studio'));
+
+    expect(await screen.findByText('Painting… 5 of 25')).toBeTruthy();
+    expect(path()).toBe('/studio/generation');
+  });
+
+  it('opens for the redraw of an artwork, once the artwork is loaded', async () => {
+    api.artwork = couch;
+    api.active = generation({ status: 'running', step: 5, artworkId: 'a1' });
+    const { path } = await open('/studio?artwork=a1');
+
+    expect(await screen.findByText('Painting… 5 of 25')).toBeTruthy();
+    expect(path()).toBe('/studio/generation');
+  });
+
   it('opens in the studio beneath the colors, not in a second studio', async () => {
     let answer = () => {};
     const held = new Promise<void>((resolve) => (answer = resolve));

@@ -136,7 +136,9 @@ export function useOpenPainting(): void {
   const open = useEffectEvent(() => navigation.navigate('generation'));
   useEffect(() => {
     if (reason) {
-      open();
+      // The navigator drops what a screen opens while it is still mounting
+      const timer = setTimeout(() => open(), 0);
+      return () => clearTimeout(timer);
     }
   }, [reason]);
 }
