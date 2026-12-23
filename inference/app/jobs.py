@@ -41,6 +41,7 @@ class QueueFull(Exception):
 class Job:
     id: str
     prompt: str
+    style: str
     seed: int
     sketch: Image.Image | None
     status: JobStatus = JobStatus.QUEUED
@@ -78,7 +79,7 @@ class JobQueue:
             self._work_available.notify()
         self._worker.join(timeout=5)
 
-    def submit(self, job_id: str, sketch: Image.Image, prompt: str, seed: int | None = None) -> Job:
+    def submit(self, job_id: str, sketch: Image.Image, prompt: str, style: str = "", seed: int | None = None) -> Job:
         """Queues a job, or returns the one already known by this id, so a caller can safely send it again."""
         with self._lock:
             self._forget_expired()
@@ -86,7 +87,7 @@ class JobQueue:
                 return known
             if len(self._waiting) >= self._max_waiting:
                 raise QueueFull()
-            job = Job(job_id, prompt, seed if seed is not None else random.randrange(2**32), sketch)
+            job = Job(job_id, prompt, style, seed if seed is not None else random.randrange(2**32), sketch)
             self._jobs[job_id] = job
             self._waiting.append(job)
             self._work_available.notify()
@@ -141,7 +142,7 @@ class JobQueue:
                 raise Cancelled()
 
         try:
-            image = self._generator.generate(job.sketch, job.prompt, job.seed, self._steps, on_step)
+            image = self._generator.generate(job.sketch, job.prompt, job.style, job.seed, self._steps, on_step)
             job.image, job.thumbnail = encode_outputs(image)
             job.outline = encode_outline(job.sketch)
             outcome, error = JobStatus.SUCCEEDED, None

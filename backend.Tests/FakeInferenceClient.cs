@@ -28,6 +28,7 @@ public class FakeInferenceClient : IInferenceClient
 
     public Guid? LastJobId { get; private set; }
     public string? LastPrompt { get; private set; }
+    public string? LastStyle { get; private set; }
     public long? LastSeed { get; private set; }
     public byte[]? LastSketch { get; private set; }
     public ConcurrentBag<Guid> CancelRequests { get; } = [];
@@ -35,7 +36,8 @@ public class FakeInferenceClient : IInferenceClient
     // Every attempt to send, whether or not it arrived
     public ConcurrentQueue<Guid> SubmitRequests { get; } = [];
 
-    public async Task<InferenceJob> SubmitAsync(Guid id, byte[] sketch, string prompt, long? seed, CancellationToken cancellationToken = default)
+    public async Task<InferenceJob> SubmitAsync(Guid id, byte[] sketch, string prompt, string? style, long? seed,
+        CancellationToken cancellationToken = default)
     {
         SubmitRequests.Enqueue(id);
         ThrowIfUnreachable();
@@ -50,7 +52,7 @@ public class FakeInferenceClient : IInferenceClient
             await during();
         }
 
-        (LastJobId, LastPrompt, LastSeed, LastSketch) = (id, prompt, seed, sketch);
+        (LastJobId, LastPrompt, LastStyle, LastSeed, LastSketch) = (id, prompt, style, seed, sketch);
         var job = _jobs.GetOrAdd(id, new InferenceJob
         { Id = id, Status = InferenceJobStatus.Queued, Position = 0, Seed = seed ?? 1234 });
         if (LoseNextAnswer)

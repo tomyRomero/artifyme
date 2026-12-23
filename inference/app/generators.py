@@ -37,7 +37,9 @@ class Generator(Protocol):
     description: str
     device: str
 
-    def generate(self, sketch: Image.Image, prompt: str, seed: int, steps: int, on_step: OnStep) -> Image.Image: ...
+    def generate(
+        self, sketch: Image.Image, prompt: str, style: str, seed: int, steps: int, on_step: OnStep
+    ) -> Image.Image: ...
 
 
 class MockGenerator:
@@ -52,8 +54,10 @@ class MockGenerator:
     def __init__(self, step_delay: float = 0.3):
         self._step_delay = step_delay
 
-    def generate(self, sketch: Image.Image, prompt: str, seed: int, steps: int, on_step: OnStep) -> Image.Image:
-        rng = random.Random(f"{prompt}|{seed}")
+    def generate(
+        self, sketch: Image.Image, prompt: str, style: str, seed: int, steps: int, on_step: OnStep
+    ) -> Image.Image:
+        rng = random.Random(f"{prompt}|{style}|{seed}")
         image = self._paint(sketch, rng)
         noise = Image.effect_noise(sketch.size, 64).convert("RGB")
         for step in range(1, steps + 1):
@@ -120,14 +124,21 @@ class ControlNetGenerator:
             return "mps"
         return "cpu"
 
-    def generate(self, sketch: Image.Image, prompt: str, seed: int, steps: int, on_step: OnStep) -> Image.Image:
+    def generate(
+        self, sketch: Image.Image, prompt: str, style: str, seed: int, steps: int, on_step: OnStep
+    ) -> Image.Image:
+        tokenizer = self._pipe.tokenizer
+
+        def count_tokens(text):
+            return len(tokenizer(text, verbose=False).input_ids)
+
         def callback(pipe, step_index, timestep, callback_kwargs):
             on_step(step_index + 1, steps, latent_preview(callback_kwargs["latents"]))
             return callback_kwargs
 
         try:
             result = self._pipe(
-                prompt=prompt,
+                prompt=fit_prompt(prompt, style, tokenizer.model_max_length, count_tokens),
                 negative_prompt=self.NEGATIVE_PROMPT,
                 image=scribble_control(sketch),
                 width=WIDTH,
@@ -145,6 +156,18 @@ class ControlNetGenerator:
         if result.nsfw_content_detected and any(result.nsfw_content_detected):
             raise ContentFiltered()
         return result.images[0]
+
+
+def fit_prompt(prompt: str, style: str, max_tokens: int, count_tokens: Callable[[str], int]) -> str:
+    """The prompt and then the style. The model stops reading at max_tokens, and a long prompt loses its
+    last words rather than the style."""
+    if not style:
+        return prompt
+    while count_tokens(f"{prompt}, {style}") > max_tokens and prompt:
+        words = prompt.rsplit(maxsplit=1)
+        # Some languages have no spaces to cut at
+        prompt = words[0] if len(words) > 1 else prompt[:-1]
+    return f"{prompt}, {style}"
 
 
 def latent_preview(latents) -> Image.Image:

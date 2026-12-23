@@ -41,7 +41,8 @@ class GatedGenerator:
         for _ in range(steps):
             self._gate.release()
 
-    def generate(self, sketch, prompt, seed, steps, on_step):
+    def generate(self, sketch, prompt, style, seed, steps, on_step):
+        self.prompt, self.style = prompt, style
         self.started.set()
         for step in range(1, steps + 1):
             self._gate.acquire(timeout=5)
@@ -57,7 +58,7 @@ class FailingGenerator:
     def __init__(self, error: Exception):
         self._error = error
 
-    def generate(self, sketch, prompt, seed, steps, on_step):
+    def generate(self, sketch, prompt, style, seed, steps, on_step):
         raise self._error
 
 

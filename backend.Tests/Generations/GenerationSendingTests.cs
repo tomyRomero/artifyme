@@ -101,11 +101,11 @@ public sealed class GenerationSendingTests : IDisposable
     public async Task A_job_the_service_forgot_is_sent_again_with_the_same_sketch_words_and_seed()
     {
         var client = await SignedInAsync();
-        var id = await client.StartGenerationAsync();
+        var id = await client.StartGenerationAsync(style: "oil");
         await WorkAsync();
         Inference.Run(Guid.Parse(id), step: 9);
         await WorkAsync();
-        var (prompt, seed, sketch) = (Inference.LastPrompt, Inference.LastSeed, Inference.LastSketch);
+        var (prompt, style, seed, sketch) = (Inference.LastPrompt, Inference.LastStyle, Inference.LastSeed, Inference.LastSketch);
 
         Inference.Forget(Guid.Parse(id));
         await WorkAsync();
@@ -114,7 +114,7 @@ public sealed class GenerationSendingTests : IDisposable
 
         Assert.Equal(2, Inference.SubmitRequests.Count);
         Assert.NotNull(seed);
-        Assert.Equal((prompt, seed), (Inference.LastPrompt, Inference.LastSeed));
+        Assert.Equal((prompt, style, seed), (Inference.LastPrompt, Inference.LastStyle, Inference.LastSeed));
         Assert.Equal(sketch, Inference.LastSketch);
         await FinishAsync(id);
         await AssertPaintedOnceAsync(client, id);
@@ -168,8 +168,6 @@ public sealed class GenerationSendingTests : IDisposable
         Inference.Forget(Guid.Parse(id));
         await WorkAsync(after: TimeSpan.FromDays(1));
         await WorkAsync(after: TimeSpan.FromSeconds(2));
-        Inference.Run(Guid.Parse(id), step: 3);
-        await WorkAsync();
         await FinishAsync(id);
         await AssertPaintedOnceAsync(client, id);
     }

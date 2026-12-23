@@ -56,6 +56,16 @@ def test_a_sketch_goes_in_and_a_portrait_webp_image_and_thumbnail_come_out():
     assert (job["model"], job["device"], job["preview"]) == ("Mock generator (no model)", "cpu", None)
 
 
+def test_the_words_and_the_style_reach_the_generator_apart():
+    generator = GatedGenerator()
+    with client_for(generator) as client:
+        submit(client, {"sketch": sketch_data_uri(), "prompt": "a couch", "style": "oil painting"})
+        generator.started.wait(timeout=5)
+        generator.release(3)
+
+    assert (generator.prompt, generator.style) == ("a couch", "oil painting")
+
+
 def test_a_running_job_shows_a_preview_of_its_latest_step():
     generator = GatedGenerator()
     with client_for(generator) as client:

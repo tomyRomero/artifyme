@@ -26,6 +26,7 @@ MAX_BODY_BYTES = 10 * 1024 * 1024
 class JobRequest(BaseModel):
     sketch: str = Field(min_length=1, description="Base64 PNG, JPEG or WebP, optionally as a data: URI")
     prompt: str = Field(min_length=1, max_length=1000)
+    style: str = Field(default="", max_length=200, description="Words that end the prompt, however long it is")
     seed: int | None = Field(default=None, ge=0, lt=2**32)
 
 
@@ -103,7 +104,7 @@ def create_app(settings: Settings | None = None, generator: Generator | None = N
         except InvalidImage as error:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, str(error)) from error
         try:
-            return queue.submit(job_id, sketch, body.prompt, body.seed)
+            return queue.submit(job_id, sketch, body.prompt, body.style, body.seed)
         except QueueFull as error:
             raise HTTPException(
                 status.HTTP_429_TOO_MANY_REQUESTS,

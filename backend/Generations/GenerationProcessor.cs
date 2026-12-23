@@ -73,7 +73,8 @@ public class GenerationProcessor
                 await FinishAsync(generation, GenerationStatus.Failed, GenerationError.GenerationFailed);
                 return;
             }
-            await _inference.SubmitAsync(generation.Id, sketch, generation.Prompt, generation.Seed, cancellationToken);
+            await _inference.SubmitAsync(generation.Id, sketch, generation.Description, Styles.Find(generation.Style)?.Words,
+                generation.Seed, cancellationToken);
         }
         catch (InferenceRejectedException e)
         {

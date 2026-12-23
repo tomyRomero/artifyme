@@ -121,18 +121,19 @@ public class GenerationTests : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task A_style_adds_its_words_to_the_prompt_and_is_kept_on_the_artwork()
+    public async Task A_style_is_sent_beside_the_words_and_kept_on_the_artwork()
     {
         var client = await _factory.CreateSignedInClientAsync("gen.style@example.com");
         var id = await StartAsync(client, NewGeneration(style: "watercolor"));
         Inference.Succeed(Inference.LastJobId!.Value);
         await _factory.ProcessGenerationsAsync();
 
-        Assert.Equal("a comfy red couch, watercolor painting, soft washes, paper texture", Inference.LastPrompt);
+        Assert.Equal(("a comfy red couch", "watercolor painting, soft washes, paper texture"), (Inference.LastPrompt, Inference.LastStyle));
         var artwork = await ArtworkOfAsync(client, id);
         Assert.Equal("watercolor", artwork.GetProperty("style").GetString());
         Assert.Equal("a comfy red couch", artwork.GetProperty("description").GetString());
-        Assert.Equal(Inference.LastPrompt, artwork.GetProperty("howItWasMade").GetProperty("prompt").GetString());
+        Assert.Equal("a comfy red couch, watercolor painting, soft washes, paper texture",
+            artwork.GetProperty("howItWasMade").GetProperty("prompt").GetString());
     }
 
     [Fact]

@@ -17,9 +17,10 @@ public class HttpInferenceClient : IInferenceClient
 
     public HttpInferenceClient(HttpClient http) => _http = http;
 
-    public async Task<InferenceJob> SubmitAsync(Guid id, byte[] sketch, string prompt, long? seed, CancellationToken cancellationToken = default)
+    public async Task<InferenceJob> SubmitAsync(Guid id, byte[] sketch, string prompt, string? style, long? seed,
+        CancellationToken cancellationToken = default)
     {
-        var body = new { Sketch = Convert.ToBase64String(sketch), Prompt = prompt, Seed = seed };
+        var body = new { Sketch = Convert.ToBase64String(sketch), Prompt = prompt, Style = style ?? "", Seed = seed };
         using var response = await SendAsync(() => _http.PutAsJsonAsync(JobPath(id), body, Json, cancellationToken), cancellationToken);
 
         switch (response.StatusCode)

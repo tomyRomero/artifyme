@@ -27,7 +27,7 @@ public class Generation
     [StringLength(32)]
     public string? Style { get; set; }
 
-    // What the model reads: the description and the style's words
+    // The description and the style's words, as the artwork's "how it was made" shows them
     [Required]
     [StringLength(1000)]
     public string Prompt { get; set; } = string.Empty;

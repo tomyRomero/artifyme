@@ -17,18 +17,19 @@ public class InferenceClientTests
         """;
 
     [Fact]
-    public async Task Submitting_sends_the_sketch_prompt_and_seed_under_the_jobs_id_and_reads_the_queued_job()
+    public async Task Submitting_sends_the_sketch_prompt_style_and_seed_under_the_jobs_id_and_reads_the_queued_job()
     {
         var service = new StubHttpHandler(_ => Json(HttpStatusCode.Accepted, QueuedJob));
         var client = Client(service);
 
-        var job = await client.SubmitAsync(JobId, [1, 2, 3], "a red couch", 42);
+        var job = await client.SubmitAsync(JobId, [1, 2, 3], "a red couch", "oil painting", 42);
 
         Assert.Equal(HttpMethod.Put, service.LastRequest!.Method);
         Assert.Equal($"/jobs/{JobId}", service.LastRequest.RequestUri!.AbsolutePath);
         var body = JsonDocument.Parse(service.LastBody!).RootElement;
         Assert.Equal(Convert.ToBase64String([1, 2, 3]), body.GetProperty("sketch").GetString());
         Assert.Equal("a red couch", body.GetProperty("prompt").GetString());
+        Assert.Equal("oil painting", body.GetProperty("style").GetString());
         Assert.Equal(42, body.GetProperty("seed").GetInt64());
 
         Assert.Equal(JobId, job.Id);
@@ -86,7 +87,7 @@ public class InferenceClientTests
             return response;
         });
 
-        var busy = await Assert.ThrowsAsync<InferenceBusyException>(() => Client(service).SubmitAsync(JobId, [1], "cat", null));
+        var busy = await Assert.ThrowsAsync<InferenceBusyException>(() => Client(service).SubmitAsync(JobId, [1], "cat", null, null));
         Assert.Equal(TimeSpan.FromSeconds(45), busy.RetryAfter);
     }
 
@@ -95,7 +96,7 @@ public class InferenceClientTests
     {
         var service = new StubHttpHandler(_ => Json(HttpStatusCode.BadRequest, """{"detail": "The sketch isn't a PNG, JPEG or WebP image."}"""));
 
-        var rejected = await Assert.ThrowsAsync<InferenceRejectedException>(() => Client(service).SubmitAsync(JobId, [1], "cat", null));
+        var rejected = await Assert.ThrowsAsync<InferenceRejectedException>(() => Client(service).SubmitAsync(JobId, [1], "cat", null, null));
         Assert.Equal("The sketch isn't a PNG, JPEG or WebP image.", rejected.Message);
     }
 
@@ -104,7 +105,7 @@ public class InferenceClientTests
     {
         var service = new StubHttpHandler(_ => throw new HttpRequestException("Connection refused"));
 
-        await Assert.ThrowsAsync<InferenceUnavailableException>(() => Client(service).SubmitAsync(JobId, [1], "cat", null));
+        await Assert.ThrowsAsync<InferenceUnavailableException>(() => Client(service).SubmitAsync(JobId, [1], "cat", null, null));
         await Assert.ThrowsAsync<InferenceUnavailableException>(() => Client(service).GetAsync(JobId));
     }
 
@@ -132,7 +133,7 @@ public class InferenceClientTests
                 services.AddHttpClient<IInferenceClient, HttpInferenceClient>().ConfigurePrimaryHttpMessageHandler(() => service));
         });
 
-        await api.Services.GetRequiredService<IInferenceClient>().SubmitAsync(JobId, [1], "cat", null);
+        await api.Services.GetRequiredService<IInferenceClient>().SubmitAsync(JobId, [1], "cat", null, null);
 
         Assert.Equal($"http://gpu.example:8000/jobs/{JobId}", service.LastRequest!.RequestUri!.ToString());
         Assert.Equal("test-inference-key", Assert.Single(service.LastRequest.Headers.GetValues("X-API-Key")));
