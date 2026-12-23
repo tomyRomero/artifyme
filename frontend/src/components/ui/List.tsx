@@ -147,6 +147,7 @@ export function SwitchRow({ icon, label, detail, value, onValueChange, disabled 
         aria-hidden
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
+        style={styles.switch}
       />
     </Pressable>
   );
@@ -180,6 +181,10 @@ const styles = StyleSheet.create({
   },
   words: {
     flex: 1,
+  },
+  // On an iPhone it would stay at the top of the row
+  switch: {
+    alignSelf: 'center',
   },
   // Closer to the arrow
   value: {
