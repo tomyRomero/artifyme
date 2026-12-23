@@ -64,10 +64,12 @@ public class ArtworkRepository : IArtworkRepository
         await _context.SaveChangesAsync();
     }
 
-    public async Task DeleteArtworkAsync(Artwork artwork)
+    public async Task<bool> TryDeleteAsync(Artwork artwork)
     {
-        _context.Artworks.Remove(artwork);
-        await _context.SaveChangesAsync();
+        var deleted = await _context.Artworks.Where(a => a.Id == artwork.Id && a.AiImage == artwork.AiImage).ExecuteDeleteAsync();
+        // The next read must see what is stored now
+        _context.ChangeTracker.Clear();
+        return deleted > 0;
     }
 
     public async Task<List<string>> GetImageKeysAsync(int ownerId)

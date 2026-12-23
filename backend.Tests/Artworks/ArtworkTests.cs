@@ -57,12 +57,7 @@ public class ArtworkTests : IClassFixture<ApiFactory>
         await _factory.ProcessGenerationsAsync();
         _factory.Inference.Succeed(Guid.Parse(redraw));
 
-        // The redraw is saved between the edit's read and its save
-        using var api = _factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-            services.AddScoped<IArtworkRepository>(provider => new RedrawnAfterReadRepository(
-                ActivatorUtilities.CreateInstance<ArtworkRepository>(provider), _factory.ProcessGenerationsAsync))));
-        var editor = api.CreateClient();
-        editor.DefaultRequestHeaders.Authorization = client.DefaultRequestHeaders.Authorization;
+        var editor = RedrawnAfterEachRead(client);
         (await editor.PatchAsJsonAsync($"/api/v1/artworks/{id}", new { title = "Sofa" })).EnsureSuccessStatusCode();
 
         var stored = await _factory.StoredArtworkAsync(id);
@@ -120,6 +115,34 @@ public class ArtworkTests : IClassFixture<ApiFactory>
         Assert.Equal("Artwork not found.", (await response.ReadJsonAsync()).GetProperty("title").GetString());
     }
 
+    [Fact]
+    public async Task Deleting_an_artwork_while_a_redraw_finishes_leaves_no_images()
+    {
+        var client = await _factory.CreateSignedInClientAsync("delete.redraw@example.com");
+        var before = _factory.R2.Keys.Count;
+        var id = await _factory.CreateArtworkAsync(client);
+        var redraw = await client.StartGenerationAsync(artworkId: id);
+        await _factory.ProcessGenerationsAsync();
+        _factory.Inference.Succeed(Guid.Parse(redraw));
+
+        var response = await RedrawnAfterEachRead(client).DeleteAsync($"/api/v1/artworks/{id}");
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/api/v1/artworks/{id}")).StatusCode);
+        Assert.Equal(before, _factory.R2.Keys.Count);
+    }
+
+    // The same person, on an API where the redraw is saved right after a request has read the artwork
+    private HttpClient RedrawnAfterEachRead(HttpClient client)
+    {
+        var api = _factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddScoped<IArtworkRepository>(provider => new RedrawnAfterReadRepository(
+                ActivatorUtilities.CreateInstance<ArtworkRepository>(provider), _factory.ProcessGenerationsAsync))));
+        var other = api.CreateClient();
+        other.DefaultRequestHeaders.Authorization = client.DefaultRequestHeaders.Authorization;
+        return other;
+    }
+
     private sealed class RedrawnAfterReadRepository(IArtworkRepository inner, Func<Task> redraw) : IArtworkRepository
     {
         public async Task<Artwork?> FindByIdAsync(string id, int ownerId)
@@ -132,7 +155,7 @@ public class ArtworkTests : IClassFixture<ApiFactory>
         public Task<List<ArtworkSummary>> ListAsync(int ownerId, ArtworkQuery query, int skip, int take) =>
             inner.ListAsync(ownerId, query, skip, take);
         public Task UpdateArtworkAsync(Artwork artwork) => inner.UpdateArtworkAsync(artwork);
-        public Task DeleteArtworkAsync(Artwork artwork) => inner.DeleteArtworkAsync(artwork);
+        public Task<bool> TryDeleteAsync(Artwork artwork) => inner.TryDeleteAsync(artwork);
         public Task<List<string>> GetImageKeysAsync(int ownerId) => inner.GetImageKeysAsync(ownerId);
     }
 }
