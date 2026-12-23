@@ -3,7 +3,6 @@ import * as Crypto from 'expo-crypto';
 import * as Device from 'expo-device';
 import { Platform } from 'react-native';
 import * as SecureStore from '@/lib/secure-store';
-import { readText, writeText } from '@/lib/text-files';
 
 const INSTALL_ID_KEY = 'artifyme.installId';
 
@@ -13,12 +12,11 @@ export async function getInstallId(): Promise<string> {
   if (installId) {
     return installId;
   }
-  // On the web, secure storage is the tab's own, and a browser is one device whatever its tabs
-  const [read, write] = onWeb() ? [readText, writeText] : [SecureStore.getItemAsync, SecureStore.setItemAsync];
-  installId = await read(INSTALL_ID_KEY);
+  // In a browser each tab has its own, like the session: a sign-in ends the session its install id had before
+  installId = await SecureStore.getItemAsync(INSTALL_ID_KEY);
   if (!installId) {
     installId = Crypto.randomUUID();
-    await write(INSTALL_ID_KEY, installId);
+    await SecureStore.setItemAsync(INSTALL_ID_KEY, installId);
   }
   return installId;
 }

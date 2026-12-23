@@ -26,6 +26,7 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ id: 'a1' }),
 }));
 
+jest.mock('@/lib/secure-store', () => jest.requireActual('@/lib/secure-store.web'));
 jest.mock('@/lib/text-files', () => jest.requireActual('@/lib/text-files.web'));
 jest.mock('@/lib/images', () => jest.requireActual('@/lib/images.web'));
 // Has no web version, and fails as soon as it's loaded
@@ -156,11 +157,11 @@ describe('in a browser', () => {
     expect(deviceModel()).toBe('Web browser');
   });
 
-  it('is one device for all its tabs', async () => {
+  it('has an install id for each tab, so a sign-in in one leaves the others signed in', async () => {
     const id = await getInstallId();
 
-    expect([...browser.items.values()]).toEqual([id]);
-    expect(tab.items.size).toBe(0);
+    expect([...tab.items.values()]).toEqual([id]);
+    expect(browser.items.size).toBe(0);
   });
 
   it('never offers notifications', async () => {
