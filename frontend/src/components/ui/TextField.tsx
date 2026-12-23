@@ -1,5 +1,6 @@
 import { useState, type Ref } from 'react';
 import { StyleSheet, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
+import { onWeb } from '@/lib/device';
 import { radii } from '@/theme/tokens';
 import { typography } from '@/theme/type';
 import { useTheme } from '@/theme/use-theme';
@@ -48,7 +49,8 @@ export function TextField({
           styles.box,
           {
             backgroundColor: colors.field,
-            borderColor: error ? colors.danger : focused ? colors.ink : 'transparent',
+            // The caret is enough on a phone
+            borderColor: error ? colors.danger : focused && onWeb() ? colors.ink : 'transparent',
           },
           boxStyle,
         ]}
