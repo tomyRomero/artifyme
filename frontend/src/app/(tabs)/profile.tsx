@@ -16,6 +16,7 @@ import {
   SwitchRow,
 } from '@/components/ui';
 import { useProfile } from '@/hooks/use-profile';
+import { useBeside } from '@/hooks/use-room';
 import { promptBiometrics, useBiometrics } from '@/lib/biometrics';
 import { appVersion, inExpoGo, onWeb } from '@/lib/device';
 import { useNotificationSupport, useTurnOffNotifications, useTurnOnNotifications } from '@/lib/notifications';
@@ -34,58 +35,61 @@ export default function ProfileScreen() {
   const signedIn = useSession().status === 'signedIn';
   const preferences = usePreferences();
   const { colors } = useTheme();
+  const beside = useBeside();
 
   return (
     <LargeTitleScreen title="Me">
-      {signedIn ? <Identity /> : <SignInCard />}
+      <View style={beside && styles.beside}>
+        <View style={beside && styles.owner}>{signedIn ? <Identity /> : <SignInCard />}</View>
 
-      <View style={styles.groups}>
-        <ListSection>
-          <View style={styles.appearance}>
-            <Icon name="appearance" color={colors.onCard} />
-            <SegmentedControl
-              accessibilityLabel="Appearance"
-              options={APPEARANCES}
-              value={preferences.appearance}
-              onChange={preferences.setAppearance}
-            />
-          </View>
-          {!onWeb() && (
-            <>
-              <ListDivider />
-              <SwitchRow
-                icon="vibrate"
-                label="Haptics"
-                value={preferences.haptics}
-                onValueChange={preferences.setHaptics}
+        <View style={[styles.groups, beside && styles.groupsBeside]}>
+          <ListSection>
+            <View style={styles.appearance}>
+              <Icon name="appearance" color={colors.onCard} />
+              <SegmentedControl
+                accessibilityLabel="Appearance"
+                options={APPEARANCES}
+                value={preferences.appearance}
+                onChange={preferences.setAppearance}
               />
-            </>
+            </View>
+            {!onWeb() && (
+              <>
+                <ListDivider />
+                <SwitchRow
+                  icon="vibrate"
+                  label="Haptics"
+                  value={preferences.haptics}
+                  onValueChange={preferences.setHaptics}
+                />
+              </>
+            )}
+          </ListSection>
+
+          {signedIn && !onWeb() && (
+            <ListSection>
+              <BiometricRows />
+              <ListDivider />
+              <NotificationsRow />
+            </ListSection>
           )}
-        </ListSection>
 
-        {signedIn && !onWeb() && (
+          {signedIn && (
+            <ListSection>
+              <ListRow icon="phone" label="Devices" onPress={() => router.push('/devices')} />
+              <ListDivider />
+              <ListRow icon="key" label="Change password" onPress={() => router.push('/password')} />
+              <ListDivider />
+              <ListRow icon="bin" label="Delete account" destructive onPress={() => router.push('/delete-account')} />
+            </ListSection>
+          )}
+
           <ListSection>
-            <BiometricRows />
+            <ListRow icon="info" label="About ArtifyMe" value={appVersion()} onPress={() => router.push('/about')} />
             <ListDivider />
-            <NotificationsRow />
+            <ListRow icon="code" label="Contact the developer" onPress={() => router.push('/contact')} />
           </ListSection>
-        )}
-
-        {signedIn && (
-          <ListSection>
-            <ListRow icon="phone" label="Devices" onPress={() => router.push('/devices')} />
-            <ListDivider />
-            <ListRow icon="key" label="Change password" onPress={() => router.push('/password')} />
-            <ListDivider />
-            <ListRow icon="bin" label="Delete account" destructive onPress={() => router.push('/delete-account')} />
-          </ListSection>
-        )}
-
-        <ListSection>
-          <ListRow icon="info" label="About ArtifyMe" value={appVersion()} onPress={() => router.push('/about')} />
-          <ListDivider />
-          <ListRow icon="code" label="Contact the developer" onPress={() => router.push('/contact')} />
-        </ListSection>
+        </View>
       </View>
     </LargeTitleScreen>
   );
@@ -222,8 +226,19 @@ function SignInCard() {
 }
 
 const styles = StyleSheet.create({
+  beside: {
+    flexDirection: 'row',
+    gap: 48,
+  },
+  owner: {
+    width: 300,
+  },
   groups: {
     gap: 14,
+  },
+  groupsBeside: {
+    flex: 1,
+    marginTop: 14,
   },
   appearance: {
     flexDirection: 'row',

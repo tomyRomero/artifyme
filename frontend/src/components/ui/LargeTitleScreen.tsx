@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useBeside } from '@/hooks/use-room';
 import { nativeDriver } from '@/theme/motion';
-import { gutter } from '@/theme/tokens';
+import { columnWidth, gutter } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 import { AppText } from './AppText';
 import { PageTitle } from './PageTitle';
@@ -10,12 +11,15 @@ import { screenTop } from './Screen';
 import { useTabBarSpace } from './TabBar';
 
 const BAR_HEIGHT = 44;
+// For two columns under the title
+const WIDE_COLUMN = 960;
 
 // The big title scrolls away and a small one fades into the bar above, as in iOS Settings
 export function LargeTitleScreen({ title, children }: { title: string; children: ReactNode }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const bottom = useTabBarSpace();
+  const beside = useBeside();
   const [scrollY] = useState(() => new Animated.Value(0));
   const [titleHeight, setTitleHeight] = useState(0);
 
@@ -36,14 +40,16 @@ export function LargeTitleScreen({ title, children }: { title: string; children:
         scrollEventThrottle={16}
         contentContainerStyle={[styles.content, { paddingTop: screenTop(insets) + 2, paddingBottom: bottom }]}
       >
-        <AppText
-          variant="display"
-          accessibilityRole="header"
-          onLayout={(event) => setTitleHeight(event.nativeEvent.layout.height)}
-        >
-          {title}
-        </AppText>
-        {children}
+        <View style={[styles.column, { maxWidth: beside ? WIDE_COLUMN : columnWidth }]}>
+          <AppText
+            variant="display"
+            accessibilityRole="header"
+            onLayout={(event) => setTitleHeight(event.nativeEvent.layout.height)}
+          >
+            {title}
+          </AppText>
+          {children}
+        </View>
       </Animated.ScrollView>
       {/* The big title is the one screen readers hear */}
       <Animated.View
@@ -87,5 +93,9 @@ const styles = StyleSheet.create({
   content: {
     flexGrow: 1,
     paddingHorizontal: gutter,
+  },
+  column: {
+    width: '100%',
+    alignSelf: 'center',
   },
 });
