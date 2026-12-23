@@ -5,7 +5,7 @@ import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { Generation, GenerationRequest } from '@/api/types';
 import { session } from '@/lib/session';
 import { fakeResponse, fakeTokens, testQueryClient } from '@/test-utils';
-import { useGenerationFlow } from '@/hooks/use-generation-flow';
+import { useActiveGeneration, useGenerationFlow } from '@/hooks/use-generation-flow';
 
 const fetchMock = jest.fn<(url: string, init: RequestInit) => Promise<Response>>();
 
@@ -88,7 +88,7 @@ function renderFlow(artworkId?: string) {
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
   );
-  return { invalidated, rendering: renderHook(() => useGenerationFlow(artworkId), { wrapper }) };
+  return { invalidated, wrapper, rendering: renderHook(() => useGenerationFlow(artworkId), { wrapper }) };
 }
 
 describe('useGenerationFlow', () => {
@@ -150,5 +150,27 @@ describe('useGenerationFlow', () => {
 
     await waitFor(() => expect(onError).toHaveBeenCalledWith(expect.objectContaining({ status: 409 })));
     expect(result.current.generation).toBeNull();
+  });
+});
+
+describe('useActiveGeneration', () => {
+  it('shows a painting started after the gallery opened, until it ends', async () => {
+    const { invalidated, wrapper, rendering } = renderFlow();
+    const flow = await rendering;
+    const gallery = await renderHook(() => useActiveGeneration(), { wrapper });
+    await act(async () => jest.advanceTimersByTime(100));
+    expect(gallery.result.current).toBeNull();
+
+    await act(async () => flow.result.current.start(request));
+    await waitFor(() => expect(flow.result.current.generation?.id).toBe('g1'));
+    server.active = server.generation;
+    await flow.unmount();
+
+    await waitFor(() => expect(gallery.result.current?.id).toBe('g1'), nextPoll);
+
+    invalidated.mockClear();
+    server.active = null;
+    await waitFor(() => expect(gallery.result.current).toBeNull(), nextPoll);
+    expect(invalidated).toHaveBeenCalledWith({ queryKey: ['artworks'] });
   });
 });

@@ -66,6 +66,7 @@ export function useGenerationFlow(artworkId?: string): GenerationFlow {
     mutationFn: startGeneration,
     onSuccess: (started) => {
       queryClient.setQueryData(generationKeys.detail(started.id), started);
+      queryClient.setQueryData(generationKeys.active, started);
       setId(started.id);
     },
   });
