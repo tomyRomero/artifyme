@@ -46,7 +46,7 @@ export function ArtworkCard({ artwork, width, onSavedToPhotos }: ArtworkCardProp
         { name: 'delete', label: 'Delete' },
       ]}
       onAccessibilityAction={(event) => run[event.nativeEvent.actionName]?.()}
-      style={({ pressed }) => [styles.card, { width }, pressed && styles.pressed]}
+      style={({ pressed }) => [styles.card, pressed && styles.pressed]}
     >
       <SignedImage
         url={artwork.imageUrl}
@@ -68,29 +68,34 @@ export function ArtworkCard({ artwork, width, onSavedToPhotos }: ArtworkCardProp
   // actions through the card's own accessibility actions instead
   if (screenReader) {
     return (
-      <Link href={href} asChild>
-        {card}
-      </Link>
+      <View style={{ width }}>
+        <Link href={href} asChild>
+          {card}
+        </Link>
+      </View>
     );
   }
   return (
-    <Link href={href} asChild>
-      <Link.Trigger>{card}</Link.Trigger>
-      <Link.Menu>
-        <Link.MenuAction icon="square.and.arrow.up" onPress={run.share}>
-          Share
-        </Link.MenuAction>
-        <Link.MenuAction icon="square.and.arrow.down" onPress={run.save}>
-          Save to Photos
-        </Link.MenuAction>
-        <Link.MenuAction icon="pencil" onPress={run.edit}>
-          Edit
-        </Link.MenuAction>
-        <Link.MenuAction icon="trash" destructive onPress={run.delete}>
-          Delete
-        </Link.MenuAction>
-      </Link.Menu>
-    </Link>
+    // On iOS the link puts its menu beside the card, and the row would add its gap for both
+    <View style={{ width }}>
+      <Link href={href} asChild>
+        <Link.Trigger>{card}</Link.Trigger>
+        <Link.Menu>
+          <Link.MenuAction icon="square.and.arrow.up" onPress={run.share}>
+            Share
+          </Link.MenuAction>
+          <Link.MenuAction icon="square.and.arrow.down" onPress={run.save}>
+            Save to Photos
+          </Link.MenuAction>
+          <Link.MenuAction icon="pencil" onPress={run.edit}>
+            Edit
+          </Link.MenuAction>
+          <Link.MenuAction icon="trash" destructive onPress={run.delete}>
+            Delete
+          </Link.MenuAction>
+        </Link.Menu>
+      </Link>
+    </View>
   );
 }
 
