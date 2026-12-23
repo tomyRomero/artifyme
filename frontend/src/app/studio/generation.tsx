@@ -272,7 +272,7 @@ function Failed({ problem }: { problem: Problem }) {
         </View>
       )}
       <Status title={problem.title} style={styles.problem}>
-        <AppText color="inkMuted" style={styles.centered}>
+        <AppText color="inkMuted" balanced style={styles.centered}>
           {problem.message}
         </AppText>
       </Status>
