@@ -25,16 +25,16 @@ public sealed class BeforeSaving<T>(Func<DbContext, Task> action) : SaveChangesI
     }
 }
 
-// Fails the first command that contains the given SQL, either before it runs or once it has
-public sealed class CommandFault(string sql, Exception error, bool onceItHasRun = false) : DbCommandInterceptor
+// Fails the first commands that contain the given SQL, either before they run or once they have
+public sealed class CommandFault(string sql, Exception error, bool onceItHasRun = false, int times = 1) : DbCommandInterceptor
 {
-    private bool _failed;
+    private int _failures;
 
     public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData eventData,
         InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
     {
         if (!onceItHasRun)
-            FailOnce(command);
+            Fail(command);
         return ValueTask.FromResult(result);
     }
 
@@ -44,16 +44,16 @@ public sealed class CommandFault(string sql, Exception error, bool onceItHasRun 
         if (onceItHasRun && command.CommandText.Contains(sql))
         {
             await result.DisposeAsync();
-            FailOnce(command);
+            Fail(command);
         }
         return result;
     }
 
-    private void FailOnce(DbCommand command)
+    private void Fail(DbCommand command)
     {
-        if (_failed || !command.CommandText.Contains(sql))
+        if (_failures == times || !command.CommandText.Contains(sql))
             return;
-        _failed = true;
+        _failures++;
         throw error;
     }
 }
@@ -87,7 +87,7 @@ public sealed class CommandLog : DbCommandInterceptor
 
 public static class InterceptorExtensions
 {
-    public static WebApplicationFactory<Program> With(this ApiFactory factory, IInterceptor interceptor) =>
+    public static WebApplicationFactory<Program> With(this ApiFactory factory, params IInterceptor[] interceptors) =>
         factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
-            services.ConfigureDbContext<ApplicationDbContext>(options => options.AddInterceptors(interceptor))));
+            services.ConfigureDbContext<ApplicationDbContext>(options => options.AddInterceptors(interceptors))));
 }

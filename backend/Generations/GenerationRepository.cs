@@ -2,6 +2,7 @@ using System.Linq.Expressions;
 using ArtifyMe.Artworks;
 using ArtifyMe.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace ArtifyMe.Generations;
 
@@ -62,14 +63,15 @@ public class GenerationRepository : IGenerationRepository
             await _context.SaveChangesAsync();
             return true;
         }
-        catch (DbUpdateException)
+        catch (Exception e) when (e is DbUpdateException or RetryLimitExceededException)
         {
             _context.ChangeTracker.Clear();
-            // Refused by the unique index, either for another generation or, when a lost answer made
-            // the save run twice, for this one
-            if (await FindActiveViewAsync(generation.UserId) is { } active)
-                return active.Id == generation.Id;
-            throw;
+            // It can be there although the answer was lost
+            if (await FindByIdAsync(generation.Id) is not null)
+                return true;
+            if (await FindActiveViewAsync(generation.UserId) is not null)
+                return false;
+            throw new DbUpdateException("The generation wasn't saved.", e);
         }
     }
 
@@ -83,7 +85,7 @@ public class GenerationRepository : IGenerationRepository
             await _context.SaveChangesAsync();
             return true;
         }
-        catch (DbUpdateException)
+        catch (Exception e) when (e is DbUpdateException or RetryLimitExceededException)
         {
             var storedVersion = await _context.Generations
                 .Where(g => g.Id == generation.Id)
@@ -91,14 +93,14 @@ public class GenerationRepository : IGenerationRepository
                 .FirstOrDefaultAsync();
             if (storedVersion == generation.Version)
             {
-                // It was saved, but the answer was lost and the save ran twice
+                // It was saved, but the answer was lost
                 _context.ChangeTracker.AcceptAllChanges();
                 return true;
             }
 
             _context.ChangeTracker.Clear();
             if (storedVersion == versionBefore)
-                throw;
+                throw new DbUpdateException("The generation wasn't saved.", e);
             return false;
         }
     }

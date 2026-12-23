@@ -18,6 +18,9 @@ public interface IGenerationRepository
     // When the nth newest was started, of the owner's or of everyone's. Null when there are fewer.
     Task<DateTime?> FindStartOfNthNewestAsync(int n, int? ownerId = null);
 
+    // Both saves throw a DbUpdateException only when nothing was saved. Any other exception leaves
+    // that unknown, and then no image may be deleted.
+
     // False when the owner already has a generation in progress
     Task<bool> TryInsertAsync(Generation generation);
 

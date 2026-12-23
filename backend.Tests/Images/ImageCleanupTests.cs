@@ -25,11 +25,19 @@ public class ImageCleanupTests : IClassFixture<ApiFactory>
         Assert.False(_factory.R2.Contains(stored.OutlineImage!));
     }
 
-    [Fact]
-    public async Task A_sketch_whose_generation_cannot_be_saved_is_removed()
+    // A save that is refused, and one that fails for as long as it is tried again
+    public static TheoryData<Exception, int> FailedSaves => new()
     {
-        using var api = _factory.With(new CommandFault("INSERT INTO \"Generations\"", new InvalidOperationException("Refused.")));
-        var client = await api.CreateSignedInClientAsync("cleanup.start@example.com");
+        { new InvalidOperationException("Refused."), 1 },
+        { new TransientFault(), RetryAfterTransientFaults.Attempts },
+    };
+
+    [Theory]
+    [MemberData(nameof(FailedSaves), DisableDiscoveryEnumeration = true)]
+    public async Task A_sketch_whose_generation_cannot_be_saved_is_removed(Exception error, int times)
+    {
+        using var api = _factory.With(new CommandFault("INSERT INTO \"Generations\"", error, times: times));
+        var client = await api.CreateSignedInClientAsync($"cleanup.start.{times}@example.com");
         var before = _factory.R2.Keys.Count;
 
         await Assert.ThrowsAsync<HttpRequestException>(() => client.StartGenerationAsync());
@@ -37,15 +45,16 @@ public class ImageCleanupTests : IClassFixture<ApiFactory>
         Assert.Equal(before, _factory.R2.Keys.Count);
     }
 
-    [Fact]
-    public async Task Images_whose_artwork_cannot_be_saved_are_removed_and_the_next_try_saves_it()
+    [Theory]
+    [MemberData(nameof(FailedSaves), DisableDiscoveryEnumeration = true)]
+    public async Task Images_whose_artwork_cannot_be_saved_are_removed_and_the_next_try_saves_it(Exception error, int times)
     {
-        var client = await _factory.CreateSignedInClientAsync("cleanup.finish@example.com");
+        var client = await _factory.CreateSignedInClientAsync($"cleanup.finish.{times}@example.com");
         var id = await client.StartGenerationAsync();
         await _factory.ProcessGenerationsAsync();
         _factory.Inference.Succeed(Guid.Parse(id));
         var before = _factory.R2.Keys.Count;
-        using var api = _factory.With(new CommandFault("INSERT INTO \"Artworks\"", new InvalidOperationException("Refused.")));
+        using var api = _factory.With(new CommandFault("INSERT INTO \"Artworks\"", error, times: times));
         var worker = api.Services.GetRequiredService<GenerationWorker>();
 
         await worker.RunOnceAsync();
@@ -54,6 +63,24 @@ public class ImageCleanupTests : IClassFixture<ApiFactory>
         await worker.RunOnceAsync();
         // The image, its thumbnail and its outline
         Assert.Equal(before + 3, _factory.R2.Keys.Count);
+    }
+
+    [Fact]
+    public async Task Images_stay_while_nobody_can_tell_whether_their_artwork_was_saved()
+    {
+        var client = await _factory.CreateSignedInClientAsync("cleanup.unknown@example.com");
+        var id = await client.StartGenerationAsync();
+        await _factory.ProcessGenerationsAsync();
+        _factory.Inference.Succeed(Guid.Parse(id));
+
+        // It was saved, but the answer is lost, and so is the look at what was saved
+        using var api = _factory.With(new LostCommitAnswer(),
+            new CommandFault("SELECT \"g\".\"Version\"", new TransientFault(), times: RetryAfterTransientFaults.Attempts));
+        await api.Services.GetRequiredService<GenerationWorker>().RunOnceAsync();
+
+        var artwork = await _factory.StoredArtworkAsync(id);
+        Assert.All([artwork.SketchedImage, artwork.AiImage, artwork.ThumbnailImage, artwork.OutlineImage],
+            image => Assert.True(_factory.R2.Contains(image!)));
     }
 
     [Fact]
