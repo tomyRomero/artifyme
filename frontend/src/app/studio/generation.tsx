@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isInProgress } from '@/api/generations';
 import type { ArtworkDetails } from '@/api/types';
@@ -22,6 +22,7 @@ import {
   screenTop,
   Sheet,
 } from '@/components/ui';
+import { useBackButton } from '@/hooks/use-back-button';
 import { useRoom } from '@/hooks/use-room';
 import { POLL_INTERVAL_MS, useGenerationArtwork } from '@/hooks/use-generation-flow';
 import { useHaptics } from '@/lib/haptics';
@@ -53,6 +54,7 @@ export default function GenerationScreen() {
   }, [stage.kind]);
 
   useMilestones(stage, Boolean(artwork.data));
+  useBackButton(close, useIsFocused());
 
   return (
     <Screen

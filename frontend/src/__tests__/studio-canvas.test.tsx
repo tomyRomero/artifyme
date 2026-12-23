@@ -1,6 +1,6 @@
-import { beforeAll, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import React from 'react';
-import { Alert } from 'react-native';
+import { Alert, BackHandler, Platform } from 'react-native';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
@@ -514,6 +514,10 @@ describe('the tip about undoing', () => {
 });
 
 describe('leaving the canvas', () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
   it('closes a new sketch without asking, keeping it as a draft', async () => {
     await renderCanvas();
     await drag([5, 5], [50, 5]);
@@ -538,6 +542,23 @@ describe('leaving the canvas', () => {
 
     await act(async () => buttons!.find((button) => button.text === 'Discard')!.onPress!());
     expect(goBack).toHaveBeenCalled();
+  });
+
+  it("asks before Android's back button discards them too", async () => {
+    jest.replaceProperty(Platform, 'OS', 'android');
+    const listen = jest.spyOn(BackHandler, 'addEventListener');
+    await session.save(fakeTokens());
+    api.artwork = couch;
+    const confirm = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    await renderCanvas('a1');
+    await drag([5, 5], [50, 5]);
+
+    await act(async () => {
+      expect((listen.mock.calls.at(-1)![1] as () => boolean)()).toBe(true);
+    });
+
+    expect(goBack).not.toHaveBeenCalled();
+    expect(confirm.mock.calls[0][0]).toBe('Discard your changes?');
   });
 
   it("closes an artwork that wasn't changed without asking", async () => {

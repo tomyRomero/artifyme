@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { AccessibilityInfo, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import type { Stroke } from '@/api/types';
 import { Artboard } from '@/components/canvas/Artboard';
 import { ToolRow, type ToolMenu } from '@/components/canvas/ToolRow';
 import { Tray } from '@/components/canvas/Tray';
 import { Button, IconButton, Menu, MenuDivider, MenuItem, PaperStrip, Screen } from '@/components/ui';
+import { useBackButton } from '@/hooks/use-back-button';
 import { isShape, SHAPES, useBrush } from '@/lib/brush';
 import { onWeb } from '@/lib/device';
 import { useHaptics } from '@/lib/haptics';
@@ -30,6 +31,7 @@ export default function CanvasScreen() {
   const trayHeight = Math.round(Math.min(224, Math.max(170, height * 0.256)));
 
   useOpenPainting();
+  useBackButton(close, useIsFocused());
 
   const draw = (stroke: Stroke) => {
     drawing.draw(stroke);
