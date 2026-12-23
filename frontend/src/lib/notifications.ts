@@ -65,8 +65,6 @@ export function useTurnOnNotifications() {
     await queryClient.invalidateQueries({ queryKey: notificationKeys.support });
     if (granted) {
       preferences.setArtworkNotifications(true);
-    } else {
-      preferences.dismissArtworkNotificationsOffer();
     }
     return granted;
   };

@@ -15,7 +15,6 @@ interface Stored {
   biometricSignIn: boolean;
   biometricSignInOffered: boolean;
   artworkNotifications: boolean;
-  artworkNotificationsOffered: boolean;
 }
 
 const DEFAULTS: Stored = {
@@ -28,7 +27,6 @@ const DEFAULTS: Stored = {
   biometricSignIn: false,
   biometricSignInOffered: false,
   artworkNotifications: false,
-  artworkNotificationsOffered: false,
 };
 const STORED_PREFERENCES = 'preferences';
 
@@ -44,7 +42,6 @@ interface Preferences extends Stored {
   setBiometricSignIn: (on: boolean) => void;
   dismissBiometricSignInOffer: () => void;
   setArtworkNotifications: (on: boolean) => void;
-  dismissArtworkNotificationsOffer: () => void;
 }
 
 const PreferencesContext = createContext<Preferences | undefined>(undefined);
@@ -87,10 +84,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       setBiometricSignIn: (on) =>
         setStored((current) => ({ ...current, biometricSignIn: on, biometricSignInOffered: true })),
       dismissBiometricSignInOffer: () => setStored((current) => ({ ...current, biometricSignInOffered: true })),
-      setArtworkNotifications: (on) =>
-        setStored((current) => ({ ...current, artworkNotifications: on, artworkNotificationsOffered: true })),
-      dismissArtworkNotificationsOffer: () =>
-        setStored((current) => ({ ...current, artworkNotificationsOffered: true })),
+      setArtworkNotifications: (on) => setStored((current) => ({ ...current, artworkNotifications: on })),
     }),
     [stored, theme, loaded],
   );
@@ -115,7 +109,6 @@ const SWITCHES = [
   'biometricSignIn',
   'biometricSignInOffered',
   'artworkNotifications',
-  'artworkNotificationsOffered',
 ] as const satisfies readonly (keyof Stored)[];
 
 function knownChoices(value: unknown): Partial<Stored> {
