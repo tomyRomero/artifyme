@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { Alert, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { BricolageGrotesque_700Bold } from '@expo-google-fonts/bricolage-grotesque/700Bold';
 import { BricolageGrotesque_800ExtraBold } from '@expo-google-fonts/bricolage-grotesque/800ExtraBold';
@@ -91,7 +91,7 @@ function RootLayoutNav() {
         <PreferencesProvider>
           <DrawingProvider>
             <BrushProvider>
-              <AppStack />
+              <LockableApp />
             </BrushProvider>
           </DrawingProvider>
         </PreferencesProvider>
@@ -113,21 +113,19 @@ function useWelcome() {
   }, [loaded, welcomed, navigationReady]);
 }
 
-function AppStack() {
+// The stack waits for the lock: iOS shows a modal above anything drawn beside it
+function LockableApp() {
   const { scheme, colors } = useTheme();
   const { loaded, appLock } = usePreferences();
   const signedIn = useSession().status === 'signedIn';
   const lock = useAppLock({ ready: loaded, signedIn, enabled: appLock });
-  const locked = lock.state !== 'open';
-  useWelcome();
   usePushRegistration();
-  useNotificationTaps();
 
   useEffect(() => {
     SystemUI.setBackgroundColorAsync(colors.canvas);
   }, [colors.canvas]);
 
-  // Wait for the stored theme so dark mode never flashes light, and for the lock so nothing shows behind it
+  // Without the stored theme, dark mode would flash light
   useEffect(() => {
     if (loaded && lock.state !== 'checking') {
       SplashScreen.hideAsync();
@@ -137,38 +135,42 @@ function AppStack() {
   return (
     <>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
-      <View
-        style={styles.root}
-        accessibilityElementsHidden={locked}
-        importantForAccessibility={locked ? 'no-hide-descendants' : 'auto'}
-      >
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.canvas } }}>
-          <Stack.Screen name="(tabs)" />
-          <Stack.Screen name="about" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="artwork/[id]" options={{ presentation: 'modal' }} />
-          {/* No swipe to dismiss, so a stray swipe can't lose a sketch */}
-          <Stack.Screen name="studio" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
-          <Stack.Screen name="welcome" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
-          <Stack.Screen
-            name="palette"
-            options={{
-              presentation: 'formSheet',
-              sheetAllowedDetents: [0.5, 1],
-              sheetGrabberVisible: true,
-              sheetCornerRadius: radii.xl,
-              contentStyle: { backgroundColor: colors.surface },
-            }}
-          />
-          <Stack.Screen name="devices" />
-          <Stack.Screen name="contact" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="login" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="signup" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="password" options={{ presentation: 'modal' }} />
-          <Stack.Screen name="delete-account" options={{ presentation: 'modal' }} />
-        </Stack>
-      </View>
       {lock.state === 'locked' && <LockScreen onUnlock={lock.unlock} />}
+      {lock.state === 'open' && <AppStack />}
     </>
+  );
+}
+
+function AppStack() {
+  const { colors } = useTheme();
+  useWelcome();
+  useNotificationTaps();
+
+  return (
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.canvas } }}>
+      <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="about" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="artwork/[id]" options={{ presentation: 'modal' }} />
+      {/* No swipe to dismiss, so a stray swipe can't lose a sketch */}
+      <Stack.Screen name="studio" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
+      <Stack.Screen name="welcome" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
+      <Stack.Screen
+        name="palette"
+        options={{
+          presentation: 'formSheet',
+          sheetAllowedDetents: [0.5, 1],
+          sheetGrabberVisible: true,
+          sheetCornerRadius: radii.xl,
+          contentStyle: { backgroundColor: colors.surface },
+        }}
+      />
+      <Stack.Screen name="devices" />
+      <Stack.Screen name="contact" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="login" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="signup" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="password" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="delete-account" options={{ presentation: 'modal' }} />
+    </Stack>
   );
 }
 
