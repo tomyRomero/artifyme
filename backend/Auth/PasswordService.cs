@@ -5,7 +5,7 @@ using Microsoft.AspNetCore.Identity;
 
 namespace ArtifyMe.Auth;
 
-public class PasswordService : IPasswordService
+public class PasswordService
 {
     // Checked when there is no PBKDF2 hash to check, so the time taken doesn't tell which emails have an account
     private static readonly string NoOnesHash = new PasswordHasher<User>().HashPassword(null!, Guid.NewGuid().ToString());
@@ -20,7 +20,8 @@ public class PasswordService : IPasswordService
     // PBKDF2, with the salt and parameters stored in the hash
     public string HashPassword(string password) => _hasher.HashPassword(null!, password);
 
-    // Legacy accounts have an HMAC-SHA512 hash with a separate salt
+    // Fails for no user too, and takes as long as a wrong password. Legacy accounts have an
+    // HMAC-SHA512 hash with a separate salt.
     public PasswordVerificationResult VerifyPassword(User? user, string password)
     {
         if (user is { Salt: null or "" })

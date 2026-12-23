@@ -57,11 +57,11 @@ public static class AuthServiceCollectionExtensions
                 factory: _ => new FixedWindowRateLimiterOptions { PermitLimit = permitLimit, Window = TimeSpan.FromMinutes(1) }));
         });
 
-        services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<AuthService>();
         services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
-        services.AddScoped<IPasswordService, PasswordService>();
-        services.AddScoped<ITokenService, TokenService>();
-        services.AddScoped<ISessionService, SessionService>();
+        services.AddScoped<PasswordService>();
+        services.AddScoped<TokenService>();
+        services.AddScoped<SessionService>();
         services.AddScoped<ISessionRepository, SessionRepository>();
         return services;
     }

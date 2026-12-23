@@ -9,9 +9,9 @@ namespace ArtifyMe.Auth;
 [ResponseCache(NoStore = true, Location = ResponseCacheLocation.None)]
 public class SessionsController : ControllerBase
 {
-    private readonly ISessionService _sessions;
+    private readonly SessionService _sessions;
 
-    public SessionsController(ISessionService sessions)
+    public SessionsController(SessionService sessions)
     {
         _sessions = sessions;
     }

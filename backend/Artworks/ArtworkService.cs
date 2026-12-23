@@ -2,7 +2,7 @@ using ArtifyMe.Images;
 
 namespace ArtifyMe.Artworks;
 
-public class ArtworkService : IArtworkService
+public class ArtworkService
 {
     public static readonly TimeSpan ImageLinkLifetime = TimeSpan.FromHours(1);
 

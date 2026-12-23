@@ -3,7 +3,7 @@ using Microsoft.EntityFrameworkCore;
 
 namespace ArtifyMe.Users;
 
-public class UserRepository : IUserRepository
+public class UserRepository
 {
     private readonly ApplicationDbContext _context;
 
@@ -23,6 +23,7 @@ public class UserRepository : IUserRepository
             .FirstOrDefaultAsync(u => u.Email == email);
     }
 
+    // False when the email already has an account
     public async Task<bool> TryAddUserAsync(User user)
     {
         _context.Users.Add(user);

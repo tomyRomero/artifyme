@@ -3,12 +3,12 @@ using Microsoft.AspNetCore.Identity;
 
 namespace ArtifyMe.Auth;
 
-public class AuthService : IAuthService
+public class AuthService
 {
-    private readonly IUserRepository _users;
-    private readonly IPasswordService _passwords;
+    private readonly UserRepository _users;
+    private readonly PasswordService _passwords;
 
-    public AuthService(IUserRepository users, IPasswordService passwords)
+    public AuthService(UserRepository users, PasswordService passwords)
     {
         _users = users;
         _passwords = passwords;

@@ -8,9 +8,9 @@ namespace ArtifyMe.Generations;
 [Route("api/v1/generations")]
 public class GenerationsController : ControllerBase
 {
-    private readonly IGenerationService _generations;
+    private readonly GenerationService _generations;
 
-    public GenerationsController(IGenerationService generations)
+    public GenerationsController(GenerationService generations)
     {
         _generations = generations;
     }

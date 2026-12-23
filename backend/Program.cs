@@ -36,9 +36,9 @@ builder.Services.AddGenerations(builder.Configuration);
 builder.Services.AddPushNotifications(builder.Configuration);
 
 builder.Services.AddSingleton(TimeProvider.System);
-builder.Services.AddScoped<IUserService, UserService>();
-builder.Services.AddScoped<IUserRepository, UserRepository>();
-builder.Services.AddScoped<IArtworkService, ArtworkService>();
+builder.Services.AddScoped<UserService>();
+builder.Services.AddScoped<UserRepository>();
+builder.Services.AddScoped<ArtworkService>();
 builder.Services.AddScoped<IArtworkRepository, ArtworkRepository>();
 
 // Only browser clients need CORS

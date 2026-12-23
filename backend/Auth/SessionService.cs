@@ -5,19 +5,19 @@ namespace ArtifyMe.Auth;
 
 // Refresh tokens are single-use. If an exchanged token comes back, someone has a copy,
 // so the session is ended.
-public class SessionService : ISessionService
+public class SessionService
 {
     private const int MaxRevokeAttempts = 3;
 
-    private readonly IAuthService _auth;
+    private readonly AuthService _auth;
     private readonly ISessionRepository _sessions;
-    private readonly IUserRepository _users;
-    private readonly ITokenService _tokens;
+    private readonly UserRepository _users;
+    private readonly TokenService _tokens;
     private readonly JwtSettings _settings;
     private readonly TimeProvider _time;
     private readonly ILogger<SessionService> _logger;
 
-    public SessionService(IAuthService auth, ISessionRepository sessions, IUserRepository users, ITokenService tokens,
+    public SessionService(AuthService auth, ISessionRepository sessions, UserRepository users, TokenService tokens,
         IOptions<JwtSettings> settings, TimeProvider time, ILogger<SessionService> logger)
     {
         _auth = auth;
@@ -109,6 +109,7 @@ public class SessionService : ISessionService
         RevokeWithRetriesAsync(async () =>
             (await _sessions.ListActiveAsync(ownerId)).Where(s => s.Id != keepSessionId).ToList());
 
+    // False when the session has ended
     public async Task<bool> SetPushTokenAsync(Guid? sessionId, int ownerId, string? pushToken)
     {
         if (sessionId is not { } id || await _sessions.FindActiveAsync(id, ownerId) is not { } session)

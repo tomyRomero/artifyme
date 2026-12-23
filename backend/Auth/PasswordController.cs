@@ -7,10 +7,10 @@ namespace ArtifyMe.Auth;
 [Route("api/v1/users/me/password")]
 public class PasswordController : ControllerBase
 {
-    private readonly IAuthService _auth;
-    private readonly ISessionService _sessions;
+    private readonly AuthService _auth;
+    private readonly SessionService _sessions;
 
-    public PasswordController(IAuthService auth, ISessionService sessions)
+    public PasswordController(AuthService auth, SessionService sessions)
     {
         _auth = auth;
         _sessions = sessions;

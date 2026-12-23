@@ -7,9 +7,9 @@ namespace ArtifyMe.Artworks;
 [Route("api/v1/artworks")]
 public class ArtworksController : ControllerBase
 {
-    private readonly IArtworkService _artworks;
+    private readonly ArtworkService _artworks;
 
-    public ArtworksController(IArtworkService artworks)
+    public ArtworksController(ArtworkService artworks)
     {
         _artworks = artworks;
     }

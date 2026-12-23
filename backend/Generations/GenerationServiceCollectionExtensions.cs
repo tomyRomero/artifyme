@@ -9,7 +9,7 @@ public static class GenerationServiceCollectionExtensions
             .ValidateDataAnnotations()
             .ValidateOnStart();
         services.AddScoped<IGenerationRepository, GenerationRepository>();
-        services.AddScoped<IGenerationService, GenerationService>();
+        services.AddScoped<GenerationService>();
         services.AddScoped<GenerationProcessor>();
         services.AddSingleton<GenerationWorker>();
         if (configuration.GetValue("Generation:WorkerEnabled", true))

@@ -9,9 +9,9 @@ namespace ArtifyMe.Users;
 [Route("api/v1/users")]
 public class UsersController : ControllerBase
 {
-    private readonly IUserService _users;
+    private readonly UserService _users;
 
-    public UsersController(IUserService users)
+    public UsersController(UserService users)
     {
         _users = users;
     }

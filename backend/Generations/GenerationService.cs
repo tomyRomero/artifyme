@@ -6,7 +6,7 @@ using Microsoft.Extensions.Options;
 
 namespace ArtifyMe.Generations;
 
-public class GenerationService : IGenerationService
+public class GenerationService
 {
     private const int MaxCancelAttempts = 3;
 

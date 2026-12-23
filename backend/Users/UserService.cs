@@ -6,18 +6,18 @@ using Microsoft.AspNetCore.Identity;
 
 namespace ArtifyMe.Users;
 
-public class UserService : IUserService
+public class UserService
 {
-    private readonly IUserRepository _users;
-    private readonly IPasswordService _passwords;
+    private readonly UserRepository _users;
+    private readonly PasswordService _passwords;
     private readonly IArtworkRepository _artworks;
-    private readonly IGenerationService _generations;
+    private readonly GenerationService _generations;
     private readonly IImageStorage _imageStorage;
     private readonly TimeProvider _time;
     private readonly ILogger<UserService> _logger;
 
-    public UserService(IUserRepository users, IPasswordService passwords, IArtworkRepository artworks,
-        IGenerationService generations, IImageStorage imageStorage, TimeProvider time, ILogger<UserService> logger)
+    public UserService(UserRepository users, PasswordService passwords, IArtworkRepository artworks,
+        GenerationService generations, IImageStorage imageStorage, TimeProvider time, ILogger<UserService> logger)
     {
         _users = users;
         _passwords = passwords;
