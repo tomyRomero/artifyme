@@ -20,6 +20,7 @@ public interface ISessionRepository
 
     Task ForgetPushTokensAsync(IReadOnlyCollection<string> pushTokens);
 
-    // False on a concurrency conflict; nothing is saved
-    Task<bool> TrySaveAsync();
+    // False on a concurrency conflict; nothing is saved. With a new token, a save that went through
+    // although its answer was lost is found by that token.
+    Task<bool> TrySaveAsync(RefreshToken? newToken = null);
 }

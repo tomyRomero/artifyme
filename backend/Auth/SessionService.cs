@@ -79,7 +79,7 @@ public class SessionService
         if (!string.IsNullOrWhiteSpace(request.AppVersion))
             token.Session.AppVersion = request.AppVersion.Trim();
 
-        if (!await _sessions.TrySaveAsync())
+        if (!await _sessions.TrySaveAsync(successor))
         {
             // Lost a race with another refresh using the same token
             var session = await _sessions.FindActiveAsync(token.SessionId, user.UserId);

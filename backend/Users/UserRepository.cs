@@ -35,9 +35,13 @@ public class UserRepository
         catch (DbUpdateException)
         {
             _context.ChangeTracker.Clear();
-            if (await GetUserByEmailAsync(user.Email!) is null)
+            if (await GetUserByEmailAsync(user.Email!) is not { } registered)
                 throw;
-            return false;
+            if (registered.PasswordHash != user.PasswordHash)
+                return false;
+            // The hash is salted, so this save made the account. Its answer was lost and it ran twice.
+            user.UserId = registered.UserId;
+            return true;
         }
     }
 

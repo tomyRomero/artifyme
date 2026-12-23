@@ -31,6 +31,35 @@ public class DatabaseFaultTests : IClassFixture<ApiFactory>
         Assert.True(database.CreateExecutionStrategy().RetriesOnFailure);
     }
 
+    [Fact]
+    public async Task A_registration_that_was_saved_while_the_answer_got_lost_counts_as_saved()
+    {
+        using var api = _factory.With(new CommandFault("INSERT INTO \"Users\"", new TransientFault(), onceItHasRun: true));
+
+        var response = await api.CreateClient().RegisterAsync("fault.register@example.com");
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        var client = _factory.CreateClient();
+        var tokens = await (await client.SignInAsync("fault.register@example.com")).ReadJsonAsync();
+        client.DefaultRequestHeaders.Authorization = new("Bearer", tokens.GetProperty("accessToken").GetString());
+        var me = await (await client.GetAsync("/api/v1/users/me")).ReadJsonAsync();
+        Assert.Equal(me.GetProperty("userId").GetInt32(), (await response.ReadJsonAsync()).GetProperty("userId").GetInt32());
+    }
+
+    [Fact]
+    public async Task A_refresh_that_was_saved_while_the_answer_got_lost_counts_as_saved()
+    {
+        await _factory.CreateClient().RegisterAsync("fault.refresh@example.com");
+        var tokens = await (await _factory.CreateClient().SignInAsync("fault.refresh@example.com")).ReadJsonAsync();
+        using var api = _factory.With(new LostCommitAnswer());
+
+        var refreshed = await api.CreateClient().RefreshAsync(tokens.GetProperty("refreshToken").GetString()!);
+
+        Assert.Equal(HttpStatusCode.OK, refreshed.StatusCode);
+        var next = (await refreshed.ReadJsonAsync()).GetProperty("refreshToken").GetString()!;
+        Assert.Equal(HttpStatusCode.OK, (await api.CreateClient().RefreshAsync(next)).StatusCode);
+    }
+
     public static TheoryData<IInterceptor> SignInFaults => new()
     {
         new CommandFault("INSERT INTO \"Sessions\"", new TransientFault()),

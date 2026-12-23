@@ -266,7 +266,7 @@ public class SessionTests : IClassFixture<ApiFactory>
         public Task SetPushTokenAsync(Session session, string? pushToken) => inner.SetPushTokenAsync(session, pushToken);
         public Task<List<string>> ListPushTokensAsync(int ownerId) => inner.ListPushTokensAsync(ownerId);
         public Task ForgetPushTokensAsync(IReadOnlyCollection<string> pushTokens) => inner.ForgetPushTokensAsync(pushTokens);
-        public Task<bool> TrySaveAsync() => inner.TrySaveAsync();
+        public Task<bool> TrySaveAsync(RefreshToken? newToken) => inner.TrySaveAsync(newToken);
 
         public async Task<RefreshToken?> FindTokenAsync(string tokenHash)
         {

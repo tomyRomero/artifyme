@@ -97,17 +97,21 @@ public class SessionRepository : ISessionRepository
             .Where(s => s.PushToken != null && pushTokens.Contains(s.PushToken))
             .ExecuteUpdateAsync(s => s.SetProperty(x => x.PushToken, (string?)null));
 
-    public async Task<bool> TrySaveAsync()
+    public async Task<bool> TrySaveAsync(RefreshToken? newToken = null)
     {
         try
         {
             await _context.SaveChangesAsync();
             return true;
         }
-        catch (DbUpdateConcurrencyException)
+        catch (DbUpdateException e)
         {
             _context.ChangeTracker.Clear();
-            return false;
+            if (newToken is not null && await _context.RefreshTokens.AnyAsync(t => t.TokenHash == newToken.TokenHash))
+                return true;
+            if (e is DbUpdateConcurrencyException)
+                return false;
+            throw;
         }
     }
 }
