@@ -260,8 +260,6 @@ namespace ArtifyMe.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CreatedAt");
-
                     b.HasIndex("Status");
 
                     b.HasIndex("UserId")
@@ -271,6 +269,24 @@ namespace ArtifyMe.Migrations
                     b.HasIndex("UserId", "CreatedAt");
 
                     b.ToTable("Generations");
+                });
+
+            modelBuilder.Entity("ArtifyMe.Generations.GenerationStart", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StartedAt");
+
+                    b.ToTable("GenerationStarts");
                 });
 
             modelBuilder.Entity("ArtifyMe.Users.User", b =>

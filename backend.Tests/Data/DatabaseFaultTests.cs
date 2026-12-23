@@ -53,19 +53,29 @@ public class DatabaseFaultTests : IClassFixture<ApiFactory>
         Assert.Equal(sessionId, Assert.Single(await ActiveSessionsAsync(email)));
     }
 
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task Starting_a_generation_survives_a_short_fault(bool onceItHasRun)
+    public static TheoryData<IInterceptor> StartFaults => new()
     {
-        using var api = _factory.With(new CommandFault("INSERT INTO \"Generations\"", new TransientFault(), onceItHasRun));
-        var client = await api.CreateSignedInClientAsync($"fault.start.{onceItHasRun}@example.com");
+        new CommandFault("INSERT INTO \"Generations\"", new TransientFault()),
+        new LostCommitAnswer(),
+    };
+
+    [Theory]
+    [MemberData(nameof(StartFaults), DisableDiscoveryEnumeration = true)]
+    public async Task Starting_a_generation_survives_a_short_fault(IInterceptor fault)
+    {
+        var signedIn = await _factory.CreateSignedInClientAsync($"fault.{Guid.NewGuid():N}@example.com");
+        var client = _factory.With(fault).CreateClient();
+        client.DefaultRequestHeaders.Authorization = signedIn.DefaultRequestHeaders.Authorization;
 
         var id = await client.StartGenerationAsync();
 
         var active = await (await client.GetAsync("/api/v1/generations/active")).ReadJsonAsync();
         Assert.Equal(id, active.GetProperty("id").GetString());
-        Assert.True(_factory.R2.Contains((await StoredGenerationAsync(id)).SketchImage));
+        var generation = await StoredGenerationAsync(id);
+        Assert.True(_factory.R2.Contains(generation.SketchImage));
+        using var scope = _factory.Services.CreateScope();
+        Assert.Equal(1, await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().GenerationStarts
+            .CountAsync(s => s.StartedAt == generation.CreatedAt));
     }
 
     [Fact]

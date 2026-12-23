@@ -65,6 +65,19 @@ public sealed class DailyLimitTests : IDisposable
     }
 
     [Fact]
+    public async Task Deleting_an_account_leaves_its_paintings_in_the_limit_for_everyone()
+    {
+        var api = WithLimits(perPerson: 10, inAll: 1);
+        var leaving = await api.CreateSignedInClientAsync("leaving@example.com");
+        await leaving.StartGenerationAsync();
+        (await leaving.DeleteAsJsonAsync("/api/v1/users/me", new { password = "correct horse battery staple" })).EnsureSuccessStatusCode();
+
+        var response = await StartAsync(await api.CreateSignedInClientAsync("staying@example.com"));
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, response.StatusCode);
+    }
+
+    [Fact]
     public void The_limits_are_30_for_each_person_and_500_in_all_unless_set()
     {
         var settings = _factory.Services.GetRequiredService<IOptions<GenerationSettings>>().Value;
@@ -96,6 +109,8 @@ public sealed class DailyLimitTests : IDisposable
     {
         using var scope = _factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var startedAt = _factory.Clock.GetUtcNow().UtcDateTime.AddHours(-hoursAgo);
+        db.GenerationStarts.Add(new GenerationStart { StartedAt = startedAt });
         db.Generations.Add(new Generation
         {
             UserId = (await db.Users.SingleAsync(u => u.Email == email)).UserId,
@@ -104,7 +119,7 @@ public sealed class DailyLimitTests : IDisposable
             Prompt = "Earlier",
             SketchImage = "earlier.png",
             Status = GenerationStatus.Succeeded,
-            CreatedAt = _factory.Clock.GetUtcNow().UtcDateTime.AddHours(-hoursAgo),
+            CreatedAt = startedAt,
         });
         await db.SaveChangesAsync();
     }

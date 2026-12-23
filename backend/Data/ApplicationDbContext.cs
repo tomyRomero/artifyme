@@ -20,6 +20,8 @@ public class ApplicationDbContext : DbContext
 
     public DbSet<Generation> Generations { get; set; }
 
+    public DbSet<GenerationStart> GenerationStarts { get; set; }
+
     public DbSet<Session> Sessions { get; set; }
 
     public DbSet<RefreshToken> RefreshTokens { get; set; }
@@ -88,9 +90,8 @@ public class ApplicationDbContext : DbContext
 
             entity.HasIndex(g => g.Status);
 
-            // For the daily limits
+            // For the daily limit of one person
             entity.HasIndex(g => new { g.UserId, g.CreatedAt });
-            entity.HasIndex(g => g.CreatedAt);
 
             entity.OwnsMany(g => g.Paths, p =>
             {
@@ -98,6 +99,8 @@ public class ApplicationDbContext : DbContext
                 p.Property(pd => pd.Color).HasMaxLength(100);
             });
         });
+
+        modelBuilder.Entity<GenerationStart>().HasIndex(s => s.StartedAt);
 
         modelBuilder.Entity<Session>(entity =>
         {

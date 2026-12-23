@@ -63,6 +63,8 @@ generation() { sql "SELECT CONCAT(Status, ' ', $1, ' ', Paths) FROM Generations 
 expect "The generation in progress should be sent again, with its strokes" \
   "Running 0 not sent $strokes" "$(generation "Attempts, ' ', IIF(SentAt IS NULL, 'not sent', 'sent')" Active)"
 expect "The finished generation should keep no strokes" "Succeeded 0 []" "$(generation Attempts Finished)"
+expect "Both generations should count toward the limit for everyone" "2" \
+  "$(sql "SELECT COUNT(*) FROM GenerationStarts WHERE StartedAt IN (SELECT CreatedAt FROM Generations);")"
 
 echo "Rolling back to before the worker sent generations"
 ef database update "$BEFORE_WORKER"

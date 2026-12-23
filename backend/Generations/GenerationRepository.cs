@@ -44,17 +44,19 @@ public class GenerationRepository : IGenerationRepository
             .Select(g => g.Id)
             .ToListAsync();
 
-    public Task<DateTime?> FindStartOfNthNewestAsync(int n, int? ownerId = null) =>
-        _context.Generations
-            .Where(g => ownerId == null || g.UserId == ownerId)
-            .OrderByDescending(g => g.CreatedAt)
-            .Skip(n - 1)
-            .Select(g => (DateTime?)g.CreatedAt)
-            .FirstOrDefaultAsync();
+    public Task<DateTime?> FindStartOfNthNewestAsync(int n, int? ownerId = null)
+    {
+        // Generations go with their account, and must still count for everyone
+        var starts = ownerId is null
+            ? _context.GenerationStarts.Select(s => s.StartedAt)
+            : _context.Generations.Where(g => g.UserId == ownerId).Select(g => g.CreatedAt);
+        return starts.OrderDescending().Skip(n - 1).Select(start => (DateTime?)start).FirstOrDefaultAsync();
+    }
 
     public async Task<bool> TryInsertAsync(Generation generation)
     {
         _context.Generations.Add(generation);
+        _context.GenerationStarts.Add(new GenerationStart { StartedAt = generation.CreatedAt });
         try
         {
             await _context.SaveChangesAsync();
