@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { AccessibilityInfo, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { router, useIsFocused } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Stroke } from '@/api/types';
 import { Artboard } from '@/components/canvas/Artboard';
 import { ToolRow, type ToolMenu } from '@/components/canvas/ToolRow';
 import { Tray } from '@/components/canvas/Tray';
 import { Button, IconButton, Menu, MenuDivider, MenuItem, PaperStrip, Screen } from '@/components/ui';
+import { useBeside } from '@/hooks/use-room';
 import { useBackButton } from '@/hooks/use-back-button';
 import { isShape, SHAPES, useBrush } from '@/lib/brush';
 import { onWeb } from '@/lib/device';
@@ -18,6 +20,9 @@ import { paint } from '@/theme/colors';
 
 // Rubbing out takes a wider stroke than drawing
 const ERASER_SCALE = 3;
+// Next to the paper on a wide screen
+const TRAY_WIDTH = 236;
+const TOOLS_WIDTH = 76;
 
 export default function CanvasScreen() {
   const studio = useStudio();
@@ -30,6 +35,8 @@ export default function CanvasScreen() {
   const [cleared, setCleared] = useState(false);
   const [menu, setMenu] = useState<ToolMenu | null>(null);
   const erasing = brush.tool === 'eraser';
+  const beside = useBeside();
+  const insets = useSafeAreaInsets();
   const trayHeight = Math.round(Math.min(224, Math.max(170, height * 0.256)));
 
   useOpenPainting();
@@ -91,10 +98,14 @@ export default function CanvasScreen() {
     <Screen
       title="Draw"
       wall="draw"
+      wide
       padded={false}
       over={
         menu !== null && (
-          <Menu onClose={() => setMenu(null)} style={[styles.menu, { bottom: trayHeight + 52 }]}>
+          <Menu
+            onClose={() => setMenu(null)}
+            style={beside ? styles.menuBeside : [styles.menu, { bottom: trayHeight + 52 }]}
+          >
             {menu === 'eraser' ? (
               <MenuItem icon="bin" label="Clear the paper" destructive onPress={pickFromMenu(clear)} />
             ) : (
@@ -124,12 +135,12 @@ export default function CanvasScreen() {
         )
       }
     >
-      <View style={styles.header}>
+      <View pointerEvents="box-none" style={[styles.header, beside && styles.headerOver]}>
         <IconButton icon="close" accessibilityLabel="Close" onPress={close} />
         <View style={styles.space} />
         <IconButton icon="undo" accessibilityLabel="Undo" onPress={undo} disabled={!drawing.canUndo} />
         <IconButton icon="redo" accessibilityLabel="Redo" onPress={redo} disabled={!drawing.canRedo} />
-        <View style={styles.space} />
+        <View style={beside ? styles.gap : styles.space} />
         {/* Capped so it fits beside the icons */}
         <Button
           label="Next"
@@ -140,7 +151,7 @@ export default function CanvasScreen() {
         />
       </View>
 
-      <View style={styles.board}>
+      <View style={[styles.board, beside && [styles.boardBeside, { marginBottom: insets.bottom + 16 }]]}>
         <Artboard
           strokes={drawing.paths}
           pen={{
@@ -174,9 +185,16 @@ export default function CanvasScreen() {
         </View>
       </View>
 
-      <ToolRow menu={menu} onOpenMenu={setMenu} />
-      <View style={{ height: trayHeight }}>
-        <Tray color={brush.color} onPick={brush.pickColor} onOpenColors={() => router.push('/palette')} />
+      <View style={beside && [styles.right, styles.tools]}>
+        <ToolRow menu={menu} onOpenMenu={setMenu} upright={beside} />
+      </View>
+      <View style={beside ? [styles.right, styles.traySideways] : [styles.tray, { height: trayHeight }]}>
+        <Tray
+          color={brush.color}
+          onPick={brush.pickColor}
+          onOpenColors={() => router.push('/palette')}
+          sideways={beside}
+        />
       </View>
     </Screen>
   );
@@ -190,8 +208,19 @@ const styles = StyleSheet.create({
     paddingLeft: 12,
     paddingRight: 16,
   },
+  // The paper reaches up beside it
+  headerOver: {
+    position: 'absolute',
+    zIndex: 1,
+    left: 0,
+    right: 0,
+    top: 0,
+  },
   space: {
     flex: 1,
+  },
+  gap: {
+    width: 12,
   },
   next: {
     marginLeft: 8,
@@ -200,6 +229,30 @@ const styles = StyleSheet.create({
     flex: 1,
     marginVertical: 12,
     marginHorizontal: 16,
+  },
+  boardBeside: {
+    marginLeft: 72,
+    marginRight: TRAY_WIDTH + TOOLS_WIDTH,
+  },
+  tray: {
+    width: '100%',
+    maxWidth: 560,
+    alignSelf: 'center',
+  },
+  right: {
+    position: 'absolute',
+    top: 72,
+    bottom: 24,
+    justifyContent: 'center',
+  },
+  tools: {
+    right: TRAY_WIDTH,
+    width: TOOLS_WIDTH,
+  },
+  traySideways: {
+    right: 0,
+    width: TRAY_WIDTH,
+    overflow: 'hidden',
   },
   strip: {
     position: 'absolute',
@@ -212,5 +265,9 @@ const styles = StyleSheet.create({
   },
   menu: {
     alignSelf: 'center',
+  },
+  menuBeside: {
+    top: '32%',
+    right: TRAY_WIDTH + TOOLS_WIDTH,
   },
 });

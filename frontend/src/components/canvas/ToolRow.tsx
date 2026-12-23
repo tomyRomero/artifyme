@@ -10,12 +10,14 @@ export type ToolMenu = 'shape' | 'eraser';
 interface ToolRowProps {
   menu: ToolMenu | null;
   onOpenMenu: (menu: ToolMenu) => void;
+  // From top to bottom, next to the paper
+  upright?: boolean;
 }
 
 // How wide each line looks on its button
 const DOTS = [6, 11, 18];
 
-export function ToolRow({ menu, onOpenMenu }: ToolRowProps) {
+export function ToolRow({ menu, onOpenMenu, upright = false }: ToolRowProps) {
   const { colors } = useTheme();
   const brush = useBrush();
   const haptic = useHaptics();
@@ -30,7 +32,7 @@ export function ToolRow({ menu, onOpenMenu }: ToolRowProps) {
   };
 
   return (
-    <View style={styles.row}>
+    <View style={upright ? styles.column : styles.row}>
       {BRUSHES.map(({ tool, label }) => (
         <IconButton
           key={tool}
@@ -55,7 +57,7 @@ export function ToolRow({ menu, onOpenMenu }: ToolRowProps) {
         expanded={menu === 'eraser'}
         onPress={() => (erasing ? onOpenMenu('eraser') : choose('eraser'))}
       />
-      <View style={[styles.divider, { backgroundColor: colors.ink }]} />
+      <View style={[styles.divider, upright && styles.dividerAcross, { backgroundColor: colors.ink }]} />
       {LINES.map(({ size, label }, index) => {
         const selected = size === brush.size;
         const dot = DOTS[index];
@@ -71,7 +73,7 @@ export function ToolRow({ menu, onOpenMenu }: ToolRowProps) {
             accessibilityRole="button"
             accessibilityLabel={label}
             {...selectedState(selected)}
-            style={styles.size}
+            style={[styles.size, upright ? styles.closerDown : styles.closerAcross]}
           >
             {selected && (
               <View
@@ -97,17 +99,32 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     paddingHorizontal: 16,
   },
+  column: {
+    flex: 1,
+    maxHeight: 640,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
   divider: {
     width: 2,
     height: 24,
     borderRadius: 1,
     opacity: 0.4,
   },
+  dividerAcross: {
+    width: 24,
+    height: 2,
+  },
   // Closer together than a finger is wide, so their touch areas overlap a little
+  closerAcross: {
+    marginHorizontal: -7,
+  },
+  closerDown: {
+    marginVertical: -7,
+  },
   size: {
     width: minTouchTarget,
     height: minTouchTarget,
-    marginHorizontal: -7,
     alignItems: 'center',
     justifyContent: 'center',
   },

@@ -1,6 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { ColorBox } from '@/components/canvas/ColorBox';
+import { useBeside } from '@/hooks/use-room';
 import { useBrush } from '@/lib/brush';
 import { onWeb } from '@/lib/device';
 import { useHaptics } from '@/lib/haptics';
@@ -10,6 +11,7 @@ export default function PaletteSheet() {
   const brush = useBrush();
   const haptic = useHaptics();
   const close = () => router.back();
+  const beside = useBeside();
 
   const box = (
     <ColorBox
@@ -29,7 +31,7 @@ export default function PaletteSheet() {
     return box;
   }
   return (
-    <View style={styles.page}>
+    <View style={[styles.page, beside && styles.besideTray]}>
       <Pressable aria-hidden focusable={false} onPress={close} style={styles.dim} />
       <View role="dialog" aria-label="Colors" style={styles.sheet}>
         {box}
@@ -44,6 +46,10 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
     alignItems: 'center',
     padding: 8,
+  },
+  besideTray: {
+    justifyContent: 'center',
+    alignItems: 'flex-end',
   },
   dim: {
     ...StyleSheet.absoluteFill,
