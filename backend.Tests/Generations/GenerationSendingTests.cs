@@ -258,11 +258,14 @@ public sealed class GenerationSendingTests : IDisposable
         Assert.Empty(_factory.R2.Keys);
     }
 
-    [Fact]
-    public async Task Cancelling_while_it_is_being_sent_stops_the_job()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Cancelling_while_it_is_being_sent_stops_the_job(bool answerIsLost)
     {
         var client = await SignedInAsync();
         var id = await client.StartGenerationAsync();
+        Inference.LoseNextAnswer = answerIsLost;
         Inference.DuringNextSubmit = async () => (await client.DeleteAsync($"/api/v1/generations/{id}")).EnsureSuccessStatusCode();
 
         await WorkAsync();

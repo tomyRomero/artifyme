@@ -100,11 +100,7 @@ public class GenerationProcessor
 
         generation.SentAt = Now();
         generation.RetryAt = null;
-        generation.Touch(Now());
-        // Not saved when it was cancelled meanwhile, or when another worker sent it too
-        if (!await _generations.TrySaveAsync(generation) &&
-            await _generations.FindByIdAsync(generation.Id) is not { IsActive: true })
-            await _inference.CancelQuietlyAsync(generation.Id, _logger);
+        await SaveOrStopAsync(generation);
     }
 
     private async Task FollowAsync(Generation generation, CancellationToken cancellationToken)
@@ -158,8 +154,17 @@ public class GenerationProcessor
         var wait = TimeSpan.FromSeconds(Math.Min(Math.Pow(2, generation.Attempts), LongestWait.TotalSeconds));
         generation.SentAt = null;
         generation.RetryAt = Now() + (atLeast > wait ? atLeast.Value : wait);
+        await SaveOrStopAsync(generation);
+    }
+
+    // Not saved when it was cancelled meanwhile, or when another worker sent it too. The cancel may
+    // have reached the image service before the job did.
+    private async Task SaveOrStopAsync(Generation generation)
+    {
         generation.Touch(Now());
-        await _generations.TrySaveAsync(generation);
+        if (!await _generations.TrySaveAsync(generation) &&
+            await _generations.FindByIdAsync(generation.Id) is not { IsActive: true })
+            await _inference.CancelQuietlyAsync(generation.Id, _logger);
     }
 
     private async Task GiveUpAsync(Generation generation)
