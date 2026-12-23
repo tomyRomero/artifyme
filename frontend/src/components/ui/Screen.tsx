@@ -12,9 +12,10 @@ import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets, type EdgeInsets } from 'react-native-safe-area-context';
 import { useKeyboardOpen } from '@/hooks/use-keyboard-open';
 import { type Wall } from '@/theme/colors';
-import { gutter } from '@/theme/tokens';
+import { columnWidth, gutter } from '@/theme/tokens';
 import { useTheme, WallProvider } from '@/theme/use-theme';
 import { PageTitle } from './PageTitle';
+import { UnderWords } from './SideBySide';
 
 interface ScreenProps {
   children: ReactNode;
@@ -27,6 +28,10 @@ interface ScreenProps {
   footer?: ReactNode;
   // A menu or a strip, over everything else
   over?: ReactNode;
+  // At the end of the content, as wide as the screen
+  below?: ReactNode;
+  // For content that uses the width of a tablet, such as SideBySide
+  wide?: boolean;
   // For a screen that scrolls its own list
   scrolled?: boolean;
   scroll?: boolean;
@@ -54,6 +59,8 @@ export function Screen({
   header,
   footer,
   over,
+  below,
+  wide = false,
   scrolled: listScrolled,
   scroll = false,
   edges = ['top'],
@@ -69,10 +76,11 @@ export function Screen({
   // The insets are the window's. A sheet opens below the status bar on iOS, and fills the screen on Android.
   const belowStatusBar = sheet && Platform.OS === 'ios';
   const paddingTop = !edges.includes('top') ? 0 : belowStatusBar ? 12 : screenTop(insets);
-  const content = {
-    paddingBottom: edges.includes('bottom') ? screenBottom(insets) : 0,
-    paddingHorizontal: padded ? gutter : 0,
-  };
+  const paddingBottom = edges.includes('bottom') ? screenBottom(insets) : 0;
+  const content = [
+    { paddingHorizontal: padded ? gutter : 0 },
+    !wide && [styles.column, { maxWidth: columnWidth + (padded ? gutter * 2 : 0) }],
+  ];
   const onScroll = (event: NativeSyntheticEvent<NativeScrollEvent>) =>
     setScrolled(event.nativeEvent.contentOffset.y > 0);
 
@@ -98,18 +106,23 @@ export function Screen({
         )}
         {scroll ? (
           <ScrollView
-            contentContainerStyle={[styles.grow, content]}
+            contentContainerStyle={[styles.grow, { paddingBottom }]}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="interactive"
             onScroll={header ? onScroll : undefined}
             scrollEventThrottle={16}
           >
-            {children}
+            <View style={[styles.grow, content]}>{children}</View>
+            {below}
           </ScrollView>
         ) : (
-          <View style={[styles.fill, content]}>{children}</View>
+          <View style={[styles.fill, content, { paddingBottom }]}>{children}</View>
         )}
-        {footer && <View style={[styles.footer, { paddingBottom: typing ? 12 : screenBottom(insets) }]}>{footer}</View>}
+        {footer && (
+          <View style={[styles.footer, { paddingBottom: typing ? 12 : screenBottom(insets) }]}>
+            {wide ? <UnderWords>{footer}</UnderWords> : <View style={[styles.column, styles.narrow]}>{footer}</View>}
+          </View>
+        )}
         {over}
       </KeyboardAvoidingView>
     </WallProvider>
@@ -122,6 +135,13 @@ const styles = StyleSheet.create({
   },
   grow: {
     flexGrow: 1,
+  },
+  column: {
+    width: '100%',
+    alignSelf: 'center',
+  },
+  narrow: {
+    maxWidth: columnWidth,
   },
   footer: {
     paddingHorizontal: gutter,

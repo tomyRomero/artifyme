@@ -21,3 +21,6 @@ export const minTouchTarget = 44;
 
 // Between a screen's edge and its content
 export const gutter = 20;
+
+// Forms, buttons and running text get no wider
+export const columnWidth = 520;

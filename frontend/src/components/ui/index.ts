@@ -21,6 +21,7 @@ export { ScreenHeader } from './ScreenHeader';
 export { SegmentedControl } from './SegmentedControl';
 export { selectedState } from './selected';
 export { Sheet } from './Sheet';
+export { SideBySide, UnderWords } from './SideBySide';
 export { Skeleton } from './Skeleton';
 export { TextField } from './TextField';
 export { TabBar, useTabBarSpace } from './TabBar';

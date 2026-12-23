@@ -1,6 +1,7 @@
 import { type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useRoom } from '@/hooks/use-room';
+import { columnWidth } from '@/theme/tokens';
 import { AppText } from './AppText';
 import { Button } from './Button';
 
@@ -73,6 +74,9 @@ export function EmptyState({
 const styles = StyleSheet.create({
   container: {
     flexGrow: 1,
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: columnWidth,
     alignItems: 'center',
     paddingBottom: 24,
   },

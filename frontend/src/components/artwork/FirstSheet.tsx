@@ -3,6 +3,7 @@ import { Crayon } from '@/components/canvas/Crayon';
 import { AppText, Button, Sheet } from '@/components/ui';
 import { useRoom } from '@/hooks/use-room';
 import { paint } from '@/theme/colors';
+import { columnWidth } from '@/theme/tokens';
 
 const WIDTH = 278;
 // The words are on the sheet, so only the button and the tab bar need their own
@@ -35,6 +36,9 @@ export function FirstSheet({ onStart }: { onStart: () => void }) {
 
 const styles = StyleSheet.create({
   container: {
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: columnWidth,
     marginTop: 20,
     alignItems: 'center',
   },

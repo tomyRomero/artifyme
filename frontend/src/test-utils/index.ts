@@ -1,4 +1,6 @@
 import { jest } from '@jest/globals';
+import { Dimensions } from 'react-native';
+import { act } from '@testing-library/react-native';
 import * as Notifications from 'expo-notifications';
 import { QueryClient } from '@tanstack/react-query';
 import type { SessionTokens } from '@/api/types';
@@ -24,6 +26,11 @@ export function fakeResponse(status: number, body?: unknown, headers: Record<str
     headers: { get: (name: string) => headers[name] ?? null },
     text: async () => (body === undefined ? '' : typeof body === 'string' ? body : JSON.stringify(body)),
   } as unknown as Response;
+}
+
+export async function setWindow(width: number, height: number) {
+  const size = { width, height, scale: 2, fontScale: 1 };
+  await act(async () => Dimensions.set({ window: size, screen: size }));
 }
 
 function storedFiles(): Map<string, string> {
