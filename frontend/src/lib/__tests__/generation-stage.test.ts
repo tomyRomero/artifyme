@@ -57,6 +57,16 @@ describe('stageOf', () => {
 });
 
 describe('startProblem', () => {
+  it("tells the day's limit from a busy minute", () => {
+    const error = new ApiError('', 429, { body: { code: 'daily_limit' }, retryAfterSeconds: 60 });
+
+    expect(startProblem(error)).toMatchObject({
+      title: "That's all for today",
+      message: expect.stringMatching(/^You can paint again (at|tomorrow at) .+\. Your sketch is safe\.$/),
+    });
+    expect(startProblem(new ApiError('', 429, { retryAfterSeconds: 60 })).title).toBe('The studio is busy');
+  });
+
   it('tells no answer from a slow server', () => {
     expect(startProblem(new ApiError("Couldn't reach", 0)).title).toBe("Can't reach ArtifyMe");
     expect(startProblem(new ApiError('Too long', 0, { timedOut: true })).title).toBe('That took too long on our side');

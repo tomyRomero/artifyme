@@ -1,6 +1,7 @@
 import { ApiError } from '@/api/client';
 import type { Generation, GenerationError } from '@/api/types';
 import type { IconName } from '@/components/ui';
+import { comingTime } from '@/lib/time';
 
 export type Stage =
   | { kind: 'sending' }
@@ -103,6 +104,14 @@ export function startProblem(error: unknown): Problem {
       icon: 'info',
       title: 'That took too long on our side',
       message: 'The studio is slow or unavailable right now. Try again in a moment.',
+      action: 'retry',
+    };
+  }
+  if (error.dailyLimit) {
+    return {
+      icon: 'info',
+      title: "That's all for today",
+      message: `You can paint again ${error.retryAt ? comingTime(error.retryAt) : 'tomorrow'}. Your sketch is safe.`,
       action: 'retry',
     };
   }

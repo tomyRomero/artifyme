@@ -7,12 +7,18 @@ const TIMEOUT_MS = 30_000;
 export class ApiError extends Error {
   readonly body?: unknown;
   readonly retryAfterSeconds?: number;
+  readonly retryAt?: Date;
   readonly sessionEnded: boolean;
   readonly timedOut: boolean;
 
   get code(): string | undefined {
     const code = (this.body as { code?: unknown } | null | undefined)?.code;
     return typeof code === 'string' ? code : undefined;
+  }
+
+  // A limit for the whole day, not one that is over in a minute
+  get dailyLimit(): boolean {
+    return this.status === 429 && (this.code === 'daily_limit' || (this.retryAfterSeconds ?? 0) > 60 * 60);
   }
 
   constructor(
@@ -24,6 +30,9 @@ export class ApiError extends Error {
     this.name = 'ApiError';
     this.body = details.body;
     this.retryAfterSeconds = details.retryAfterSeconds;
+    if (details.retryAfterSeconds !== undefined) {
+      this.retryAt = new Date(Date.now() + details.retryAfterSeconds * 1000);
+    }
     this.sessionEnded = details.sessionEnded ?? false;
     this.timedOut = details.timedOut ?? false;
   }

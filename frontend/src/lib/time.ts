@@ -38,6 +38,12 @@ export function timeAgoInSentence(timestamp: string, now: Date = new Date()): st
   return phrase === 'Just now' || phrase === 'Yesterday' ? phrase.toLowerCase() : phrase;
 }
 
+// A time within the next day or so: "at 3:40 PM", "tomorrow at 9:15 AM"
+export function comingTime(time: Date, now: Date = new Date()): string {
+  const clock = time.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+  return time.getDate() === now.getDate() ? `at ${clock}` : `tomorrow at ${clock}`;
+}
+
 // How long something took: "48 seconds", "6 min 51 s"
 export function duration(seconds: number): string {
   const whole = Math.max(0, Math.round(seconds));
