@@ -37,9 +37,7 @@ public class GenerationsController : ControllerBase
         }
         catch (DailyLimitReachedException e)
         {
-            Response.Headers.RetryAfter = ((int)Math.Ceiling(e.RetryAfter.TotalSeconds)).ToString();
-            return Problem(statusCode: StatusCodes.Status429TooManyRequests, title: e.Message,
-                extensions: new Dictionary<string, object?> { ["code"] = "daily_limit" });
+            return this.DailyLimitReached(e);
         }
     }
 

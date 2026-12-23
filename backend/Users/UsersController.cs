@@ -33,8 +33,7 @@ public class UsersController : ControllerBase
         }
         catch (DailyLimitReachedException e)
         {
-            Response.Headers.RetryAfter = ((int)Math.Ceiling(e.RetryAfter.TotalSeconds)).ToString();
-            return Problem(statusCode: StatusCodes.Status429TooManyRequests, title: e.Message);
+            return this.DailyLimitReached(e);
         }
     }
 

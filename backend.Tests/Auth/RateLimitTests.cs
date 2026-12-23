@@ -44,8 +44,9 @@ public class RateLimitTests : IClassFixture<ApiFactory>
 
         Assert.Equal(HttpStatusCode.TooManyRequests, refused.StatusCode);
         Assert.InRange(refused.Headers.RetryAfter!.Delta!.Value, TimeSpan.FromHours(23), TimeSpan.FromHours(24));
-        Assert.Equal("Too many accounts were made from your network today. Try again in 24 hours.",
-            (await refused.ReadJsonAsync()).GetProperty("title").GetString());
+        var problem = await refused.ReadJsonAsync();
+        Assert.Equal("Too many accounts were made from your network today. Try again in 24 hours.", problem.GetProperty("title").GetString());
+        Assert.Equal("daily_limit", problem.GetProperty("code").GetString());
         Assert.Equal(HttpStatusCode.Created, (await RegisterAsync(api, otherCaller)).StatusCode);
     }
 
