@@ -3,6 +3,8 @@ using System.Security.Cryptography;
 using System.Text;
 using ArtifyMe.Data;
 using ArtifyMe.Users;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -51,6 +53,38 @@ public class PasswordHashingTests : IClassFixture<ApiFactory>
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         Assert.Equal(legacyHash, (await FindUserAsync("legacy.wrong@example.com")).PasswordHash);
+    }
+
+    // Hashing takes most of a sign-in's time, so a sign-in without it would tell which emails have an account
+    [Theory]
+    [InlineData("nobody@example.com")]
+    [InlineData("timing.new@example.com")]
+    [InlineData("timing.old@example.com")]
+    public async Task Every_refused_sign_in_hashes_the_password_once(string email)
+    {
+        if (email == "timing.new@example.com")
+            (await _factory.CreateClient().RegisterAsync(email)).EnsureSuccessStatusCode();
+        if (email == "timing.old@example.com")
+            await SeedLegacyUserAsync(email, "right password");
+        var hasher = new CountingHasher();
+        using var api = _factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+            services.AddSingleton<IPasswordHasher<User>>(hasher)));
+
+        var response = await api.CreateClient().SignInAsync(email, "wrong password");
+
+        Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
+        Assert.Equal(1, hasher.Checks);
+    }
+
+    private sealed class CountingHasher : PasswordHasher<User>
+    {
+        public int Checks { get; private set; }
+
+        public override PasswordVerificationResult VerifyHashedPassword(User user, string hashedPassword, string providedPassword)
+        {
+            Checks++;
+            return base.VerifyHashedPassword(user, hashedPassword, providedPassword);
+        }
     }
 
     // A user stored with the legacy HMAC-SHA512 hash and salt

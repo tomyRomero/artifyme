@@ -1,7 +1,9 @@
 using System.Text;
 using System.Threading.RateLimiting;
+using ArtifyMe.Users;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.IdentityModel.Tokens;
 
 namespace ArtifyMe.Auth;
@@ -56,6 +58,7 @@ public static class AuthServiceCollectionExtensions
         });
 
         services.AddScoped<IAuthService, AuthService>();
+        services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
         services.AddScoped<IPasswordService, PasswordService>();
         services.AddScoped<ITokenService, TokenService>();
         services.AddScoped<ISessionService, SessionService>();

@@ -17,11 +17,8 @@ public class AuthService : IAuthService
     public async Task<User?> ValidateCredentialsAsync(string email, string password)
     {
         var user = await _users.GetUserByEmailAsync(EmailNormalizer.Normalize(email));
-        if (user is null)
-            return null;
-
         var verification = _passwords.VerifyPassword(user, password);
-        if (verification == PasswordVerificationResult.Failed)
+        if (user is null || verification == PasswordVerificationResult.Failed)
             return null;
 
         // Upgrade legacy HMAC hashes to PBKDF2 on a successful login
