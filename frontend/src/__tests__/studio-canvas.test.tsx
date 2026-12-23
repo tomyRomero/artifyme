@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import React from 'react';
 import { Alert, BackHandler, Platform } from 'react-native';
+import { type QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react-native';
 import { State } from 'react-native-gesture-handler';
 import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
@@ -12,7 +13,7 @@ import type { Studio } from '@/lib/studio';
 import { STRIP_DURATION_MS } from '@/components/ui/PaperStrip';
 import { SUNFLOWERS } from '@/lib/samples';
 import { session } from '@/lib/session';
-import { fakeTokens, store } from '@/test-utils';
+import { fakeTokens, store, testQueryClient } from '@/test-utils';
 import { goBack, navigate } from '@/test-utils/router';
 import { couch, fakeStudioApi, generation, renderInStudio } from '@/test-utils/studio';
 
@@ -22,6 +23,7 @@ jest.mock('expo-router', () => require('@/test-utils/router').expoRouter);
 
 let api: ReturnType<typeof fakeStudioApi>;
 let studio: () => Studio;
+let queryClient: QueryClient;
 
 beforeAll(() => {
   process.env.EXPO_PUBLIC_DOTNET_API_URL = 'https://api.test';
@@ -38,7 +40,8 @@ const drawn = (): Stroke[] => studio().drawing.paths;
 
 // Half the artboard's size, so one point is two units
 async function renderCanvas(artworkId?: string) {
-  studio = await renderInStudio(<CanvasScreen />, artworkId);
+  queryClient = testQueryClient();
+  studio = await renderInStudio(<CanvasScreen />, artworkId, queryClient);
   if (artworkId) {
     await waitFor(() => expect(studio().status).toBe('ready'));
   }
@@ -533,6 +536,44 @@ describe('starting from the sample', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Undo' }));
 
     expect(screen.queryByRole('button', SAMPLE)).toBeNull();
+  });
+});
+
+describe('when the session ends while an artwork is redrawn', () => {
+  beforeEach(async () => {
+    await session.save(fakeTokens());
+    api.artwork = couch;
+    await renderCanvas('a1');
+    await drag([5, 5], [50, 5]);
+  });
+
+  // The app clears the cache with every session that ends
+  async function endSession(end: () => Promise<void>) {
+    await act(async () => {
+      await end();
+      queryClient.clear();
+    });
+  }
+
+  it('keeps the drawing, and more can be drawn, until the owner is signed in again', async () => {
+    await endSession(() => session.expire(session.tokens()!.refresh));
+    await drag([5, 50], [50, 50]);
+    expect(drawn()).toHaveLength(3);
+
+    await act(async () => session.save(fakeTokens('session-2')));
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    await drag([5, 90], [50, 90]);
+
+    expect(studio().status).toBe('ready');
+    expect(studio().artwork?.id).toBe('a1');
+    expect(drawn()).toHaveLength(4);
+  });
+
+  it('clears the drawing when the owner signed out', async () => {
+    await endSession(() => session.signOut());
+
+    expect(studio().artwork).toBeNull();
+    expect(drawn()).toEqual([]);
   });
 });
 

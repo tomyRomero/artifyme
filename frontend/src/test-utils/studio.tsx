@@ -114,8 +114,7 @@ export function fakeStudioApi() {
   return api;
 }
 
-export async function renderInStudio(screen: ReactElement, artworkId?: string) {
-  const queryClient = testQueryClient();
+export async function renderInStudio(screen: ReactElement, artworkId?: string, queryClient = testQueryClient()) {
   let studio: Studio;
   function StudioHandle() {
     studio = useStudio();

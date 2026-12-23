@@ -6,6 +6,7 @@ import { useArtwork } from '@/hooks/use-artworks';
 import { useGenerationFlow, type GenerationFlow } from '@/hooks/use-generation-flow';
 import { showAlert } from '@/lib/alerts';
 import { useDrawing, type Drawing } from '@/lib/drawing';
+import { useSession } from '@/lib/session';
 
 export interface Words {
   description: string;
@@ -43,7 +44,14 @@ interface StudioProviderProps {
 
 export function StudioProvider({ artworkId, children }: StudioProviderProps) {
   const editing = useArtwork(artworkId ?? null);
-  const artwork = artworkId ? (editing.data ?? null) : null;
+  const session = useSession();
+  // The cache is emptied when a session ends by itself, and the drawing has to stay
+  const [artwork, setArtwork] = useState<ArtworkDetails | null>(null);
+  const signedOut = session.status === 'signedOut' && !session.expired;
+  const opened = signedOut ? null : editing.data === undefined ? artwork : editing.data;
+  if (opened !== artwork) {
+    setArtwork(opened);
+  }
   const status =
     !artworkId || artwork ? 'ready' : editing.isPending && editing.fetchStatus !== 'idle' ? 'loading' : 'missing';
 
