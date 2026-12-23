@@ -9,19 +9,21 @@ interface SideBySideProps {
   picture: ReactNode;
   // In a screen that isn't padded itself
   padded?: boolean;
+  // Both start at the top, instead of standing in the middle
+  fromTop?: boolean;
   children: ReactNode;
 }
 
 // The picture between the words on a phone, and on the left of them on a wide screen. Turning a
 // tablet changes only styles, so typed words and running animations stay.
-export function SideBySide({ before, picture, padded = false, children }: SideBySideProps) {
+export function SideBySide({ before, picture, padded = false, fromTop = false, children }: SideBySideProps) {
   const beside = useBeside();
   const words = [styles.words, padded && !beside && styles.padded];
 
   return (
-    <View testID="side-by-side" style={[styles.above, beside && styles.beside]}>
+    <View testID="side-by-side" style={[styles.above, beside && styles.beside, beside && fromTop && styles.top]}>
       {before && <View style={words}>{before}</View>}
-      <View style={beside ? styles.half : styles.full}>{picture}</View>
+      <View style={beside ? [styles.half, fromTop && styles.top] : styles.full}>{picture}</View>
       <View style={[words, beside ? before !== undefined && styles.next : styles.rest]}>{children}</View>
     </View>
   );
@@ -48,6 +50,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingLeft: '50%',
     paddingRight: 40,
+  },
+  top: {
+    justifyContent: 'flex-start',
   },
   words: {
     width: '100%',

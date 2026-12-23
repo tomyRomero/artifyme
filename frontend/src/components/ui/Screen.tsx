@@ -26,6 +26,8 @@ interface ScreenProps {
   header?: ReactNode;
   // Stays below the content, and right above the keyboard while there is one
   footer?: ReactNode;
+  // At the end of the content instead, and scrolls with it
+  footerInContent?: boolean;
   // A menu or a strip, over everything else
   over?: ReactNode;
   // At the end of the content, as wide as the screen
@@ -58,6 +60,7 @@ export function Screen({
   wall = 'me',
   header,
   footer,
+  footerInContent = false,
   over,
   below,
   wide = false,
@@ -112,13 +115,18 @@ export function Screen({
             onScroll={header ? onScroll : undefined}
             scrollEventThrottle={16}
           >
-            <View style={[styles.grow, content]}>{children}</View>
+            <View style={[!footerInContent && styles.grow, content]}>{children}</View>
+            {footerInContent && (
+              <View style={[styles.lastInContent, { paddingBottom: screenBottom(insets) }]}>
+                <UnderWords>{footer}</UnderWords>
+              </View>
+            )}
             {below}
           </ScrollView>
         ) : (
           <View style={[styles.fill, content, { paddingBottom }]}>{children}</View>
         )}
-        {footer && (
+        {footer && !footerInContent && (
           <View style={[styles.footer, { paddingBottom: typing ? 12 : screenBottom(insets) }]}>
             {wide ? <UnderWords>{footer}</UnderWords> : <View style={[styles.column, styles.narrow]}>{footer}</View>}
           </View>
@@ -146,6 +154,10 @@ const styles = StyleSheet.create({
   footer: {
     paddingHorizontal: gutter,
     paddingTop: 12,
+  },
+  lastInContent: {
+    paddingHorizontal: gutter,
+    paddingTop: 32,
   },
   // Over the content, which can reach up behind it
   header: {

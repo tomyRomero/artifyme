@@ -1,9 +1,11 @@
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { router } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { SamplePicture } from '@/components/artwork/SamplePicture';
 import { AppText, Button, Screen, ScreenHeader, SideBySide } from '@/components/ui';
-import { useRoomBeside } from '@/hooks/use-room';
+import { useRoomBeside, useUprightTablet } from '@/hooks/use-room';
 import { paint, palettes } from '@/theme/colors';
+import { gutter } from '@/theme/tokens';
 
 const STEPS = [
   { title: 'Draw anything', body: 'A few simple lines are enough.', wall: palettes.draw.light.wall, ink: paint.paper },
@@ -16,13 +18,19 @@ const STEPS = [
   },
 ];
 
+// The title, the steps and the buttons
+const WORDS_HEIGHT = 640;
+
 export default function AboutScreen() {
+  const upright = useUprightTablet();
+
   return (
     <Screen
       title="About"
       scroll
       wide
       header={<ScreenHeader />}
+      footerInContent={upright}
       footer={
         <>
           <Button size="lg" label="Start drawing" onPress={() => router.push('/studio')} />
@@ -73,7 +81,12 @@ export default function AboutScreen() {
 }
 
 function BeforeAndAfter() {
-  const room = useRoomBeside();
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const upright = useUprightTablet();
+  const besideOrPhone = useRoomBeside();
+  const free = height - insets.top - insets.bottom - WORDS_HEIGHT;
+  const room = upright ? Math.min(2.6, (width - gutter * 2) / 362, free / 238) : besideOrPhone;
   const at = (left: number, top: number) => ({ position: 'absolute' as const, left: left * room, top: top * room });
 
   return (

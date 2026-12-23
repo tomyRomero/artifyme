@@ -9,7 +9,7 @@ import { SketchExport, type SketchCapture } from '@/components/canvas/SketchExpo
 import { AppText, Banner, Button, Chip, Screen, ScreenHeader, Sheet, SideBySide, TextField } from '@/components/ui';
 import { artworkKeys } from '@/hooks/use-artworks';
 import { useFieldErrors } from '@/hooks/use-form';
-import { useBeside, useTablet } from '@/hooks/use-room';
+import { useBeside, useUprightTablet } from '@/hooks/use-room';
 import { useStyles } from '@/hooks/use-styles';
 import { errorMessage } from '@/lib/alerts';
 import { useSession } from '@/lib/session';
@@ -19,7 +19,7 @@ import { artworkWords } from '@/lib/validation';
 import { radii } from '@/theme/tokens';
 
 const SKETCH_WIDTH = 92;
-const TABLET_SKETCH_WIDTH = 150;
+const SMALL_PHONE = { width: 360, height: 640 };
 
 export default function DescribeScreen() {
   const studio = useStudio();
@@ -40,7 +40,8 @@ export default function DescribeScreen() {
   const beside = useBeside();
   const { width, height } = useWindowDimensions();
   const besideWidth = Math.min(width * 0.36, (height - 220) / 1.5);
-  const aboveWidth = useTablet() ? TABLET_SKETCH_WIDTH : SKETCH_WIDTH;
+  const upright = useUprightTablet();
+  const aboveWidth = upright ? Math.min(240, width * 0.24) : width < SMALL_PHONE.width ? 72 : SKETCH_WIDTH;
 
   const editing = artwork !== null;
   const styleChanged = editing && words.style !== artwork.style;
@@ -106,6 +107,7 @@ export default function DescribeScreen() {
       scroll
       wide
       header={<ScreenHeader leaveLabel="Back to the sketch" />}
+      footerInContent={upright || height < SMALL_PHONE.height}
       footer={
         <View style={styles.submit}>
           {editing && !wordsOnly && (
