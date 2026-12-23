@@ -35,7 +35,7 @@ const FRONT: Pose = { x: 114, y: 99, turn: 2 };
 const PARTED_LEFT: Pose = { x: -122, y: 48, turn: -7 };
 const PARTED_RIGHT: Pose = { x: 160, y: 64, turn: 6 };
 
-const STAGE = { width: 402, height: 530 };
+export const STAGE = { width: 402, height: 530 };
 const SHEET = { width: 262, height: 393 };
 
 // The sketch and its painting, one over the other. A tap brings the other one to the front.

@@ -4,10 +4,12 @@ import type { ArtworkDetails, HowItWasMade } from '@/api/types';
 import { PainterNote } from '@/components/artwork/PainterNote';
 import { LoadError } from '@/components/shared/LoadError';
 import SignedImage from '@/components/shared/SignedImage';
-import { AppText, EmptyState, MarkSheet, Screen, ScreenHeader, Sheet } from '@/components/ui';
+import { AppText, EmptyState, MarkSheet, Screen, ScreenHeader, Sheet, SideBySide } from '@/components/ui';
 import { useArtwork } from '@/hooks/use-artworks';
+import { useBeside } from '@/hooks/use-room';
 import { useStyles } from '@/hooks/use-styles';
 import { duration } from '@/lib/time';
+import { columnWidth } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
 const DEVICES: Record<string, string> = { mps: 'Apple GPU', cuda: 'NVIDIA GPU', cpu: 'CPU' };
@@ -24,13 +26,18 @@ export default function MadeScreen() {
       title="How it was made"
       wall="artwork"
       scroll
+      wide
       edges={['top', 'bottom']}
       header={<ScreenHeader onLeave={leave} />}
     >
-      <View style={styles.content}>
-        <AppText variant="display" accessibilityRole="header" style={styles.title}>
-          How it was made
-        </AppText>
+      <SideBySide
+        before={
+          <AppText variant="display" accessibilityRole="header" style={styles.title}>
+            How it was made
+          </AppText>
+        }
+        picture={artwork?.howItWasMade && <Pictures artwork={artwork} making={artwork.howItWasMade} />}
+      >
         {artwork?.howItWasMade ? (
           <Making artwork={artwork} making={artwork.howItWasMade} />
         ) : query.isError ? (
@@ -43,12 +50,29 @@ export default function MadeScreen() {
             action={{ label: 'Back', onPress: leave }}
           />
         )}
-      </View>
+      </SideBySide>
     </Screen>
   );
 }
 
-function Making({ artwork, making }: { artwork: ArtworkDetails; making: HowItWasMade }) {
+interface MakingProps {
+  artwork: ArtworkDetails;
+  making: HowItWasMade;
+}
+
+function Pictures({ artwork, making }: MakingProps) {
+  const beside = useBeside();
+
+  return (
+    <View style={[styles.pictures, beside && styles.picturesBeside]}>
+      <Picture caption="Your sketch" url={artwork.sketchImageUrl} tilt={-2} />
+      <Picture caption="The outline" url={making.outlineImageUrl} tilt={1} />
+      <Picture caption="The painting" url={artwork.aiImageUrl} tilt={-1} margin={5} />
+    </View>
+  );
+}
+
+function Making({ artwork, making }: MakingProps) {
   const { colors } = useTheme();
   const style = useStyles().data?.find((option) => option.id === artwork.style)?.name ?? artwork.style;
   const seconds = making.startedAt ? (Date.parse(making.finishedAt) - Date.parse(making.startedAt)) / 1000 : null;
@@ -68,11 +92,6 @@ function Making({ artwork, making }: { artwork: ArtworkDetails; making: HowItWas
 
   return (
     <View>
-      <View style={styles.pictures}>
-        <Picture caption="Your sketch" url={artwork.sketchImageUrl} tilt={-2} />
-        <Picture caption="The outline" url={making.outlineImageUrl} tilt={1} />
-        <Picture caption="The painting" url={artwork.aiImageUrl} tilt={-1} margin={5} />
-      </View>
       <View style={styles.section}>
         <PainterNote verb="read" description={added === null ? making.prompt : description} added={added || null} />
       </View>
@@ -118,12 +137,6 @@ function Picture({ caption, url, tilt, margin }: PictureProps) {
 }
 
 const styles = StyleSheet.create({
-  content: {
-    flex: 1,
-    width: '100%',
-    maxWidth: 640,
-    alignSelf: 'center',
-  },
   title: {
     marginTop: 8,
   },
@@ -131,8 +144,15 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 20,
     marginTop: 20,
-    marginHorizontal: 2,
-    maxWidth: 480,
+    marginHorizontal: 'auto',
+    paddingHorizontal: 2,
+    width: '100%',
+    maxWidth: columnWidth,
+  },
+  picturesBeside: {
+    marginTop: 0,
+    maxWidth: undefined,
+    paddingHorizontal: 40,
   },
   picture: {
     flex: 1,

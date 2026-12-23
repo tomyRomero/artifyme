@@ -3,7 +3,7 @@ import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { ArtworkDetails } from '@/api/types';
-import { Swap } from '@/components/artwork/Swap';
+import { STAGE, Swap } from '@/components/artwork/Swap';
 import { LoadError } from '@/components/shared/LoadError';
 import {
   AppText,
@@ -18,27 +18,31 @@ import {
   Screen,
   ScreenHeader,
   screenTop,
+  SideBySide,
 } from '@/components/ui';
 import { useArtworkActions } from '@/hooks/use-artwork-actions';
 import { useArtwork } from '@/hooks/use-artworks';
+import { useBeside, useTablet } from '@/hooks/use-room';
 import { canShareImages, SAVE_LABEL, SAVED_MESSAGE } from '@/lib/images';
 
 // A longer name takes two lines, in a smaller size
 const SHORT_NAME = 20;
-const TEXT_WIDTH = 480;
+// What is not the picture: above and below it, and with the words under it
+const EDGES = 90;
+const WORDS = 344;
+const SMALLEST = 0.7;
 const ARRIVED_MS = 1000;
 
 export default function ArtworkScreen() {
   const { id, from } = useLocalSearchParams<{ id: string; from?: 'painting' }>();
   const insets = useSafeAreaInsets();
-  const { width, height } = useWindowDimensions();
   const query = useArtwork(id);
   const actions = useArtworkActions();
   const [menuOpen, setMenuOpen] = useState(false);
   const [saved, setSaved] = useState(false);
   const artwork = query.data;
   const loading = query.isPending && query.fetchStatus === 'fetching';
-  const scale = Math.min(1.4, width / 402, Math.max(0.7, height / 874));
+  const scale = useSwapScale();
 
   // Only its arrival goes without a slide, not its way back
   useEffect(() => {
@@ -62,6 +66,7 @@ export default function ArtworkScreen() {
       scroll
       edges={['top', 'bottom']}
       padded={false}
+      wide
       header={
         <ScreenHeader>
           {artwork && (
@@ -111,10 +116,20 @@ export default function ArtworkScreen() {
       }
     >
       {artwork || loading ? (
-        <View style={styles.content}>
-          <Swap sketchUrl={artwork?.sketchImageUrl ?? null} paintingUrl={artwork?.aiImageUrl ?? null} scale={scale} />
+        <SideBySide
+          padded
+          picture={
+            <View style={styles.pictures}>
+              <Swap
+                sketchUrl={artwork?.sketchImageUrl ?? null}
+                paintingUrl={artwork?.aiImageUrl ?? null}
+                scale={scale}
+              />
+            </View>
+          }
+        >
           {artwork && <Words artwork={artwork} onSave={save} />}
-        </View>
+        </SideBySide>
       ) : query.isError ? (
         <LoadError title="Can’t load this drawing" error={query.error} onRetry={() => query.refetch()} />
       ) : (
@@ -127,6 +142,23 @@ export default function ArtworkScreen() {
       )}
     </Screen>
   );
+}
+
+// As large as the screen has room for, and never taller than it
+function useSwapScale(): number {
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const beside = useBeside();
+  const tablet = useTablet();
+
+  if (beside) {
+    const free = height - insets.top - insets.bottom - EDGES;
+    return Math.max(SMALLEST, Math.min(width / 2 / STAGE.width, free / STAGE.height));
+  }
+  if (tablet) {
+    return Math.max(SMALLEST, Math.min(width / STAGE.width, (height - WORDS) / STAGE.height));
+  }
+  return Math.min(width / STAGE.width, Math.max(SMALLEST, height / 874));
 }
 
 function Words({ artwork, onSave }: { artwork: ArtworkDetails; onSave: () => Promise<void> }) {
@@ -200,13 +232,11 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
   },
-  content: {
-    alignItems: 'center',
+  pictures: {
+    alignSelf: 'center',
   },
   words: {
-    width: '100%',
-    maxWidth: TEXT_WIDTH,
-    paddingHorizontal: 24,
+    paddingHorizontal: 4,
   },
   description: {
     marginTop: 4,

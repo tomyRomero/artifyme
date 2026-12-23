@@ -21,9 +21,10 @@ import {
   ScreenHeader,
   screenTop,
   Sheet,
+  SideBySide,
 } from '@/components/ui';
 import { useBackButton } from '@/hooks/use-back-button';
-import { useRoom } from '@/hooks/use-room';
+import { useBeside, useRoom, useTablet } from '@/hooks/use-room';
 import { POLL_INTERVAL_MS, useGenerationArtwork } from '@/hooks/use-generation-flow';
 import { useHaptics } from '@/lib/haptics';
 import { useNotificationSupport, useTurnOnNotifications } from '@/lib/notifications';
@@ -31,7 +32,7 @@ import { usePreferences } from '@/lib/preferences';
 import { stageOf, stageProgress, stageText, type Problem, type Stage } from '@/lib/generation-stage';
 import { useCloseStudio, useStudio } from '@/lib/studio';
 import { paint } from '@/theme/colors';
-import { gutter, minTouchTarget } from '@/theme/tokens';
+import { columnWidth, gutter, minTouchTarget } from '@/theme/tokens';
 
 export default function GenerationScreen() {
   const studio = useStudio();
@@ -61,6 +62,7 @@ export default function GenerationScreen() {
       title={stageText(stage)}
       wall="painting"
       scroll
+      wide
       padded={false}
       edges={['top', 'bottom']}
       header={
@@ -119,7 +121,7 @@ function Waiting({ stage }: { stage: Stage }) {
   const { artworkNotifications } = usePreferences();
   const turnOn = useTurnOnNotifications();
   const notifying = support?.available === true && support.allowed && artworkNotifications;
-  const sketchHeight = Math.min(345, height * 0.395);
+  const sketchHeight = height * 0.3947;
   const sketchWidth = (sketchHeight * 2) / 3;
 
   return (
@@ -128,18 +130,22 @@ function Waiting({ stage }: { stage: Stage }) {
         <Sketch strokes={sent?.paths ?? drawing.paths} width={sketchWidth} height={sketchHeight} />
       </Sheet>
       <WaitingLine ahead={stage.kind === 'queued' ? (stage.ahead ?? 0) : 0} />
-      <Status title={stageText(stage)} style={styles.waitingStatus}>
-        {flow.pollFailed ? (
-          <CannotCheck />
-        ) : (
-          <AppText variant="callout" style={styles.centered}>
-            {notifying ? 'You’ll get a notification when it’s ready.' : 'Yours starts by itself. You can leave.'}
-          </AppText>
+      <View style={styles.waitingWords}>
+        <Status title={stageText(stage)} style={styles.waitingStatus}>
+          {flow.pollFailed ? (
+            <CannotCheck />
+          ) : (
+            <AppText variant="callout" style={styles.centered}>
+              {notifying ? 'You’ll get a notification when it’s ready.' : 'Yours starts by itself. You can leave.'}
+            </AppText>
+          )}
+        </Status>
+        {support?.available === true && support.canAsk && !notifying && (
+          <View style={styles.action}>
+            <Button size="lg" icon="bell" label="Notify me when it’s ready" onPress={turnOn} />
+          </View>
         )}
-      </Status>
-      {support?.available === true && support.canAsk && !notifying && (
-        <Button size="lg" icon="bell" label="Notify me when it’s ready" onPress={turnOn} style={styles.action} />
-      )}
+      </View>
     </View>
   );
 }
@@ -151,70 +157,86 @@ function Painting({ stage, artwork }: { stage: Stage; artwork: ArtworkDetails | 
       router.dismissTo({ pathname: '/artwork/[id]', params: { id: artwork.id, from: 'painting' } });
     }
   });
-  const { width, height } = useWindowDimensions();
-  const paperWidth = Math.min(width * 0.8, height * 0.3685);
+  const paperWidth = usePaperWidth();
   const paperHeight = paperWidth * 1.5;
+  const beside = useBeside();
+  const align = beside ? undefined : styles.centered;
   const progress = stageProgress(stage);
 
+  const paper = (
+    <Sheet style={[styles.paper, beside && styles.paperBeside]}>
+      <View
+        accessible={!artwork}
+        accessibilityRole="progressbar"
+        accessibilityLabel="Coloring it in"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(progress * 100)}
+      >
+        <Scribble
+          sketch={<Sketch strokes={sent?.paths ?? drawing.paths} width={paperWidth} height={paperHeight} />}
+          painting={flow.generation?.preview ?? null}
+          progress={progress}
+          paceMs={POLL_INTERVAL_MS}
+          width={paperWidth}
+          color={paint.crayon}
+          crayon
+        />
+      </View>
+      {artwork && (
+        <SignedImage
+          url={artwork.aiImageUrl}
+          accessible
+          accessibilityRole="image"
+          accessibilityLabel="The finished painting"
+          transition={400}
+          style={StyleSheet.absoluteFill}
+        />
+      )}
+    </Sheet>
+  );
+
   return (
-    <View style={styles.fill}>
-      <Sheet style={styles.paper}>
-        <View
-          accessible={!artwork}
-          accessibilityRole="progressbar"
-          accessibilityLabel="Coloring it in"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={Math.round(progress * 100)}
-        >
-          <Scribble
-            sketch={<Sketch strokes={sent?.paths ?? drawing.paths} width={paperWidth} height={paperHeight} />}
-            painting={flow.generation?.preview ?? null}
-            progress={progress}
-            paceMs={POLL_INTERVAL_MS}
-            width={paperWidth}
-            color={paint.crayon}
-            crayon
-          />
-        </View>
-        {artwork && (
-          <SignedImage
-            url={artwork.aiImageUrl}
-            accessible
-            accessibilityRole="image"
-            accessibilityLabel="The finished painting"
-            transition={400}
-            style={StyleSheet.absoluteFill}
-          />
-        )}
-      </Sheet>
+    <SideBySide padded picture={paper}>
       {artwork ? (
         <>
-          <Status title="All colored in">
-            <AppText variant="strong" style={styles.centered}>
+          <Status title="All colored in" aside={beside}>
+            <AppText variant="strong" style={align}>
               Saved in My drawings
             </AppText>
           </Status>
-          <Button size="lg" label="Open it" onPress={openArtwork} style={styles.action} />
+          <View style={[styles.action, beside && styles.actionBeside]}>
+            <Button size="lg" label="Open it" onPress={openArtwork} />
+          </View>
         </>
       ) : (
-        <Status title={stage.kind === 'done' ? stageText(stage) : 'Coloring it in'}>
+        <Status title={stage.kind === 'done' ? stageText(stage) : 'Coloring it in'} aside={beside}>
           {stage.kind === 'painting' && stage.total > 0 && (
-            <AppText variant="strong" style={[styles.centered, styles.steps]}>
+            <AppText variant="strong" style={[align, styles.steps]}>
               Step {stage.step} of {stage.total}
             </AppText>
           )}
           {flow.pollFailed ? (
             <CannotCheck />
           ) : (
-            <AppText variant="callout" style={[styles.centered, styles.advice]}>
+            <AppText variant="callout" style={[align, styles.advice]}>
               Go do something else. It keeps coloring.
             </AppText>
           )}
         </Status>
       )}
-    </View>
+    </SideBySide>
   );
+}
+
+// What the header, and the words where they are below it, leave
+function usePaperWidth(): number {
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  if (useBeside()) {
+    return Math.min(width * 0.4, (height - insets.top - insets.bottom - 140) / 1.5);
+  }
+  return Math.min(width * 0.8, Math.max(height * 0.3685, (height - 391) / 1.5));
 }
 
 function CannotCheck() {
@@ -226,10 +248,18 @@ function CannotCheck() {
   );
 }
 
-function Status({ title, style, children }: { title: string; style?: StyleProp<ViewStyle>; children: ReactNode }) {
+interface StatusProps {
+  title: string;
+  // Next to the picture, where the words start at the left
+  aside?: boolean;
+  style?: StyleProp<ViewStyle>;
+  children: ReactNode;
+}
+
+function Status({ title, aside = false, style, children }: StatusProps) {
   return (
-    <View style={[styles.status, style]}>
-      <AppText variant="title1" accessibilityRole="header" style={styles.centered}>
+    <View style={[styles.status, style, aside && styles.statusBeside]}>
+      <AppText variant="title1" accessibilityRole="header" style={!aside && styles.centered}>
         {title}
       </AppText>
       {children}
@@ -239,46 +269,50 @@ function Status({ title, style, children }: { title: string; style?: StyleProp<V
 
 function Failed({ problem }: { problem: Problem }) {
   const { drawing, sent, flow } = useStudio();
+  const beside = useBeside();
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   // What the header, the words and two or three buttons leave
   const space = height - insets.top - insets.bottom - (problem.reword ? 498 : 370);
-  const paperWidth = Math.max(90, Math.min(width * 0.62, height * 0.286, space / 1.5));
+  const largest = Math.min(width * 0.62, useTablet() ? space / 1.5 - 60 : height * 0.286, space / 1.5);
+  const paperWidth = beside ? Math.min(width * 0.3, (height - 300) / 1.7) : Math.max(90, largest);
   const room = useRoom();
   const { generation } = flow;
   const broken = problem.picture === 'broken';
 
+  const picture =
+    problem.picture === 'offline' ? (
+      <View style={[styles.paper, { marginTop: 88 * room }]}>
+        <MarkSheet mark="noConnection" tilt={4} />
+      </View>
+    ) : (
+      <View style={styles.paper} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+        <Sheet tilt={-2}>
+          <Scribble
+            sketch={<Sketch strokes={sent?.paths ?? drawing.paths} width={paperWidth} height={paperWidth * 1.5} />}
+            painting={flow.lastPreview}
+            progress={broken && generation?.totalSteps ? generation.step / generation.totalSteps : 0}
+            paceMs={0}
+            width={paperWidth}
+            color={paint.crayon}
+          />
+        </Sheet>
+        {broken && (
+          <View style={[styles.snapped, { left: paperWidth * 0.064, top: paperWidth * 1.176 }]}>
+            <SnappedCrayon width={paperWidth * 0.92} />
+          </View>
+        )}
+      </View>
+    );
+
   return (
-    <View style={styles.fill}>
-      {problem.picture === 'offline' ? (
-        <View style={[styles.paper, { marginTop: 88 * room }]}>
-          <MarkSheet mark="noConnection" tilt={4} />
-        </View>
-      ) : (
-        <View style={styles.paper} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Sheet tilt={-2}>
-            <Scribble
-              sketch={<Sketch strokes={sent?.paths ?? drawing.paths} width={paperWidth} height={paperWidth * 1.5} />}
-              painting={flow.lastPreview}
-              progress={broken && generation?.totalSteps ? generation.step / generation.totalSteps : 0}
-              paceMs={0}
-              width={paperWidth}
-              color={paint.crayon}
-            />
-          </Sheet>
-          {broken && (
-            <View style={[styles.snapped, { left: paperWidth * 0.064, top: paperWidth * 1.176 }]}>
-              <SnappedCrayon width={paperWidth * 0.92} />
-            </View>
-          )}
-        </View>
-      )}
-      <Status title={problem.title} style={[styles.problem, { marginTop: 61 * room }]}>
-        <AppText color="inkMuted" balanced style={styles.centered}>
+    <SideBySide padded picture={picture}>
+      <Status title={problem.title} aside={beside} style={[styles.problem, { marginTop: 61 * room }]}>
+        <AppText color="inkMuted" balanced style={!beside && styles.centered}>
           {problem.message}
         </AppText>
       </Status>
-    </View>
+    </SideBySide>
   );
 }
 
@@ -346,7 +380,7 @@ function useMilestones(stage: Stage, ready: boolean) {
 
 const styles = StyleSheet.create({
   fill: {
-    flex: 1,
+    flexGrow: 1,
   },
   stop: {
     marginRight: -4,
@@ -363,11 +397,16 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
     marginTop: 18,
   },
+  paperBeside: {
+    marginTop: 0,
+  },
   status: {
     gap: 4,
     marginTop: 61,
     marginBottom: 20,
-    paddingHorizontal: gutter,
+  },
+  statusBeside: {
+    marginTop: 0,
   },
   steps: {
     fontVariant: ['tabular-nums'],
@@ -380,6 +419,13 @@ const styles = StyleSheet.create({
     marginTop: 18,
     marginBottom: 35,
   },
+  waitingWords: {
+    flexGrow: 1,
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: columnWidth + gutter * 2,
+    paddingHorizontal: gutter,
+  },
   waitingStatus: {
     gap: 8,
     marginTop: 24,
@@ -387,7 +433,9 @@ const styles = StyleSheet.create({
   // At the bottom, unless large text pushes it further down
   action: {
     marginTop: 'auto',
-    marginHorizontal: gutter,
+  },
+  actionBeside: {
+    marginTop: 0,
   },
   snapped: {
     position: 'absolute',
