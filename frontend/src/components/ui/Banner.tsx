@@ -37,21 +37,25 @@ export function Banner({ tone, message, action, dismiss }: BannerProps) {
           {message}
         </AppText>
       </View>
-      {action && <Button label={action.label} onPress={action.onPress} variant="secondary" />}
-      {dismiss && (
-        <IconButton
-          icon="close"
-          size={20}
-          color="onCard"
-          accessibilityLabel={dismiss.label}
-          onPress={dismiss.onPress}
-        />
+      {(action || dismiss) && (
+        <View style={styles.buttons}>
+          {action && <Button label={action.label} onPress={action.onPress} variant="secondary" />}
+          {dismiss && (
+            <IconButton
+              icon="close"
+              size={20}
+              color="onCard"
+              accessibilityLabel={dismiss.label}
+              onPress={dismiss.onPress}
+            />
+          )}
+        </View>
       )}
     </View>
   );
 }
 
-// The action sits at the end of the message's line, and drops below it when there isn't room
+// The buttons sit at the end of the message's line, and drop below it when there isn't room
 const styles = StyleSheet.create({
   banner: {
     flexDirection: 'row',
@@ -74,5 +78,10 @@ const styles = StyleSheet.create({
   },
   message: {
     flexShrink: 1,
+  },
+  buttons: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
   },
 });
