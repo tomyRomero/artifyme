@@ -110,6 +110,7 @@ describe('useDrawing', () => {
     await act(async () => result.current.edit.clear());
     expect(result.current.edit.changed).toBe(true);
 
+    await act(async () => result.current.edit.leave());
     await act(async () => result.current.edit.start(original));
     await act(async () => result.current.edit.draw(stroke('#FF0000')));
     expect(result.current.edit.changed).toBe(true);
@@ -117,6 +118,7 @@ describe('useDrawing', () => {
     await act(async () => result.current.edit.undo());
     expect(result.current.edit.changed).toBe(false);
 
+    await act(async () => result.current.edit.leave());
     await act(async () => result.current.edit.start([]));
     await act(async () => {
       result.current.edit.undo();

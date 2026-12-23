@@ -43,9 +43,9 @@ interface Entry {
   undone: Operation[];
   // What is being painted
   sent: Sent | null;
-  // The studio was closed before the painting ended
-  left: boolean;
-  // Why it wasn't painted after it was left, until it's opened again
+  // How many studios show it. A link can open a second one over the first.
+  studios: number;
+  // Why it wasn't painted with no studio open, until it's opened again
   failed: GenerationError | null;
 }
 
@@ -75,7 +75,7 @@ const BLANK: Entry = {
   done: NO_OPERATIONS,
   undone: NO_OPERATIONS,
   sent: null,
-  left: false,
+  studios: 0,
   failed: null,
 };
 
@@ -107,23 +107,20 @@ function drawingsReducer(drawings: Record<string, Entry>, action: Action): Recor
 
   switch (action.type) {
     case 'start':
-      // What was sent and left is still here, unless it has been painted
-      return entry.left || action.id === NEW_DRAWING
-        ? update({ left: false, failed: null })
-        : {
-            ...drawings,
-            [action.id]: {
-              ...BLANK,
-              paths: action.paths,
-              words: action.words,
-              original: action.paths,
-              originalWords: action.words,
-            },
-          };
+      // One that is here has lines the artwork doesn't
+      return action.id in drawings || action.id === NEW_DRAWING
+        ? update({ studios: entry.studios + 1, failed: null })
+        : update({
+            paths: action.paths,
+            words: action.words,
+            original: action.paths,
+            originalWords: action.words,
+            studios: 1,
+          });
     case 'restore':
       return entry.paths.length > 0
         ? drawings
-        : { ...drawings, [action.id]: { ...BLANK, paths: action.paths, words: action.words } };
+        : update({ paths: action.paths, words: action.words });
     case 'draw':
       return action.stroke.path.length === 0 ? drawings : perform({ type: 'stroke', stroke: action.stroke });
     case 'clear':
@@ -155,11 +152,11 @@ function drawingsReducer(drawings: Record<string, Entry>, action: Action): Recor
     case 'started':
       return entry.sent ? update({ sent: { ...entry.sent, generationId: action.generationId } }) : drawings;
     case 'painted': {
-      const { paths, sent, words } = entry;
+      const { sent } = entry;
       if (sent === null) {
         return drawings;
       }
-      if (action.id !== NEW_DRAWING && entry.left) {
+      if (action.id !== NEW_DRAWING && entry.studios === 0) {
         return remove();
       }
       const painted = { original: sent.paths, originalWords: sent.words, sent: null };
@@ -170,15 +167,18 @@ function drawingsReducer(drawings: Record<string, Entry>, action: Action): Recor
       if (action.id === NEW_DRAWING) {
         return perform({ type: 'clear', cleared: sent.paths }, { words: NO_WORDS, original: NO_STROKES, sent: null });
       }
-      return { ...drawings, [action.id]: { ...BLANK, ...painted, paths, words } };
+      return update({ ...painted, done: NO_OPERATIONS, undone: NO_OPERATIONS });
     }
     case 'failed':
-      return entry.sent ? update({ sent: null, failed: entry.left ? action.error : null }) : drawings;
+      return entry.sent ? update({ sent: null, failed: entry.studios === 0 ? action.error : null }) : drawings;
     case 'dismiss':
       return update({ failed: null });
     case 'leave':
+      if (entry.studios !== 1) {
+        return entry.studios === 0 ? drawings : update({ studios: entry.studios - 1 });
+      }
       if (action.id === NEW_DRAWING) {
-        return update({ left: true, words: entry.paths.length > 0 ? entry.words : NO_WORDS });
+        return update({ studios: 0, words: entry.paths.length > 0 ? entry.words : NO_WORDS });
       }
       // An edit is over, but what was sent has to come back if it can't be painted
       return entry.sent
@@ -187,7 +187,7 @@ function drawingsReducer(drawings: Record<string, Entry>, action: Action): Recor
             words: entry.sent.words,
             done: NO_OPERATIONS,
             undone: NO_OPERATIONS,
-            left: true,
+            studios: 0,
           })
         : remove();
   }

@@ -1,11 +1,13 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import React from 'react';
 import { Text } from 'react-native';
+import * as Notifications from 'expo-notifications';
 import { router, Stack } from 'expo-router';
 import { renderRouter, screen } from 'expo-router/testing-library';
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import GalleryScreen from '@/app/(tabs)/index';
+import ArtworkScreen from '@/app/artwork/[id]';
 import StudioLayout, { unstable_settings } from '@/app/studio/_layout';
 import CanvasScreen from '@/app/studio';
 import DescribeScreen from '@/app/studio/describe';
@@ -14,9 +16,10 @@ import type { Generation } from '@/api/types';
 import { generationKeys } from '@/hooks/use-generation-flow';
 import { BrushProvider } from '@/lib/brush';
 import { DrawingProvider } from '@/lib/drawing';
+import { useNotificationTaps } from '@/lib/notifications';
 import { PreferencesProvider } from '@/lib/preferences';
 import { session } from '@/lib/session';
-import { fakeResponse, fakeTokens, store, testQueryClient } from '@/test-utils';
+import { fakeResponse, fakeTokens, setUpNotifications, store, testQueryClient } from '@/test-utils';
 import { couch, drag, fakeStudioApi, generation, layOutCanvas, line } from '@/test-utils/studio';
 
 // The studio's screens with the real router
@@ -24,6 +27,9 @@ import { couch, drag, fakeStudioApi, generation, layOutCanvas, line } from '@/te
 jest.mock('react-native-view-shot', () => ({
   captureRef: jest.fn(async () => 'data:image/png;base64,AAAA'),
 }));
+
+// The router's own mock of Reanimated has no easing curves, which the artwork's pictures move with
+jest.mock('@/components/artwork/Swap', () => ({ STAGE: { width: 402, height: 560 }, Swap: () => null }));
 
 // Polls are up to two seconds apart, longer than the default timeout
 const nextPoll = { timeout: 4000 };
@@ -44,9 +50,11 @@ beforeEach(async () => {
 
 afterEach(() => {
   jest.useRealTimers();
+  jest.restoreAllMocks();
 });
 
 function Root() {
+  useNotificationTaps();
   return (
     <QueryClientProvider client={queryClient}>
       <PreferencesProvider>
@@ -66,6 +74,7 @@ async function open(initialUrl: string) {
       _layout: Root,
       index: GalleryScreen,
       palette: () => <Text>Color</Text>,
+      'artwork/[id]/index': ArtworkScreen,
       'studio/_layout': { default: StudioLayout, unstable_settings },
       'studio/index': CanvasScreen,
       'studio/describe': DescribeScreen,
@@ -130,6 +139,100 @@ describe('a painting still running from before', () => {
   });
 });
 
+async function draw() {
+  await screen.findByRole('button', { name: 'Next' });
+  await layOutCanvas();
+  await drag([5, 5], [50, 5]);
+}
+
+async function describeIt() {
+  await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
+  await fireEvent.changeText(await screen.findByLabelText('What did you draw?'), 'a cat on a couch');
+  await fireEvent.changeText(screen.getByLabelText('Title'), 'Cat');
+}
+
+async function drawAndSend() {
+  await draw();
+  await describeIt();
+  await fireEvent.press(screen.getByRole('button', { name: 'Color it in' }));
+  await screen.findByText('2 ahead of you');
+}
+
+function fail(error: Generation['error'], artworkId: string | null = null) {
+  api.generation = generation({ status: 'failed', error, position: null, artworkId });
+}
+
+async function seeOnCanvas(text: string) {
+  await screen.findByTestId('artboard-space');
+  await layOutCanvas();
+  await waitFor(() => expect(screen.getByLabelText('Drawing canvas').props.accessibilityValue).toEqual({ text }));
+}
+
+describe('a studio that is open when its drawing is opened again', () => {
+  let tap: (url: string) => Promise<void>;
+
+  beforeEach(() => {
+    api.artwork = couch;
+    setUpNotifications({ allowed: true });
+    jest.mocked(Notifications.addNotificationResponseReceivedListener).mockImplementation((listener) => {
+      tap = (url) =>
+        act(async () =>
+          listener({
+            notification: { request: { content: { data: { url } } } },
+          } as unknown as Notifications.NotificationResponse),
+        );
+      return { remove: jest.fn() };
+    });
+  });
+
+  async function failARedraw() {
+    const { path } = await open('/artwork/a1');
+    await fireEvent.press(await screen.findByRole('button', { name: 'Redraw' }));
+    await drawAndSend();
+    fail('interrupted', 'a1');
+    await screen.findByRole('button', { name: 'Try again' }, nextPoll);
+    return path;
+  }
+
+  it('stays when the notification about its drawing is tapped', async () => {
+    const path = await failARedraw();
+
+    await tap('/artwork/a1');
+
+    expect(path()).toBe('/studio/generation?artwork=a1');
+    await fireEvent.press(screen.getByRole('button', { name: 'Redraw' }));
+    await seeOnCanvas('2 strokes');
+  });
+
+  it('stays when a new sketch failed, and opens the artwork of another', async () => {
+    const { path } = await open('/studio');
+    await drawAndSend();
+    fail('interrupted');
+    await screen.findByRole('button', { name: 'Redraw' }, nextPoll);
+
+    await tap('/studio');
+    expect(path()).toBe('/studio/generation');
+    await tap('/artwork/a1');
+    expect(path()).toBe('/artwork/a1');
+  });
+
+  it('keeps the lines when a second studio opens over it, and when that one closes', async () => {
+    const path = await failARedraw();
+
+    await act(async () => router.push('/artwork/a1'));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Redraw' }));
+    await seeOnCanvas('2 strokes');
+    await drag([5, 50], [50, 50]);
+    await act(async () => router.back());
+    expect(path()).toBe('/artwork/a1');
+    await act(async () => router.back());
+
+    expect(path()).toBe('/studio/generation?artwork=a1');
+    await fireEvent.press(screen.getByRole('button', { name: 'Redraw' }));
+    await seeOnCanvas('3 strokes');
+  });
+});
+
 describe('a studio left while the sketch is painted', () => {
   const kept = 'Your sketch is safe.';
 
@@ -140,32 +243,18 @@ describe('a studio left while the sketch is painted', () => {
   async function sendAndLeave(url: '/studio' | '/studio?artwork=a1') {
     const { path } = await open('/');
     await act(async () => router.push(url));
-    await screen.findByRole('button', { name: 'Next' });
-    await layOutCanvas();
-    await drag([5, 5], [50, 5]);
-    await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
-    await fireEvent.changeText(await screen.findByLabelText('What did you draw?'), 'a cat on a couch');
-    await fireEvent.changeText(screen.getByLabelText('Title'), 'Cat');
+    await draw();
+    await describeIt();
     await fireEvent.press(screen.getByRole('button', { name: 'Color it in' }));
     await fireEvent.press(await screen.findByRole('button', { name: /^Back/ }));
     expect(path()).toBe('/');
     return path;
   }
 
-  function fail(error: Generation['error'], artworkId: string | null = null) {
-    api.generation = generation({ status: 'failed', error, position: null, artworkId });
-  }
-
   async function nextPolls() {
     for (let second = 0; second < 3; second++) {
       await act(async () => jest.advanceTimersByTime(1000));
     }
-  }
-
-  async function seeOnCanvas(text: string) {
-    await screen.findByTestId('artboard-space');
-    await layOutCanvas();
-    await waitFor(() => expect(screen.getByLabelText('Drawing canvas').props.accessibilityValue).toEqual({ text }));
   }
 
   async function openDescribe() {

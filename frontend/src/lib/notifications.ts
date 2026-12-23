@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 import { Linking, Platform } from 'react-native';
-import { router, useRootNavigationState, type Href } from 'expo-router';
+import { router, useNavigationContainerRef, useRootNavigationState, type Href } from 'expo-router';
 import type * as ExpoNotifications from 'expo-notifications';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { forgetPushToken, keepPushToken } from '@/api/account';
@@ -112,9 +112,11 @@ async function sendPushToken() {
   }
 }
 
-// A tap opens the artwork, or the studio after a failure
+// A tap opens the artwork, or the studio after a new drawing failed. An open studio already shows
+// what became of its drawing, and the artwork over it would lead to a second one.
 export function useNotificationTaps() {
   const navigationReady = useRootNavigationState()?.key !== undefined;
+  const navigation = useNavigationContainerRef();
 
   useEffect(() => {
     if (!navigationReady || onWeb() || inExpoGo() || !easProjectId()) {
@@ -131,9 +133,16 @@ export function useNotificationTaps() {
       }),
     });
 
+    const inOpenStudio = (url: string) => {
+      const artworkId = url.split('/')[2];
+      const screens = navigation.getRootState()?.routes[0].state?.routes ?? [];
+      return screens.some(
+        ({ name, params }) => name === 'studio' && (params as { artwork?: string } | undefined)?.artwork === artworkId,
+      );
+    };
     const open = (response: ExpoNotifications.NotificationResponse | null) => {
       const url = response?.notification.request.content.data?.url;
-      if (typeof url === 'string' && OPENABLE.test(url)) {
+      if (typeof url === 'string' && OPENABLE.test(url) && !inOpenStudio(url)) {
         router.push(url as Href);
       }
     };
@@ -141,5 +150,5 @@ export function useNotificationTaps() {
     Notifications.clearLastNotificationResponse();
     const subscription = Notifications.addNotificationResponseReceivedListener(open);
     return () => subscription.remove();
-  }, [navigationReady]);
+  }, [navigationReady, navigation]);
 }

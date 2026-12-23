@@ -19,6 +19,8 @@ Link.Trigger = Link;
 Link.Menu = Nothing;
 Link.MenuAction = Nothing;
 
+const container = { getRootState: () => undefined };
+
 export const expoRouter = {
   Link,
   router: {
@@ -33,6 +35,7 @@ export const expoRouter = {
   usePathname: jest.fn(() => '/'),
   useIsFocused: jest.fn(() => true),
   useRootNavigationState: () => ({ key: 'root' }),
+  useNavigationContainerRef: () => container,
   useLocalSearchParams: () => ({}),
   useGlobalSearchParams: () => ({}),
 };
