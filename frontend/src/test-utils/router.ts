@@ -29,6 +29,7 @@ export const expoRouter = {
     dismissTo: jest.fn(),
   },
   useNavigation: () => ({ getParent: () => ({ goBack }), navigate, setOptions }),
+  usePathname: jest.fn(() => '/'),
   useIsFocused: jest.fn(() => true),
   useRootNavigationState: () => ({ key: 'root' }),
   useLocalSearchParams: () => ({}),

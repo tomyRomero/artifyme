@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { AccessibilityInfo, StyleSheet, useWindowDimensions, View } from 'react-native';
-import { router, useIsFocused } from 'expo-router';
+import { router, useIsFocused, usePathname } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Stroke } from '@/api/types';
 import { Artboard } from '@/components/canvas/Artboard';
 import { ToolRow, type ToolMenu } from '@/components/canvas/ToolRow';
 import { Tray } from '@/components/canvas/Tray';
 import { Button, IconButton, Menu, MenuDivider, MenuItem, PaperStrip, Screen } from '@/components/ui';
-import { useBeside } from '@/hooks/use-room';
+import { useBeside, useTablet } from '@/hooks/use-room';
 import { useBackButton } from '@/hooks/use-back-button';
 import { isShape, SHAPES, useBrush } from '@/lib/brush';
 import { onWeb } from '@/lib/device';
@@ -36,6 +36,9 @@ export default function CanvasScreen() {
   const [menu, setMenu] = useState<ToolMenu | null>(null);
   const erasing = brush.tool === 'eraser';
   const beside = useBeside();
+  const tablet = useTablet();
+  // A browser shows the box over this screen, and parts of the tray would stick out around it
+  const boxOpen = usePathname() === '/palette' && onWeb() && tablet;
   const insets = useSafeAreaInsets();
   const trayHeight = Math.round(Math.min(224, Math.max(170, height * 0.256)));
 
@@ -185,10 +188,15 @@ export default function CanvasScreen() {
         </View>
       </View>
 
-      <View style={beside && [styles.right, styles.tools]}>
+      <View style={[beside && [styles.right, styles.tools], boxOpen && styles.hidden]}>
         <ToolRow menu={menu} onOpenMenu={setMenu} upright={beside} />
       </View>
-      <View style={beside ? [styles.right, styles.traySideways] : [styles.tray, { height: trayHeight }]}>
+      <View
+        style={[
+          beside ? [styles.right, styles.traySideways] : [styles.tray, { height: trayHeight }],
+          boxOpen && styles.hidden,
+        ]}
+      >
         <Tray
           color={brush.color}
           onPick={brush.pickColor}
@@ -233,6 +241,9 @@ const styles = StyleSheet.create({
   boardBeside: {
     marginLeft: 72,
     marginRight: TRAY_WIDTH + TOOLS_WIDTH,
+  },
+  hidden: {
+    opacity: 0,
   },
   tray: {
     width: '100%',
