@@ -188,6 +188,10 @@ namespace ArtifyMe.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<string>("DescriptionBefore")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<string>("Device")
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
@@ -242,6 +246,10 @@ namespace ArtifyMe.Migrations
 
                     b.Property<string>("Title")
                         .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("TitleBefore")
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 

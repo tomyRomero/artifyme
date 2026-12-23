@@ -260,6 +260,11 @@ public class GenerationProcessor
             }
 
             replaced = [artwork.SketchedImage, artwork.AiImage, artwork.ThumbnailImage, artwork.OutlineImage];
+            // Words edited during the redraw are newer than the ones it started with
+            if (generation.TitleBefore is not null && artwork.Title != generation.TitleBefore)
+                generation.Title = artwork.Title;
+            if (generation.DescriptionBefore is not null && artwork.Description != generation.DescriptionBefore)
+                generation.Description = artwork.Description!;
             artwork.Title = generation.Title;
             artwork.Description = generation.Description;
             artwork.Style = generation.Style;

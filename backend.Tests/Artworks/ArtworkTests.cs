@@ -72,6 +72,25 @@ public class ArtworkTests : IClassFixture<ApiFactory>
     }
 
     [Theory]
+    [InlineData("title", "Sofa", "Sofa", "A blue couch")]
+    [InlineData("description", "Our sofa", "Blue couch", "Our sofa")]
+    public async Task Words_edited_during_a_redraw_are_kept_when_it_finishes(string field, string value, string title, string description)
+    {
+        var client = await _factory.CreateSignedInClientAsync($"edit.during.{field}@example.com");
+        var id = await _factory.CreateArtworkAsync(client);
+        var redraw = await client.StartGenerationAsync("Blue couch", "A blue couch", artworkId: id);
+        await _factory.ProcessGenerationsAsync();
+
+        (await client.PatchAsJsonAsync($"/api/v1/artworks/{id}", new Dictionary<string, string> { [field] = value })).EnsureSuccessStatusCode();
+        _factory.Inference.Succeed(Guid.Parse(redraw));
+        await _factory.ProcessGenerationsAsync();
+
+        var stored = await _factory.StoredArtworkAsync(id);
+        Assert.Equal((title, description), (stored.Title, stored.Description));
+        Assert.Contains("A blue couch", stored.Making!.Prompt);
+    }
+
+    [Theory]
     [InlineData("title", "")]
     [InlineData("title", "   ")]
     [InlineData("description", " ab ")]

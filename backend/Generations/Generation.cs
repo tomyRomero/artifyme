@@ -24,6 +24,13 @@ public class Generation
     [StringLength(500)]
     public string Description { get; set; } = string.Empty;
 
+    // The artwork's words when its redraw started, to tell whether they were edited since
+    [StringLength(100)]
+    public string? TitleBefore { get; set; }
+
+    [StringLength(500)]
+    public string? DescriptionBefore { get; set; }
+
     [StringLength(32)]
     public string? Style { get; set; }
 

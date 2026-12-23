@@ -41,7 +41,8 @@ public class GenerationService
         var style = request.Style is null ? null : Styles.Find(request.Style)
             ?? throw new InvalidArtworkException($"There's no style called \"{request.Style}\".");
 
-        if (request.ArtworkId is not null && await _artworks.FindByIdAsync(request.ArtworkId, ownerId) is null)
+        var redrawn = request.ArtworkId is null ? null : await _artworks.FindByIdAsync(request.ArtworkId, ownerId);
+        if (request.ArtworkId is not null && redrawn is null)
             return null;
 
         if (await _generations.FindActiveViewAsync(ownerId) is { } active)
@@ -55,6 +56,8 @@ public class GenerationService
             ArtworkId = request.ArtworkId,
             Title = request.Title.Trim(),
             Description = request.Description.Trim(),
+            TitleBefore = redrawn?.Title,
+            DescriptionBefore = redrawn?.Description,
             Style = style?.Id,
             Prompt = Styles.Prompt(request.Description.Trim(), style),
             Paths = Strokes.Copy(request.Paths),
