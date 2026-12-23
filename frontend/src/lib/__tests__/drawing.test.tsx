@@ -143,7 +143,21 @@ describe('a drawing that is being painted', () => {
     await act(async () => result.current.fresh.painted());
 
     expect(result.current.fresh.paths).toEqual([]);
-    expect(result.current.fresh.canUndo).toBe(false);
+  });
+
+  it('brings the painted sketch back with undo, beneath a line that was being drawn as it finished', async () => {
+    const { result } = await renderDrawings();
+    await act(async () => result.current.fresh.draw(stroke('#000000')));
+    await act(async () => result.current.fresh.send(result.current.fresh.paths));
+    await act(async () => result.current.fresh.painted());
+    await act(async () => result.current.fresh.draw(stroke('#FF0000')));
+
+    await act(async () => {
+      result.current.fresh.undo();
+      result.current.fresh.undo();
+    });
+
+    expect(result.current.fresh.paths.map((s) => s.color)).toEqual(['#000000']);
   });
 
   it('keeps everything when more was drawn in the meantime, with its undo steps', async () => {

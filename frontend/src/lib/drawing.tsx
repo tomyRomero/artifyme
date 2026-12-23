@@ -62,8 +62,13 @@ function drawingsReducer(drawings: Record<string, Entry>, action: Action): Recor
   }
   const entry = drawings[action.id] ?? BLANK;
   const update = (changes: Partial<Entry>) => ({ ...drawings, [action.id]: { ...entry, ...changes } });
-  const perform = (operation: Operation) =>
-    update({ paths: apply(entry.paths, operation), done: [...entry.done, operation], undone: NO_OPERATIONS });
+  const perform = (operation: Operation, changes: Partial<Entry> = {}) =>
+    update({
+      ...changes,
+      paths: apply(entry.paths, operation),
+      done: [...entry.done, operation],
+      undone: NO_OPERATIONS,
+    });
 
   switch (action.type) {
     case 'start':
@@ -105,8 +110,10 @@ function drawingsReducer(drawings: Record<string, Entry>, action: Action): Recor
         return update({ original: sent, sent: null });
       }
       // A new drawing starts over, and an edit continues from what was painted
-      const next = action.id === NEW_DRAWING ? NO_STROKES : sent;
-      return { ...drawings, [action.id]: { ...BLANK, paths: next, original: next } };
+      if (action.id === NEW_DRAWING) {
+        return perform({ type: 'clear', cleared: sent }, { original: NO_STROKES, sent: null });
+      }
+      return { ...drawings, [action.id]: { ...BLANK, paths: sent, original: sent } };
     }
     case 'discard': {
       const { [action.id]: _discarded, ...rest } = drawings;
