@@ -1,8 +1,9 @@
 import { useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { BackHandler, StyleSheet, View } from 'react-native';
 import { signOut } from '@/api/account';
 import { CrayonBox } from '@/components/canvas/CrayonBox';
 import { Button, EmptyState, Screen } from '@/components/ui';
+import { useBackButton } from '@/hooks/use-back-button';
 import { useBiometrics } from '@/lib/biometrics';
 
 // The prompt opens by itself; Unlock retries after a cancel, and Sign out is the way back to a password
@@ -13,8 +14,11 @@ export function LockScreen({ onUnlock }: { onUnlock: () => void }) {
     onUnlock();
   }, [onUnlock]);
 
+  // It would go back in the app under the lock
+  useBackButton(() => BackHandler.exitApp());
+
   return (
-    <View testID="lock-screen" style={StyleSheet.absoluteFill}>
+    <View testID="lock-screen" accessibilityViewIsModal style={StyleSheet.absoluteFill}>
       <Screen
         wall="gallery"
         scroll

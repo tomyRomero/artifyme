@@ -1,12 +1,13 @@
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import React from 'react';
-import { Text } from 'react-native';
+import { AppState, Text, type AppStateStatus } from 'react-native';
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as Notifications from 'expo-notifications';
 import { Slot } from 'expo-router';
 import { renderRouter, screen } from 'expo-router/testing-library';
-import { act, fireEvent } from '@testing-library/react-native';
+import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import RootLayout, { unstable_settings } from '@/app/_layout';
+import { RELOCK_AFTER_MS } from '@/lib/biometrics';
 import { session } from '@/lib/session';
 import { fakeTokens, setUpNotifications, store } from '@/test-utils';
 
@@ -76,6 +77,51 @@ describe('with the app lock on', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Unlock' }));
 
     expect(await screen.findByText('A private artwork')).toBeTruthy();
+  });
+
+  describe('once it is open', () => {
+    let change: (state: AppStateStatus) => Promise<void>;
+
+    beforeEach(async () => {
+      const listen = jest.spyOn(AppState, 'addEventListener');
+      auth.authenticateAsync.mockResolvedValue({ success: true });
+      await launch('/artwork/a1');
+      await screen.findByText('A private artwork');
+      auth.authenticateAsync.mockResolvedValue({ success: false, error: 'user_cancel' });
+      const listeners = listen.mock.calls.filter(([event]) => event === 'change').map(([, listener]) => listener);
+      change = (state) => act(async () => listeners.forEach((listener) => listener(state)));
+    });
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it('covers the app in the app switcher, and uncovers it after a short time away', async () => {
+      await change('inactive');
+      expect(screen.getByTestId('cover')).toBeTruthy();
+
+      await change('background');
+      jest.setSystemTime(Date.now() + RELOCK_AFTER_MS - 1000);
+      await change('active');
+
+      expect(screen.queryByTestId('cover')).toBeNull();
+      expect(screen.queryByTestId('lock-screen')).toBeNull();
+    });
+
+    it('locks again after a while away, over the screen that was open', async () => {
+      await change('background');
+      jest.setSystemTime(Date.now() + RELOCK_AFTER_MS);
+      await change('active');
+
+      expect(await screen.findByTestId('lock-screen')).toBeTruthy();
+      expect(screen.getByText('A private artwork', { includeHiddenElements: true })).toBeTruthy();
+
+      auth.authenticateAsync.mockResolvedValue({ success: true });
+      await fireEvent.press(screen.getByRole('button', { name: 'Unlock' }));
+
+      await waitFor(() => expect(screen.queryByTestId('lock-screen')).toBeNull());
+      expect(screen.getByText('A private artwork')).toBeTruthy();
+    });
   });
 
   it('opens the gallery, signed out, after signing out from the lock', async () => {

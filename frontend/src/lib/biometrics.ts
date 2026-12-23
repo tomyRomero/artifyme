@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Platform } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, Keyboard, Platform } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { inExpoGo } from '@/lib/device';
@@ -52,17 +52,23 @@ export async function promptBiometrics(promptMessage = 'Unlock ArtifyMe'): Promi
 
 export type LockState = 'checking' | 'locked' | 'open';
 
-// Decided once per launch. A restored session with the lock on waits for an unlock.
+// Away for this long, and the app locks again
+export const RELOCK_AFTER_MS = 5 * 60_000;
+
+// A restored session with the lock on waits for an unlock, and so does one come back to after a while
 export function useAppLock({ ready, signedIn, enabled }: { ready: boolean; signedIn: boolean; enabled: boolean }) {
   const [state, setState] = useState<LockState>('checking');
+  const [covered, setCovered] = useState(false);
+  const leftAt = useRef<number | null>(null);
+  const guarded = signedIn && enabled;
 
   // Nothing to lock when signed out or with the lock off. Signing out from the lock screen
   // opens the app, signed out.
-  if ((state === 'checking' && ready && (!signedIn || !enabled)) || (state === 'locked' && !signedIn)) {
+  if ((state === 'checking' && ready && !guarded) || (state === 'locked' && !signedIn)) {
     setState('open');
   }
 
-  const checking = state === 'checking' && ready && signedIn && enabled;
+  const checking = state === 'checking' && ready && guarded;
   useEffect(() => {
     if (!checking) {
       return;
@@ -78,11 +84,34 @@ export function useAppLock({ ready, signedIn, enabled }: { ready: boolean; signe
     };
   }, [checking]);
 
+  // The app switcher takes its picture of the app as it leaves
+  useEffect(() => {
+    if (!guarded) {
+      return;
+    }
+    const subscription = AppState.addEventListener('change', (next) => {
+      setCovered(next !== 'active');
+      if (next === 'background') {
+        leftAt.current ??= Date.now();
+      } else if (next === 'active' && leftAt.current !== null) {
+        if (Date.now() - leftAt.current >= RELOCK_AFTER_MS) {
+          Keyboard.dismiss();
+          setState((current) => (current === 'open' ? 'checking' : current));
+        }
+        leftAt.current = null;
+      }
+    });
+    return () => {
+      subscription.remove();
+      setCovered(false);
+    };
+  }, [guarded]);
+
   const unlock = useCallback(async () => {
     if (await promptBiometrics()) {
       setState('open');
     }
   }, []);
 
-  return { state, unlock };
+  return { state, covered, unlock };
 }
