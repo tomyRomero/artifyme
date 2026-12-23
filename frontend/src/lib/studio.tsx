@@ -124,6 +124,23 @@ export function useStudio(): Studio {
   return context;
 }
 
+// Opens the painting found running from an earlier visit, and any painting once it ends
+export function useOpenPainting(): void {
+  const navigation = useNavigation<{ navigate: (screen: 'generation') => void }>();
+  const { flow, resumed, startError } = useStudio();
+  const status = flow.generation?.status;
+  const ended = status === 'succeeded' || status === 'failed' || Boolean(startError);
+  const reason = ended ? 'ended' : resumed ? 'resumed' : null;
+
+  // Not router.push: with the colors open on top, that opens a second studio
+  const open = useEffectEvent(() => navigation.navigate('generation'));
+  useEffect(() => {
+    if (reason) {
+      open();
+    }
+  }, [reason]);
+}
+
 export function useCloseStudio(): () => void {
   const navigation = useNavigation();
   const { artwork, drawing, painting } = useStudio();

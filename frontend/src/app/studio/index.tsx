@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { AccessibilityInfo, StyleSheet, View } from 'react-native';
-import { router, useNavigation } from 'expo-router';
+import { router } from 'expo-router';
 import type { Stroke } from '@/api/types';
 import { Artboard } from '@/components/canvas/Artboard';
 import { Toolbar } from '@/components/canvas/Toolbar';
@@ -9,7 +9,7 @@ import { isShape, useBrush } from '@/lib/brush';
 import { useHaptics } from '@/lib/haptics';
 import { usePreferences } from '@/lib/preferences';
 import { ARTBOARD } from '@/lib/sketch';
-import { useCloseStudio, useStudio } from '@/lib/studio';
+import { useCloseStudio, useOpenPainting, useStudio } from '@/lib/studio';
 import { spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -24,22 +24,7 @@ export default function CanvasScreen() {
   const [scale, setScale] = useState(0);
   const [cleared, setCleared] = useState<number | null>(null);
 
-  // Jump to a generation still running from a previous visit
-  useEffect(() => {
-    if (studio.resumed) {
-      router.push('/studio/generation');
-    }
-  }, [studio.resumed]);
-
-  // Open what became of it while drawing. Not router.push: with the colors open on top, that opens a second studio.
-  const navigation = useNavigation<{ navigate: (screen: 'generation') => void }>();
-  const status = studio.flow.generation?.status;
-  const ended = status === 'succeeded' || status === 'failed' || Boolean(studio.startError);
-  useEffect(() => {
-    if (ended) {
-      navigation.navigate('generation');
-    }
-  }, [ended, navigation]);
+  useOpenPainting();
 
   const draw = (stroke: Stroke) => {
     drawing.draw(stroke);
