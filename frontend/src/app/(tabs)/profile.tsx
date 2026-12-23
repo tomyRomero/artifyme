@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { signOut } from '@/api/account';
 import type { UserProfile } from '@/api/types';
@@ -27,6 +27,8 @@ const APPEARANCES: readonly { value: Appearance; label: string }[] = [
   { value: 'light', label: 'Light' },
   { value: 'dark', label: 'Dark' },
 ];
+
+const onPhone = () => Platform.OS !== 'web';
 
 export default function ProfileScreen() {
   const signedIn = useSession().status === 'signedIn';
@@ -58,18 +60,22 @@ export default function ProfileScreen() {
               onChange={preferences.setAppearance}
             />
           </View>
-          <ListDivider />
-          <SwitchRow
-            icon="pulse-outline"
-            label="Haptics"
-            value={preferences.haptics}
-            onValueChange={preferences.setHaptics}
-          />
+          {onPhone() && (
+            <>
+              <ListDivider />
+              <SwitchRow
+                icon="pulse-outline"
+                label="Haptics"
+                value={preferences.haptics}
+                onValueChange={preferences.setHaptics}
+              />
+            </>
+          )}
         </ListSection>
 
-        {signedIn && <SecuritySection />}
+        {signedIn && onPhone() && <SecuritySection />}
 
-        {signedIn && <NotificationsSection />}
+        {signedIn && onPhone() && <NotificationsSection />}
 
         {signedIn && (
           <ListSection title="Account">

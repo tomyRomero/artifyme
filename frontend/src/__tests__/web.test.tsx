@@ -1,0 +1,157 @@
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import React from 'react';
+import { Alert, Appearance, Platform } from 'react-native';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { render, screen } from '@testing-library/react-native';
+import ProfileScreen from '@/app/(tabs)/profile';
+import ArtworkScreen from '@/app/artwork/[id]';
+import { showAlert } from '@/lib/alerts';
+import { deviceModel } from '@/lib/device';
+import { notificationSupport } from '@/lib/notifications';
+import { PreferencesProvider } from '@/lib/preferences';
+import * as secureStore from '@/lib/secure-store.web';
+import { session } from '@/lib/session';
+import * as textFiles from '@/lib/text-files.web';
+import { fakeResponse, fakeTokens, setUpNotifications, testQueryClient } from '@/test-utils';
+import { couch, styles } from '@/test-utils/studio';
+
+jest.mock('expo-router', () => ({
+  ...require('@/test-utils/router').expoRouter,
+  useLocalSearchParams: () => ({ id: 'a1' }),
+}));
+
+function fakeStorage() {
+  const items = new Map<string, string>();
+  return {
+    items,
+    getItem: (key: string) => items.get(key) ?? null,
+    setItem: (key: string, value: string) => void items.set(key, value),
+    removeItem: (key: string) => void items.delete(key),
+  };
+}
+
+const tab = fakeStorage();
+const browser = fakeStorage();
+const confirm = jest.fn<(text: string) => boolean>();
+const alert = jest.fn<(text: string) => void>();
+
+beforeEach(() => {
+  tab.items.clear();
+  browser.items.clear();
+  jest.replaceProperty(Platform, 'OS', 'web');
+  Object.defineProperty(globalThis, 'sessionStorage', { value: tab, configurable: true });
+  Object.defineProperty(globalThis, 'localStorage', { value: browser, configurable: true });
+  Object.assign(window, { confirm, alert });
+  process.env.EXPO_PUBLIC_DOTNET_API_URL = 'https://api.test';
+});
+
+afterEach(() => {
+  jest.restoreAllMocks();
+  jest.clearAllMocks();
+});
+
+async function renderSignedIn(screenElement: React.ReactElement) {
+  await session.save(fakeTokens());
+  global.fetch = (async (url: string) => {
+    const { pathname } = new URL(url);
+    if (pathname === '/api/v1/styles') {
+      return fakeResponse(200, styles);
+    }
+    if (pathname === '/api/v1/users/me') {
+      return fakeResponse(200, { userId: 1, email: 'ada@example.com', firstName: 'Ada', lastName: 'Lovelace' });
+    }
+    return fakeResponse(200, couch);
+  }) as typeof fetch;
+  await render(
+    <QueryClientProvider client={testQueryClient()}>
+      <PreferencesProvider>{screenElement}</PreferencesProvider>
+    </QueryClientProvider>,
+  );
+}
+
+describe('in a browser', () => {
+  it('keeps the tokens for the tab only', async () => {
+    await secureStore.setItemAsync('artifyme.refreshToken', 'secret');
+
+    expect(await secureStore.getItemAsync('artifyme.refreshToken')).toBe('secret');
+    expect(tab.items.size).toBe(1);
+    expect(browser.items.size).toBe(0);
+
+    await secureStore.deleteItemAsync('artifyme.refreshToken');
+    expect(await secureStore.getItemAsync('artifyme.refreshToken')).toBeNull();
+  });
+
+  it('keeps the draft and the preferences for the next visit', async () => {
+    textFiles.writeText('preferences', '{"grid":true}');
+
+    expect(await textFiles.readText('preferences')).toBe('{"grid":true}');
+    expect(browser.items.size).toBe(1);
+
+    textFiles.writeText('preferences', null);
+    expect(await textFiles.readText('preferences')).toBeNull();
+  });
+
+  it('asks in a browser dialog', () => {
+    const discard = jest.fn();
+    const keep = jest.fn();
+    const ask = () =>
+      showAlert('Discard your changes?', 'The artwork keeps the drawing it has.', [
+        { text: 'Keep editing', style: 'cancel', onPress: keep },
+        { text: 'Discard', style: 'destructive', onPress: discard },
+      ]);
+    const nativeAlert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+
+    confirm.mockReturnValue(false);
+    ask();
+    expect(confirm).toHaveBeenCalledWith('Discard your changes?\n\nThe artwork keeps the drawing it has.');
+    expect(keep).toHaveBeenCalledTimes(1);
+    expect(discard).not.toHaveBeenCalled();
+
+    confirm.mockReturnValue(true);
+    ask();
+    expect(discard).toHaveBeenCalledTimes(1);
+    expect(nativeAlert).not.toHaveBeenCalled();
+  });
+
+  it('only tells when there is nothing to choose', () => {
+    jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+
+    showAlert("Couldn't sign out", 'Try again.');
+
+    expect(alert).toHaveBeenCalledWith("Couldn't sign out\n\nTry again.");
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it('is named as a browser in the devices list', () => {
+    expect(deviceModel()).toBe('Web browser');
+  });
+
+  it('never offers notifications', async () => {
+    setUpNotifications();
+
+    expect(await notificationSupport()).toEqual({ available: false, reason: 'not-set-up' });
+  });
+
+  it("leaves out the settings a browser can't use", async () => {
+    const setColorScheme = jest.spyOn(Appearance, 'setColorScheme').mockImplementation(() => {
+      throw new TypeError('react-native-web has no setColorScheme');
+    });
+    await renderSignedIn(<ProfileScreen />);
+
+    expect(await screen.findByText('ada@example.com')).toBeTruthy();
+    expect(screen.getByText('Appearance')).toBeTruthy();
+    expect(screen.queryByText('Haptics')).toBeNull();
+    expect(screen.queryByText('Security')).toBeNull();
+    expect(screen.queryByText('Notifications')).toBeNull();
+    expect(setColorScheme).not.toHaveBeenCalled();
+  });
+
+  it("leaves out what needs the phone's share sheet and photos", async () => {
+    await renderSignedIn(<ArtworkScreen />);
+
+    expect(await screen.findByRole('button', { name: 'Edit' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Share' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save to Photos' })).toBeNull();
+  });
+});

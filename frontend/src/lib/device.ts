@@ -24,6 +24,9 @@ export const platform: 'ios' | 'android' = Platform.OS === 'android' ? 'android'
 
 // "iPhone 17 Pro" or "Pixel 9", so the devices list can tell phones apart
 export function deviceModel(): string | undefined {
+  if (Platform.OS === 'web') {
+    return 'Web browser';
+  }
   return Device.modelName?.slice(0, 100) ?? undefined;
 }
 

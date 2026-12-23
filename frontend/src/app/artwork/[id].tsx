@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet, useWindowDimensions, View } from 'react-native';
+import { Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { router, useLocalSearchParams, useNavigation } from 'expo-router';
 import type { ArtworkDetails } from '@/api/types';
 import { CompareSlider } from '@/components/artwork/CompareSlider';
@@ -111,20 +111,24 @@ function Artwork({ artwork }: { artwork: ArtworkDetails }) {
       {artwork.howItWasMade && <HowItWasMade artwork={artwork} making={artwork.howItWasMade} />}
 
       <View style={styles.actions}>
-        <Button
-          variant="secondary"
-          icon="share-outline"
-          label="Share"
-          onPress={() => actions.share(artwork.id)}
-          style={styles.action}
-        />
-        <Button
-          variant="secondary"
-          icon="download-outline"
-          label="Save to Photos"
-          onPress={saveToPhotos}
-          style={styles.action}
-        />
+        {Platform.OS !== 'web' && (
+          <>
+            <Button
+              variant="secondary"
+              icon="share-outline"
+              label="Share"
+              onPress={() => actions.share(artwork.id)}
+              style={styles.action}
+            />
+            <Button
+              variant="secondary"
+              icon="download-outline"
+              label="Save to Photos"
+              onPress={saveToPhotos}
+              style={styles.action}
+            />
+          </>
+        )}
         <Button
           variant="secondary"
           icon="brush-outline"

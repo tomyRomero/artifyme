@@ -30,7 +30,7 @@ export async function notificationSupport(): Promise<NotificationSupport> {
   if (inExpoGo()) {
     return { available: false, reason: 'expo-go' };
   }
-  if (!easProjectId()) {
+  if (Platform.OS === 'web' || !easProjectId()) {
     return { available: false, reason: 'not-set-up' };
   }
   try {
@@ -119,7 +119,7 @@ export function useNotificationTaps() {
   const navigationReady = useRootNavigationState()?.key !== undefined;
 
   useEffect(() => {
-    if (!navigationReady || inExpoGo() || !easProjectId()) {
+    if (!navigationReady || Platform.OS === 'web' || inExpoGo() || !easProjectId()) {
       return;
     }
     const Notifications = loadNotifications();
