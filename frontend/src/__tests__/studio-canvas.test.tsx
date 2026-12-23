@@ -10,6 +10,7 @@ import CanvasScreen from '@/app/studio';
 import type { Stroke } from '@/api/types';
 import type { Studio } from '@/lib/studio';
 import { STRIP_DURATION_MS } from '@/components/ui/PaperStrip';
+import { SUNFLOWERS } from '@/lib/samples';
 import { session } from '@/lib/session';
 import { fakeTokens, store } from '@/test-utils';
 import { goBack, navigate } from '@/test-utils/router';
@@ -510,6 +511,28 @@ describe('the tip about undoing', () => {
     await drag([5, 5], [50, 5]);
 
     expect(screen.queryByText(TIP)).toBeNull();
+  });
+});
+
+describe('starting from the sample', () => {
+  const SAMPLE = { name: 'Start from a sample' };
+
+  it('puts a whole drawing on the paper, for whoever cannot draw one', async () => {
+    await renderCanvas();
+
+    await fireEvent.press(screen.getByRole('button', SAMPLE));
+
+    expect(drawn()).toEqual(SUNFLOWERS);
+    expect(screen.getByRole('button', { name: 'Next' })).toBeEnabled();
+    expect(screen.queryByRole('button', SAMPLE)).toBeNull();
+  });
+
+  it('is offered only before the first line', async () => {
+    await renderCanvas();
+    await drag([5, 5], [50, 5]);
+    await fireEvent.press(screen.getByRole('button', { name: 'Undo' }));
+
+    expect(screen.queryByRole('button', SAMPLE)).toBeNull();
   });
 });
 

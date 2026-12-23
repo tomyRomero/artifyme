@@ -11,7 +11,9 @@ import { isShape, SHAPES, useBrush } from '@/lib/brush';
 import { onWeb } from '@/lib/device';
 import { useHaptics } from '@/lib/haptics';
 import { usePreferences } from '@/lib/preferences';
+import { SUNFLOWERS, SUNFLOWERS_WORDS } from '@/lib/samples';
 import { useCloseStudio, useOpenPainting, useStudio } from '@/lib/studio';
+import { suggestTitle } from '@/lib/title';
 import { paint } from '@/theme/colors';
 
 // Rubbing out takes a wider stroke than drawing
@@ -66,15 +68,28 @@ export default function CanvasScreen() {
     haptic('clear');
   };
 
+  const drawSample = () => {
+    SUNFLOWERS.forEach(drawing.draw);
+    if (studio.words.description === '') {
+      studio.setWords({ ...studio.words, description: SUNFLOWERS_WORDS, title: suggestTitle(SUNFLOWERS_WORDS) });
+    }
+    haptic('pick');
+    AccessibilityInfo.announceForAccessibility('Sunflowers drawn. Go to Next to describe them.');
+  };
+
   const pickFromMenu = (action: () => void) => () => {
     setMenu(null);
     action();
   };
 
+  // Before the first line of a new drawing
+  const offerSample =
+    studio.artwork === null && drawing.loaded && !drawing.canUndo && !drawing.canRedo && drawing.paths.length === 0;
   const showUndoTip = !onWeb() && preferences.loaded && !preferences.undoTipSeen && drawing.canUndo && !cleared;
 
   return (
     <Screen
+      title="Draw"
       wall="draw"
       padded={false}
       over={
@@ -146,6 +161,15 @@ export default function CanvasScreen() {
               onHide={() => setCleared(false)}
             />
           )}
+          {offerSample && (
+            <Button
+              variant="link"
+              color={paint.onPaper}
+              label="Start from a sample"
+              onPress={drawSample}
+              style={styles.sample}
+            />
+          )}
           {showUndoTip && <PaperStrip message="Tap with two fingers to undo" onHide={preferences.dismissUndoTip} />}
         </View>
       </View>
@@ -182,6 +206,9 @@ const styles = StyleSheet.create({
     left: 0,
     right: 0,
     bottom: 12,
+  },
+  sample: {
+    alignSelf: 'center',
   },
   menu: {
     alignSelf: 'center',

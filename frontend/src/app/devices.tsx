@@ -8,8 +8,10 @@ import { alertError, showAlert } from '@/lib/alerts';
 import { WEB_BROWSER } from '@/lib/device';
 import { timeAgoInSentence } from '@/lib/time';
 import { radii } from '@/theme/tokens';
+import { useTheme } from '@/theme/use-theme';
 
 export default function DevicesScreen() {
+  const { colors } = useTheme('me');
   const devices = useDevices();
   const signOut = useSignOutDevice();
 
@@ -25,7 +27,7 @@ export default function DevicesScreen() {
     ]);
 
   return (
-    <Screen scroll edges={['top', 'bottom']} header={<ScreenHeader />}>
+    <Screen title="Devices" scroll edges={['top', 'bottom']} header={<ScreenHeader />}>
       <AppText variant="display" accessibilityRole="header" style={styles.title}>
         Devices
       </AppText>
@@ -47,7 +49,7 @@ export default function DevicesScreen() {
                   device.current ? undefined : (
                     <Button
                       variant="text"
-                      color="danger"
+                      color={colors.danger}
                       label="Sign out"
                       accessibilityLabel={`Sign out ${deviceName(device)}`}
                       onPress={() => confirmSignOut(device)}

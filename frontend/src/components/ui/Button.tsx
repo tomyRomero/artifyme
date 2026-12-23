@@ -1,5 +1,5 @@
 import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { paint, type ColorToken, type Palette } from '@/theme/colors';
+import { paint, type Palette } from '@/theme/colors';
 import { minTouchTarget, radii } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 import { AppText } from './AppText';
@@ -13,7 +13,7 @@ interface ButtonProps {
   onPress: () => void;
   variant?: ButtonVariant;
   // Of the words, for a text button that isn't on the wall
-  color?: ColorToken;
+  color?: string;
   size?: 'md' | 'lg';
   icon?: IconName;
   mark?: MarkName;
@@ -57,8 +57,8 @@ export function Button({
   style,
 }: ButtonProps) {
   const { colors } = useTheme();
-  const { fill, text } = faceOf(variant, colors);
-  const face = { fill, text: color ? colors[color] : text };
+  const wallFace = faceOf(variant, colors);
+  const face = { fill: wallFace.fill, text: color ?? wallFace.text };
   const inactive = disabled || loading;
   const bare = variant === 'text' || variant === 'link';
 
