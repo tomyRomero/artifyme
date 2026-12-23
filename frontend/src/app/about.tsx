@@ -22,7 +22,7 @@ export default function AboutScreen() {
   const { colors } = useTheme();
 
   return (
-    <Screen scroll edges={['top', 'bottom']} header={<ScreenHeader close title="About" />}>
+    <Screen sheet scroll edges={['top', 'bottom']} header={<ScreenHeader close title="About" />}>
       <View style={styles.content}>
         <View style={styles.intro}>
           <Wordmark size="lg" />

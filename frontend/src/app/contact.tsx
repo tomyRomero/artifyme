@@ -25,7 +25,7 @@ export default function ContactScreen() {
   const { colors } = useTheme();
 
   return (
-    <Screen scroll edges={['top', 'bottom']} header={<ScreenHeader close title="Contact" />}>
+    <Screen sheet scroll edges={['top', 'bottom']} header={<ScreenHeader close title="Contact" />}>
       <View style={styles.content}>
         <View style={styles.profile}>
           <Image

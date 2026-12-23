@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import {
   KeyboardAvoidingView,
+  Platform,
   ScrollView,
   StyleSheet,
   View,
@@ -20,6 +21,8 @@ interface ScreenProps {
   scroll?: boolean;
   // Tab screens leave the bottom to the tab bar
   edges?: ('top' | 'bottom')[];
+  // For a route with presentation: 'modal'
+  sheet?: boolean;
   padded?: boolean;
 }
 
@@ -30,6 +33,7 @@ export function Screen({
   scrolled: listScrolled,
   scroll = false,
   edges = ['top'],
+  sheet = false,
   padded = true,
 }: ScreenProps) {
   const { colors } = useTheme();
@@ -37,6 +41,9 @@ export function Screen({
   const [scrolled, setScrolled] = useState(false);
   const [windowTop, setWindowTop] = useState(0);
 
+  // The insets are the window's. A sheet opens below the status bar on iOS, and fills the screen on Android.
+  const belowStatusBar = sheet && Platform.OS === 'ios';
+  const paddingTop = edges.includes('top') && !belowStatusBar ? insets.top : 0;
   const content = {
     paddingBottom: edges.includes('bottom') ? Math.max(insets.bottom, spacing.lg) : 0,
     paddingHorizontal: padded ? spacing.lg : 0,
@@ -46,11 +53,12 @@ export function Screen({
 
   return (
     <KeyboardAvoidingView
+      testID="screen"
       behavior="padding"
       // It measures itself from its parent, but the keyboard from the top of the screen, which a sheet starts below
       keyboardVerticalOffset={windowTop}
       onLayout={(event) => event.currentTarget?.measureInWindow?.((_x, y) => setWindowTop(y))}
-      style={[styles.fill, { backgroundColor: colors.canvas, paddingTop: edges.includes('top') ? insets.top : 0 }]}
+      style={[styles.fill, { backgroundColor: colors.canvas, paddingTop }]}
     >
       {header && (
         <View

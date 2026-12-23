@@ -1,6 +1,7 @@
-import { describe, expect, it, jest } from '@jest/globals';
+import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import React from 'react';
-import { AccessibilityInfo, StyleSheet, Text } from 'react-native';
+import { AccessibilityInfo, Platform, StyleSheet, Text } from 'react-native';
+import * as SafeArea from 'react-native-safe-area-context';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { PreferencesProvider } from '@/lib/preferences';
 import { Banner } from '../Banner';
@@ -71,5 +72,45 @@ describe('Screen', () => {
     await fireEvent.scroll(scrollerAround('Appearance')!, { nativeEvent: { contentOffset: { y: 40 } } });
 
     expect(lineColor()).not.toBe('transparent');
+  });
+
+  describe('with a status bar 59 points tall', () => {
+    const paddingTop = () => StyleSheet.flatten(screen.getByTestId('screen').props.style).paddingTop;
+
+    beforeEach(() => {
+      jest.spyOn(SafeArea, 'useSafeAreaInsets').mockReturnValue({ top: 59, bottom: 34, left: 0, right: 0 });
+    });
+
+    afterEach(() => {
+      jest.restoreAllMocks();
+    });
+
+    it('starts below the status bar when it fills the screen', async () => {
+      await renderInTheme(<Screen edges={['top', 'bottom']}>{null}</Screen>);
+
+      expect(paddingTop()).toBe(59);
+    });
+
+    it('leaves no empty band above a sheet on iOS, which opens below the status bar', async () => {
+      await renderInTheme(
+        <Screen sheet edges={['top', 'bottom']}>
+          {null}
+        </Screen>,
+      );
+
+      expect(paddingTop()).toBe(0);
+    });
+
+    it('starts a sheet below the status bar on Android, where it fills the screen', async () => {
+      jest.replaceProperty(Platform, 'OS', 'android');
+
+      await renderInTheme(
+        <Screen sheet edges={['top', 'bottom']}>
+          {null}
+        </Screen>,
+      );
+
+      expect(paddingTop()).toBe(59);
+    });
   });
 });

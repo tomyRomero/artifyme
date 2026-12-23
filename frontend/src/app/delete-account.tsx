@@ -36,7 +36,7 @@ export default function DeleteAccountScreen() {
 
   if (deleted) {
     return (
-      <Screen scroll edges={['top', 'bottom']}>
+      <Screen sheet scroll edges={['top', 'bottom']}>
         <EmptyState
           title="Account deleted"
           body="Your artworks and sketches are gone, and every phone was signed out. Thanks for making art with ArtifyMe."
@@ -47,7 +47,7 @@ export default function DeleteAccountScreen() {
   }
 
   return (
-    <Screen scroll edges={['top', 'bottom']} header={<ScreenHeader close />}>
+    <Screen sheet scroll edges={['top', 'bottom']} header={<ScreenHeader close />}>
       <View style={styles.content}>
         <AppText variant="title1" accessibilityRole="header">
           Delete account

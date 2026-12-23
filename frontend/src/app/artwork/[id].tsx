@@ -30,6 +30,7 @@ export default function ArtworkScreen() {
 
   return (
     <Screen
+      sheet
       scroll
       edges={['top', 'bottom']}
       header={

@@ -92,7 +92,7 @@ export default function SignInScreen() {
   };
 
   return (
-    <Screen scroll edges={['top', 'bottom']} header={<ScreenHeader close />}>
+    <Screen sheet scroll edges={['top', 'bottom']} header={<ScreenHeader close />}>
       <View style={styles.content}>
         <View style={styles.intro}>
           <AppText variant="title1" accessibilityRole="header">

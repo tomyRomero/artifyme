@@ -39,7 +39,7 @@ export default function ChangePasswordScreen() {
 
   if (changed) {
     return (
-      <Screen scroll edges={['top', 'bottom']}>
+      <Screen sheet scroll edges={['top', 'bottom']}>
         <EmptyState
           title="Password changed"
           body="Any other phones signed in to your account were signed out. This one stays signed in."
@@ -50,7 +50,7 @@ export default function ChangePasswordScreen() {
   }
 
   return (
-    <Screen scroll edges={['top', 'bottom']} header={<ScreenHeader close />}>
+    <Screen sheet scroll edges={['top', 'bottom']} header={<ScreenHeader close />}>
       <View style={styles.content}>
         <AppText variant="title1" accessibilityRole="header">
           Change password
