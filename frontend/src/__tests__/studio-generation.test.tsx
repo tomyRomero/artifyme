@@ -193,6 +193,15 @@ describe('the artwork made', () => {
     await waitFor(() => expect(api.started).toHaveLength(2));
     expect(api.started[1]).toEqual({ ...api.started[0], artworkId: 'a1' });
   });
+
+  it('keeps lines drawn while it was painting', async () => {
+    await send();
+    await act(async () => studio().drawing.draw(line('#0000FF')));
+
+    await finish();
+
+    expect(studio().drawing.paths).toEqual([line('#FF0000'), line('#0000FF')]);
+  });
 });
 
 describe('when something goes wrong', () => {
@@ -215,7 +224,7 @@ describe('when something goes wrong', () => {
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Change the description' }));
 
-    expect(router.back).toHaveBeenCalled();
+    expect(router.dismissTo).toHaveBeenCalledWith('/studio/describe');
   });
 
   it('goes back to the canvas to edit the sketch', async () => {
@@ -248,21 +257,3 @@ describe('when something goes wrong', () => {
     expect(router.push).toHaveBeenCalledWith('/login');
   });
 });
-
-  it('keeps lines drawn while it was painting', async () => {
-    await send();
-
-  it('keeps lines drawn while it was painting', async () => {
-    await send();
-    await act(async () => studio().drawing.draw(line('#0000FF')));
-
-    await finish();
-
-    expect(studio().drawing.paths).toEqual([line('#FF0000'), line('#0000FF')]);
-  });
-    await act(async () => studio().drawing.draw(line('#0000FF')));
-
-    await finish();
-
-    expect(studio().drawing.paths).toEqual([line('#FF0000'), line('#0000FF')]);
-  });

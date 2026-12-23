@@ -76,8 +76,8 @@ export function StudioProvider({ artworkId, children }: StudioProviderProps) {
 
   const send = (request: GenerationRequest) => {
     setSent(request);
-    setStartError(null);
     drawing.send(request.paths);
+    setStartError(null);
     flow.reset();
     flow.start(request, { onError: setStartError });
   };
