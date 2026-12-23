@@ -23,6 +23,8 @@ export default function CreateAccountScreen() {
   const form = useForm(rules, { firstName: '', lastName: '', email: '', password: '' });
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The email whose account is made, when only signing in failed
+  const made = useRef<string | null>(null);
   const lastNameInput = useRef<TextInput>(null);
   const emailInput = useRef<TextInput>(null);
   const passwordInput = useRef<TextInput>(null);
@@ -37,17 +39,23 @@ export default function CreateAccountScreen() {
     setFailure(null);
     setBusy(true);
     const { values } = form;
+    const address = values.email.trim();
     try {
-      await register({
-        firstName: values.firstName.trim(),
-        lastName: values.lastName.trim(),
-        email: values.email.trim(),
-        password: values.password,
-      });
-      await signIn(values.email.trim(), values.password);
+      if (made.current !== address) {
+        await register({
+          firstName: values.firstName.trim(),
+          lastName: values.lastName.trim(),
+          email: address,
+          password: values.password,
+        });
+        made.current = address;
+      }
+      await signIn(address, values.password);
       goBack();
     } catch (error) {
-      if (error instanceof ApiError && error.status === 409) {
+      if (made.current === address) {
+        setFailure(`Your account is ready, but you’re not signed in yet. ${errorMessage(error)}`);
+      } else if (error instanceof ApiError && error.status === 409) {
         form.reject('email', error.message);
       } else {
         setFailure(error instanceof ApiError && error.dailyLimit ? tooManyAccounts(error) : errorMessage(error));

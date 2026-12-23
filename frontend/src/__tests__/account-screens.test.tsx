@@ -301,6 +301,25 @@ describe('creating an account', () => {
     expect(sent['/api/v1/auth/sessions']).toHaveLength(1);
   });
 
+  it('only signs in on the next try when the account is made but signing in failed', async () => {
+    answers['/api/v1/auth/sessions'] = fakeResponse(503, { title: 'ArtifyMe is away for a moment.' });
+    await renderScreen(<CreateAccountScreen />);
+    await fillIn();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Create account' }));
+    expect(
+      await screen.findByRole('alert', { name: /^Your account is ready, but you’re not signed in yet/ }),
+    ).toBeTruthy();
+    expect(router.back).not.toHaveBeenCalled();
+
+    delete answers['/api/v1/auth/sessions'];
+    await fireEvent.press(screen.getByRole('button', { name: 'Create account' }));
+
+    await waitFor(() => expect(router.back).toHaveBeenCalled());
+    expect(sent['/api/v1/users']).toHaveLength(1);
+    expect(session.get().status).toBe('signedIn');
+  });
+
   it('keeps what was typed when the email is taken', async () => {
     answers['/api/v1/users'] = fakeResponse(409, { title: 'An account with this email already exists.' });
     await renderScreen(<CreateAccountScreen />);
