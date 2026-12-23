@@ -1,15 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import React from 'react';
-import { AppState, Text, type AppStateStatus } from 'react-native';
+import { Alert, AppState, Text, type AppStateStatus } from 'react-native';
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as Notifications from 'expo-notifications';
-import { Slot } from 'expo-router';
+import { router, Slot } from 'expo-router';
 import { renderRouter, screen } from 'expo-router/testing-library';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
 import RootLayout, { unstable_settings } from '@/app/_layout';
+import StudioLayout, { unstable_settings as studioSettings } from '@/app/studio/_layout';
+import CanvasScreen from '@/app/studio';
 import { RELOCK_AFTER_MS } from '@/lib/biometrics';
 import { session } from '@/lib/session';
 import { fakeTokens, setUpNotifications, store } from '@/test-utils';
+import { couch, drag, fakeStudioApi, layOutCanvas } from '@/test-utils/studio';
 
 jest.mock('expo-font', () => ({ ...jest.requireActual<object>('expo-font'), useFonts: () => [true, null] }));
 
@@ -20,7 +23,7 @@ const page = (text: string) =>
     return <Text>{text}</Text>;
   };
 
-const OTHERS = ['about', 'studio', 'palette', 'devices', 'contact', 'login', 'signup', 'password', 'delete-account'];
+const OTHERS = ['about', 'palette', 'devices', 'contact', 'login', 'signup', 'password', 'delete-account'];
 
 async function launch(initialUrl: string) {
   await renderRouter(
@@ -30,6 +33,8 @@ async function launch(initialUrl: string) {
       '(tabs)/index': page('Gallery'),
       'artwork/[id]/index': page('A private artwork'),
       'artwork/[id]/made': page('How it was made'),
+      'studio/_layout': { default: StudioLayout, unstable_settings: studioSettings },
+      'studio/index': CanvasScreen,
       welcome: page('Welcome'),
       ...Object.fromEntries(OTHERS.map((name) => [name, page(name)])),
     },
@@ -115,6 +120,29 @@ describe('with the app lock on', () => {
 
       expect(screen.queryByTestId('cover')).toBeNull();
       expect(screen.queryByTestId('lock-screen')).toBeNull();
+    });
+
+    it('shows nothing of a redraw that was open after signing out from the lock', async () => {
+      process.env.EXPO_PUBLIC_DOTNET_API_URL = 'https://api.test';
+      const api = fakeStudioApi();
+      api.artwork = couch;
+      global.fetch = api.fetch as unknown as typeof fetch;
+      const alert = jest.spyOn(Alert, 'alert');
+      await act(async () => router.push('/studio?artwork=a1'));
+      await screen.findByTestId('artboard-space');
+      await layOutCanvas();
+      await drag([5, 5], [50, 5]);
+      await change('background');
+      jest.setSystemTime(Date.now() + RELOCK_AFTER_MS);
+      await change('active');
+
+      await fireEvent.press(await screen.findByRole('button', { name: 'Sign out' }));
+      const answers = alert.mock.calls.at(-1)![2]!;
+      await act(async () => answers.find(({ text }) => text === 'Sign out')!.onPress!());
+
+      expect(await screen.findByText('Gallery')).toBeTruthy();
+      expect(screen.queryByTestId('artboard-space', { includeHiddenElements: true })).toBeNull();
+      expect(screen.queryByText('A private artwork', { includeHiddenElements: true })).toBeNull();
     });
 
     it('locks again after a while away, over the screen that was open', async () => {

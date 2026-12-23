@@ -5,7 +5,9 @@ import { readText, writeText } from '@/lib/text-files';
 
 // Outside React, where the API client can reach the tokens. On the web they last as long as the tab.
 export type Session =
-  { status: 'loading' } | { status: 'signedOut'; expired: boolean } | { status: 'signedIn'; sessionId: string };
+  | { status: 'loading' }
+  | { status: 'signedOut'; expired: boolean }
+  | { status: 'signedIn'; sessionId: string; userId: string };
 
 export interface Tokens {
   access: string | null;
@@ -24,6 +26,16 @@ const SAVED = {
   email: 'artifyme.saved.email',
 };
 const BIOMETRIC: SecureStore.SecureStoreOptions = { requireAuthentication: true };
+
+// Only tells one account from another. The API is what checks a token.
+function userOf(accessToken: string | null): string {
+  try {
+    const payload = accessToken!.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    return String(JSON.parse(atob(payload)).sub);
+  } catch {
+    return '';
+  }
+}
 
 let current: Session = { status: 'loading' };
 let tokens: Tokens | null = null;
@@ -89,7 +101,7 @@ export const session = {
       ]);
       if (sessionId && refresh) {
         tokens = { access, refresh };
-        set({ status: 'signedIn', sessionId });
+        set({ status: 'signedIn', sessionId, userId: userOf(access) });
         return;
       }
     } catch {}
@@ -100,7 +112,7 @@ export const session = {
     await inTurn(() => store(next));
     tokens = { access: next.accessToken, refresh: next.refreshToken };
     if (current.status !== 'signedIn' || current.sessionId !== next.sessionId) {
-      set({ status: 'signedIn', sessionId: next.sessionId });
+      set({ status: 'signedIn', sessionId: next.sessionId, userId: userOf(next.accessToken) });
     }
   },
 

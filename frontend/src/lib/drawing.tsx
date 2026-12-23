@@ -4,11 +4,13 @@ import React, {
   ReactNode,
   useContext,
   useEffect,
+  useEffectEvent,
   useMemo,
   useReducer,
   useRef,
   useState,
 } from 'react';
+import { router } from 'expo-router';
 import { isInProgress } from '@/api/generations';
 import type { GenerationError, Stroke } from '@/api/types';
 import { useGeneration } from '@/hooks/use-generation-flow';
@@ -219,6 +221,11 @@ function isUnsaved({ paths, words, sent, original, originalWords }: Entry): bool
   return !sameStrokes(paths, sent?.paths ?? original) || !sameWords(words, sent?.words ?? originalWords);
 }
 
+// Nothing on the paper, nor to undo or redo
+function isBlank({ paths, done, undone }: Entry): boolean {
+  return paths.length === 0 && done.length === 0 && undone.length === 0;
+}
+
 interface Draft {
   paths: Stroke[];
   words: Words;
@@ -249,17 +256,21 @@ const DrawingContext = createContext<Drawings | undefined>(undefined);
 
 // Only the new drawing is kept as a draft; an edit still has the artwork's drawing
 const DRAFT = 'drawing-draft';
+// Whose drawings are on the phone. A guest's belong to whoever signs in.
+const OWNER = 'drawing-owner';
 
 export function DrawingProvider({ children }: { children: ReactNode }) {
   const [drawings, dispatch] = useReducer(drawingsReducer, {});
   const [loaded, setLoaded] = useState(false);
   const value = useMemo(() => ({ drawings, loaded, dispatch }), [drawings, loaded]);
+  const owner = useRef<string | null>(null);
 
   useEffect(() => {
-    readStored(DRAFT).then((stored) => {
+    Promise.all([readStored(DRAFT), readStored(OWNER)]).then(([stored, storedOwner]) => {
       const draft = readDraft(stored);
       if (draft) {
         dispatch({ type: 'restore', id: NEW_DRAWING, ...draft });
+        owner.current ??= typeof storedOwner === 'string' ? storedOwner : null;
       }
       setLoaded(true);
     });
@@ -271,18 +282,27 @@ export function DrawingProvider({ children }: { children: ReactNode }) {
   const draft = useMemo(() => (paths.length > 0 ? { paths, words } : null), [paths, words]);
   useStoredLater(DRAFT, draft, loaded);
 
-  // Signing out clears the drawings. A session that ended by itself keeps them for signing back in.
+  // Signing out clears the drawings. After a session that ended by itself, they wait for the same person.
   const current = useSession();
-  const wasSignedIn = useRef(false);
-  useEffect(() => {
-    if (current.status === 'signedIn') {
-      wasSignedIn.current = true;
-    } else if (current.status === 'signedOut' && wasSignedIn.current) {
-      wasSignedIn.current = false;
-      if (!current.expired) {
-        dispatch({ type: 'reset' });
-        writeStored(DRAFT, null);
+  const changeOwner = useEffectEvent((next: string | null, expired: boolean) => {
+    if (owner.current === next || (expired && !Object.values(drawings).every(isBlank))) {
+      return;
+    }
+    if (owner.current !== null && !expired) {
+      dispatch({ type: 'reset' });
+      writeStored(DRAFT, null);
+      // An open studio still has what was sent
+      if (Object.values(drawings).some(({ studios }) => studios > 0)) {
+        router.dismissTo('/');
       }
+    }
+    owner.current = next;
+    writeStored(OWNER, next);
+  });
+  useEffect(() => {
+    if (current.status !== 'loading') {
+      const signedIn = current.status === 'signedIn';
+      changeOwner(signedIn ? current.userId : null, !signedIn && current.expired);
     }
   }, [current]);
 

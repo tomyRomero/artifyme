@@ -4,7 +4,7 @@ import { getArtwork } from '@/api/artworks';
 import { cancelGeneration, getActiveGeneration, getGeneration, isInProgress, startGeneration } from '@/api/generations';
 import { ApiError } from '@/api/client';
 import type { Generation, GenerationRequest } from '@/api/types';
-import { useSession } from '@/lib/session';
+import { session, useSession, type Session } from '@/lib/session';
 import { artworkKeys } from './use-artworks';
 
 export const POLL_INTERVAL_MS = 1000;
@@ -41,7 +41,8 @@ export interface GenerationFlow {
 
 export function useGenerationFlow(artworkId?: string): GenerationFlow {
   const queryClient = useQueryClient();
-  const { status } = useSession();
+  const current = useSession();
+  const { status } = current;
   const signedIn = status === 'signedIn';
   const [id, setId] = useState<string | null>(null);
 
@@ -78,9 +79,13 @@ export function useGenerationFlow(artworkId?: string): GenerationFlow {
   const starting = useMutation({
     ...EVEN_OFFLINE,
     // Callbacks given to `mutate` are lost when the studio is closed first
-    mutationFn: ({ request }: { request: GenerationRequest } & StartCallbacks) => startOrFind(request),
+    mutationFn: ({ request }: { request: GenerationRequest; sender: Session } & StartCallbacks) => startOrFind(request),
     onError: (error, { onError }) => onError?.(error),
-    onSuccess: ({ started, certain }, { onStarted }) => {
+    onSuccess: ({ started, certain }, { sender, onStarted }) => {
+      // Someone else can be signed in by now
+      if (session.get() !== sender) {
+        return;
+      }
       queryClient.setQueryData(generationKeys.detail(started.id), started);
       queryClient.setQueryData(generationKeys.active, started);
       setId(started.id);
@@ -101,7 +106,7 @@ export function useGenerationFlow(artworkId?: string): GenerationFlow {
     pollFailed: followed.isError,
     start: (request, callbacks) => {
       setSentOne(true);
-      starting.mutate({ request, ...callbacks });
+      starting.mutate({ request, sender: current, ...callbacks });
     },
     isStarting: starting.isPending,
     cancel: (callbacks) => {

@@ -233,6 +233,101 @@ describe('a studio that is open when its drawing is opened again', () => {
   });
 });
 
+describe('a studio still open when its owner is gone', () => {
+  const inStudio = { includeHiddenElements: true };
+
+  beforeEach(() => {
+    api.artwork = couch;
+  });
+
+  async function sendARedraw() {
+    const { path } = await open('/');
+    await act(async () => router.push('/studio?artwork=a1'));
+    await drawAndSend();
+    return path;
+  }
+
+  // The app clears the cache with every session that ends
+  async function end(how: () => Promise<void>) {
+    await act(async () => {
+      await how();
+      queryClient.clear();
+    });
+  }
+
+  async function seeNothingOfIt(path: () => string) {
+    expect(path()).toBe('/');
+    expect(screen.queryByTestId('artboard-space', inStudio)).toBeNull();
+    expect(screen.queryByText('Cat', { exact: false })).toBeNull();
+    await act(async () => router.push('/studio'));
+    await seeOnCanvas('Empty');
+  }
+
+  it.each(['the canvas', 'the words', 'the painting'])('closes from %s when the owner signs out', async (from) => {
+    const { path } = await open('/');
+    await act(async () => router.push('/studio'));
+    await draw();
+    if (from !== 'the canvas') {
+      await describeIt();
+    }
+    if (from === 'the painting') {
+      await fireEvent.press(screen.getByRole('button', { name: 'Color it in' }));
+      await screen.findByText('2 ahead of you');
+    }
+
+    await end(() => session.signOut());
+
+    await seeNothingOfIt(path);
+  });
+
+  it('closes a redraw that could be sent again', async () => {
+    const path = await sendARedraw();
+    fail('interrupted', 'a1');
+    await screen.findByRole('button', { name: 'Try again' }, nextPoll);
+
+    await end(() => session.signOut());
+
+    await seeNothingOfIt(path);
+  });
+
+  it("doesn't show the next person a sketch whose answer was still on its way", async () => {
+    let answer = () => {};
+    api.startHeld = new Promise<void>((resolve) => (answer = resolve));
+    await open('/');
+    await act(async () => router.push('/studio'));
+    await draw();
+    await describeIt();
+    await fireEvent.press(screen.getByRole('button', { name: 'Color it in' }));
+    await end(() => session.signOut());
+    await act(async () => session.save(fakeTokens('session-2', '2')));
+
+    await act(async () => answer());
+
+    expect(api.started).toHaveLength(1);
+    expect(queryClient.getQueryData(generationKeys.active)).toBeNull();
+  });
+
+  it('stays when the session ended by itself and the owner signs in again', async () => {
+    const path = await sendARedraw();
+    await end(() => session.expire(session.tokens()!.refresh));
+
+    await act(async () => session.save(fakeTokens('session-2')));
+
+    expect(path()).toBe('/studio/generation?artwork=a1');
+    await act(async () => router.dismissTo('/studio?artwork=a1'));
+    await seeOnCanvas('2 strokes');
+  });
+
+  it('closes when the session ended by itself and someone else signs in', async () => {
+    const path = await sendARedraw();
+    await end(() => session.expire(session.tokens()!.refresh));
+
+    await act(async () => session.save(fakeTokens('session-2', '2')));
+
+    await seeNothingOfIt(path);
+  });
+});
+
 describe('a studio left while the sketch is painted', () => {
   const kept = 'Your sketch is safe.';
 
@@ -303,6 +398,20 @@ describe('a studio left while the sketch is painted', () => {
     expect(await screen.findByText(`“Cat” couldn’t be painted. ${kept}`)).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Open it' }));
     await seeOnCanvas('2 strokes');
+  });
+
+  it("doesn't tell someone else who signs in after the session ended by itself", async () => {
+    await sendAndLeave('/studio?artwork=a1');
+    fail('interrupted', 'a1');
+    expect(await screen.findByText(kept, { exact: false }, nextPoll)).toBeTruthy();
+
+    await act(async () => session.expire(session.tokens()!.refresh));
+    await act(async () => session.save(fakeTokens('session-2', '2')));
+
+    expect(await screen.findByText('My drawings')).toBeTruthy();
+    expect(screen.queryByText(kept, { exact: false })).toBeNull();
+    await act(async () => router.push('/studio?artwork=a1'));
+    await seeOnCanvas('1 stroke');
   });
 
   it('keeps a redraw that fails once the studio is open again', async () => {

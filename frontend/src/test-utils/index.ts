@@ -8,11 +8,11 @@ import * as device from '@/lib/device';
 
 let issued = 0;
 
-export function fakeTokens(sessionId = 'session-1'): SessionTokens {
+export function fakeTokens(sessionId = 'session-1', userId = '1'): SessionTokens {
   issued += 1;
   return {
     sessionId,
-    accessToken: `access-${issued}`,
+    accessToken: `header.${btoa(JSON.stringify({ sub: userId }))}.${issued}`,
     accessTokenExpiresAt: '2026-09-30T12:15:00Z',
     refreshToken: `refresh-${issued}`,
     refreshTokenExpiresAt: '2026-12-29T12:00:00Z',

@@ -16,7 +16,7 @@ describe('restoring the session at launch', () => {
 
     await session.restore();
 
-    expect(session.get()).toEqual({ status: 'signedIn', sessionId: tokens.sessionId });
+    expect(session.get()).toEqual({ status: 'signedIn', sessionId: tokens.sessionId, userId: '1' });
     expect(session.tokens()).toEqual({ access: tokens.accessToken, refresh: tokens.refreshToken });
   });
 
@@ -110,6 +110,6 @@ describe('when the API refuses the refresh token', () => {
 
     await session.expire(old.refreshToken);
 
-    expect(session.get()).toEqual({ status: 'signedIn', sessionId: 'session-new' });
+    expect(session.get()).toEqual({ status: 'signedIn', sessionId: 'session-new', userId: '1' });
   });
 });

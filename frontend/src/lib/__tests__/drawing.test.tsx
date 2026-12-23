@@ -412,4 +412,27 @@ describe('signing out', () => {
     expect(result.current.fresh.paths).toEqual([stroke('#000000')]);
     expect(storedValue('drawing-draft')).toMatchObject({ paths: [stroke('#000000')] });
   });
+
+  it('drops the draft of a session that ended by itself when someone else signs in, even after a restart', async () => {
+    const { unmount } = await drawBoth();
+    await act(async () => session.expire(session.tokens()!.refresh));
+    await unmount();
+    const { result } = await renderDrawings();
+    expect(result.current.fresh.paths).toEqual([stroke('#000000')]);
+
+    await act(async () => session.save(fakeTokens('session-2', '2')));
+
+    expect(result.current.fresh.paths).toEqual([]);
+    expect(storedValue('drawing-draft')).toBeUndefined();
+  });
+
+  it('keeps what a guest drew for whoever signs in, also after a session with nothing drawn', async () => {
+    const { result } = await renderDrawings();
+    await act(async () => session.expire(session.tokens()!.refresh));
+    await act(async () => result.current.fresh.draw(stroke('#000000')));
+
+    await act(async () => session.save(fakeTokens('session-2', '2')));
+
+    expect(result.current.fresh.paths).toEqual([stroke('#000000')]);
+  });
 });

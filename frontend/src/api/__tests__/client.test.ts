@@ -267,6 +267,6 @@ describe('a 401 from the API', () => {
     });
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(session.get()).toEqual({ status: 'signedIn', sessionId: tokens.sessionId });
+    expect(session.get()).toEqual({ status: 'signedIn', sessionId: tokens.sessionId, userId: '1' });
   });
 });

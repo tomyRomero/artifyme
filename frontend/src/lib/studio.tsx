@@ -99,7 +99,8 @@ export function StudioProvider({ artworkId, children }: StudioProviderProps) {
     setWords: drawing.describe,
     flow,
     startError,
-    sent,
+    // Seen while the studio closes
+    sent: signedOut ? null : sent,
     painting,
     resumed: sent === null && painting,
     // With the artwork, for when a browser reloads the screen
