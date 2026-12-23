@@ -22,15 +22,15 @@ import {
 } from '@/components/ui';
 import { useArtworkActions } from '@/hooks/use-artwork-actions';
 import { useArtwork } from '@/hooks/use-artworks';
-import { useBeside, useLargeText, useTablet } from '@/hooks/use-room';
+import { useBeside, useLargeText } from '@/hooks/use-room';
 import { canShareImages, SAVE_LABEL, SAVED_MESSAGE } from '@/lib/images';
 
 // A longer name takes two lines, in a smaller size
 const SHORT_NAME = 20;
 // What is not the picture: above and below it, and with the words under it
 const EDGES = 90;
-const WORDS = 344;
-const SMALLEST = 0.7;
+const WORDS = 248;
+const SMALLEST = 0.5;
 const ARRIVED_MS = 1000;
 
 export default function ArtworkScreen() {
@@ -149,16 +149,8 @@ function useSwapScale(): number {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const beside = useBeside();
-  const tablet = useTablet();
-
-  if (beside) {
-    const free = height - insets.top - insets.bottom - EDGES;
-    return Math.max(SMALLEST, Math.min(width / 2 / STAGE.width, free / STAGE.height));
-  }
-  if (tablet) {
-    return Math.max(SMALLEST, Math.min(width / STAGE.width, (height - WORDS) / STAGE.height));
-  }
-  return Math.min(width / STAGE.width, Math.max(SMALLEST, height / 874));
+  const free = height - insets.top - insets.bottom - (beside ? EDGES : WORDS);
+  return Math.max(SMALLEST, Math.min((beside ? width / 2 : width) / STAGE.width, free / STAGE.height));
 }
 
 function Words({ artwork, onSave }: { artwork: ArtworkDetails; onSave: () => Promise<void> }) {
@@ -166,7 +158,7 @@ function Words({ artwork, onSave }: { artwork: ArtworkDetails; onSave: () => Pro
   const [fetching, setFetching] = useState(false);
   const lines = useLargeText() ? undefined : 2;
   // Side by side, until the letters are too large for it
-  const button = { flexGrow: 1, flexBasis: 140 * useWindowDimensions().fontScale };
+  const button = { flexGrow: 1, flexBasis: 125 * useWindowDimensions().fontScale, paddingHorizontal: 12 };
 
   // The painting is downloaded first, which can take a while
   const send = (action: () => Promise<void>) => {

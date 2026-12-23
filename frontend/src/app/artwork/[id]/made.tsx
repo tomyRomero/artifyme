@@ -31,6 +31,7 @@ export default function MadeScreen() {
       header={<ScreenHeader onLeave={leave} />}
     >
       <SideBySide
+        fromTop
         before={
           <AppText variant="display" accessibilityRole="header" style={styles.title}>
             How it was made
@@ -62,12 +63,19 @@ interface MakingProps {
 
 function Pictures({ artwork, making }: MakingProps) {
   const beside = useBeside();
+  const { width, height } = useWindowDimensions();
+  // The painting is as tall as the two others together, with their captions
+  const small = Math.min((width / 2 - 104 - 24 - 36) / 3, (height - 200) / 3);
 
   return (
     <View style={[styles.pictures, beside && styles.picturesBeside]}>
-      <Picture caption="Your sketch" url={artwork.sketchImageUrl} tilt={-2} />
-      <Picture caption="The outline" url={making.outlineImageUrl} tilt={1} />
-      <Picture caption="The painting" url={artwork.aiImageUrl} tilt={-1} margin={5} />
+      <View style={beside ? { width: small, gap: 20 } : styles.firstTwo}>
+        <Picture caption="Your sketch" url={artwork.sketchImageUrl} tilt={-2} beside={beside} />
+        <Picture caption="The outline" url={making.outlineImageUrl} tilt={1} beside={beside} />
+      </View>
+      <View style={beside ? { width: small * 2 + 36 } : styles.picture}>
+        <Picture caption="The painting" url={artwork.aiImageUrl} tilt={-1} margin={beside ? 8 : 5} beside={beside} />
+      </View>
     </View>
   );
 }
@@ -122,11 +130,12 @@ interface PictureProps {
   url: string | null;
   tilt: number;
   margin?: number;
+  beside: boolean;
 }
 
-function Picture({ caption, url, tilt, margin }: PictureProps) {
+function Picture({ caption, url, tilt, margin, beside }: PictureProps) {
   return (
-    <View accessible accessibilityRole="image" accessibilityLabel={caption} style={styles.picture}>
+    <View accessible accessibilityRole="image" accessibilityLabel={caption} style={!beside && styles.picture}>
       <Sheet tilt={tilt} margin={margin} style={styles.sheet}>
         <SignedImage url={url} style={styles.image} />
       </Sheet>
@@ -152,9 +161,18 @@ const styles = StyleSheet.create({
     maxWidth: columnWidth,
   },
   picturesBeside: {
-    marginTop: 0,
+    gap: 24,
+    marginTop: 18,
     maxWidth: undefined,
-    paddingHorizontal: 40,
+    justifyContent: 'center',
+    paddingHorizontal: 0,
+  },
+  // Two of the three columns, with the space between them
+  firstTwo: {
+    flexGrow: 2,
+    flexBasis: 20,
+    flexDirection: 'row',
+    gap: 20,
   },
   picture: {
     flex: 1,
