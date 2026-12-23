@@ -16,6 +16,7 @@ jobs:
   api:
     name: API · build and test
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
@@ -31,6 +32,7 @@ jobs:
   migrations:
     name: API · SQL Server migrations
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
@@ -61,6 +63,7 @@ jobs:
   inference:
     name: Inference · lint and test
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: inference
@@ -79,6 +82,7 @@ jobs:
   images:
     name: Docker images build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - name: Check compose.yaml, with the app's services
@@ -92,6 +96,7 @@ jobs:
   mobile:
     name: Mobile · lint, format, typecheck and test
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: frontend
@@ -118,6 +123,7 @@ jobs:
   secrets:
     name: Secret scan
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:
