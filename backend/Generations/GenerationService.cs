@@ -114,12 +114,12 @@ public class GenerationService
         if (await WaitForDailyLimitAsync(_settings.DailyLimitPerPerson, ownerId) is { } wait)
         {
             throw new DailyLimitReachedException(
-                $"You’ve had {_settings.DailyLimitPerPerson} paintings in the last 24 hours. You can start another in {InWords(wait)}.", wait);
+                $"You’ve had {_settings.DailyLimitPerPerson} paintings in the last 24 hours. You can start another", wait);
         }
         if (await WaitForDailyLimitAsync(_settings.DailyLimit) is { } waitForAll)
         {
             throw new DailyLimitReachedException(
-                $"The studio has no paintings left for today. Try again in {InWords(waitForAll)}.", waitForAll);
+                "The studio has no paintings left for today. Try again", waitForAll);
         }
     }
 
@@ -130,13 +130,6 @@ public class GenerationService
         var wait = oldest + GenerationSettings.DailyLimitWindow - Now();
         return wait > TimeSpan.Zero ? wait : null;
     }
-
-    private static string InWords(TimeSpan wait) => wait switch
-    {
-        { TotalMinutes: <= 1 } => "a minute",
-        { TotalMinutes: <= 60 } => $"{Math.Ceiling(wait.TotalMinutes)} minutes",
-        _ => $"{Math.Ceiling(wait.TotalHours)} hours",
-    };
 
     private DateTime Now() => _time.GetUtcNow().UtcDateTime;
 }

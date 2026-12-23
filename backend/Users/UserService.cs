@@ -1,4 +1,3 @@
-using System.Threading.RateLimiting;
 using ArtifyMe.Artworks;
 using ArtifyMe.Auth;
 using ArtifyMe.Generations;
@@ -14,12 +13,12 @@ public class UserService
     private readonly IArtworkRepository _artworks;
     private readonly GenerationService _generations;
     private readonly IImageStorage _imageStorage;
-    private readonly PartitionedRateLimiter<string> _newAccounts;
+    private readonly NewAccountLimit _newAccounts;
     private readonly TimeProvider _time;
     private readonly ILogger<UserService> _logger;
 
     public UserService(UserRepository users, PasswordService passwords, IArtworkRepository artworks,
-        GenerationService generations, IImageStorage imageStorage, PartitionedRateLimiter<string> newAccounts,
+        GenerationService generations, IImageStorage imageStorage, NewAccountLimit newAccounts,
         TimeProvider time, ILogger<UserService> logger)
     {
         _users = users;
@@ -38,11 +37,10 @@ public class UserService
         if (await _users.GetUserByEmailAsync(email) is not null)
             throw new EmailAlreadyRegisteredException();
 
-        using var permit = _newAccounts.AttemptAcquire(caller);
-        if (!permit.IsAcquired)
+        if (_newAccounts.Take(caller) is { } wait)
         {
-            permit.TryGetMetadata(MetadataName.RetryAfter, out var wait);
-            throw new DailyLimitReachedException("Too many accounts were made from your network today. Try again tomorrow.", wait);
+            throw new DailyLimitReachedException(
+                "Too many accounts were made from your network today. Try again", wait);
         }
 
         var user = new User

@@ -44,9 +44,26 @@ public class RateLimitTests : IClassFixture<ApiFactory>
 
         Assert.Equal(HttpStatusCode.TooManyRequests, refused.StatusCode);
         Assert.InRange(refused.Headers.RetryAfter!.Delta!.Value, TimeSpan.FromHours(23), TimeSpan.FromHours(24));
-        Assert.Equal("Too many accounts were made from your network today. Try again tomorrow.",
+        Assert.Equal("Too many accounts were made from your network today. Try again in 24 hours.",
             (await refused.ReadJsonAsync()).GetProperty("title").GetString());
         Assert.Equal(HttpStatusCode.Created, (await RegisterAsync(api, otherCaller)).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_refused_registration_says_how_long_the_wait_still_is()
+    {
+        using var api = BehindAProxy(newAccountsPerDay: 1);
+        _factory.Clock.Stop();
+        Assert.Equal(HttpStatusCode.Created, (await RegisterAsync(api, "203.0.113.1")).StatusCode);
+        _factory.Clock.Advance(TimeSpan.FromHours(20));
+
+        var refused = await RegisterAsync(api, "203.0.113.1");
+
+        Assert.Equal(TimeSpan.FromHours(4), refused.Headers.RetryAfter?.Delta);
+        Assert.Equal("Too many accounts were made from your network today. Try again in 4 hours.",
+            (await refused.ReadJsonAsync()).GetProperty("title").GetString());
+        _factory.Clock.Advance(TimeSpan.FromHours(4));
+        Assert.Equal(HttpStatusCode.Created, (await RegisterAsync(api, "203.0.113.1")).StatusCode);
     }
 
     [Fact]

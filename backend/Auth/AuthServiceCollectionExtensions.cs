@@ -57,10 +57,9 @@ public static class AuthServiceCollectionExtensions
                 factory: _ => new FixedWindowRateLimiterOptions { PermitLimit = permitLimit, Window = TimeSpan.FromMinutes(1) }));
         });
 
-        // UserService checks this one, because a policy on the endpoint would also count refused registrations
+        // Not a policy like the one above, because that would also count refused registrations
         var newAccountsPerDay = configuration.GetValue("RateLimiting:NewAccountsPerDay", 5);
-        services.AddSingleton(_ => PartitionedRateLimiter.Create<string, string>(caller => RateLimitPartition.GetFixedWindowLimiter(
-            caller, _ => new FixedWindowRateLimiterOptions { PermitLimit = newAccountsPerDay, Window = TimeSpan.FromDays(1) })));
+        services.AddSingleton(provider => new NewAccountLimit(newAccountsPerDay, provider.GetRequiredService<TimeProvider>()));
 
         services.AddScoped<AuthService>();
         services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
