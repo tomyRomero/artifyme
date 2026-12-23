@@ -4,13 +4,12 @@ public interface ISessionRepository
 {
     Task<Session?> FindActiveAsync(Guid id, int ownerId);
 
-    Task<Session?> FindActiveByInstallAsync(int ownerId, string installId);
-
     Task<List<Session>> ListActiveAsync(int ownerId);
 
     Task<RefreshToken?> FindTokenAsync(string tokenHash);
 
-    Task CreateAsync(Session session, RefreshToken firstToken, Session? replaces, DateTime now);
+    // Ends the install's earlier session, if it has one
+    Task CreateAsync(Session session, RefreshToken firstToken);
 
     Task RevokeAsync(Session session, DateTime now);
 

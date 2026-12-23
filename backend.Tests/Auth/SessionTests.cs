@@ -55,6 +55,26 @@ public class SessionTests : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Two_sign_ins_on_one_phone_at_once_leave_one_session()
+    {
+        await RegisterAsync("sess.twice@example.com");
+        var now = _factory.Clock.GetUtcNow().UtcDateTime;
+        // The other sign-in is saved after this one has ended the phone's earlier session
+        using var api = _factory.With(new BeforeSaving<Session>(db => db.Database.ExecuteSqlAsync($"""
+            INSERT INTO Sessions (Id, UserId, InstallId, Platform, CreatedAt, LastSeenAt)
+            SELECT {Guid.NewGuid()}, UserId, 'install-for-tests-0001', 'ios', {now}, {now}
+            FROM Users WHERE Email = 'sess.twice@example.com'
+            """)));
+
+        var response = await api.CreateClient().SignInAsync("sess.twice@example.com");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var tokens = await response.ReadJsonAsync();
+        var sessions = await (await ClientWith(tokens).GetAsync(Sessions)).ReadJsonAsync();
+        Assert.Equal(tokens.GetProperty("sessionId").GetString(), Assert.Single(sessions.EnumerateArray()).GetProperty("id").GetString());
+    }
+
+    [Fact]
     public async Task A_refresh_token_is_exchanged_for_new_tokens_that_work()
     {
         var first = await SignInAsync("sess.refresh@example.com");
@@ -240,10 +260,8 @@ public class SessionTests : IClassFixture<ApiFactory>
     private sealed class ExchangedByAnotherRefreshRepository(ISessionRepository inner, IServiceScopeFactory scopes) : ISessionRepository
     {
         public Task<Session?> FindActiveAsync(Guid id, int ownerId) => inner.FindActiveAsync(id, ownerId);
-        public Task<Session?> FindActiveByInstallAsync(int ownerId, string installId) => inner.FindActiveByInstallAsync(ownerId, installId);
         public Task<List<Session>> ListActiveAsync(int ownerId) => inner.ListActiveAsync(ownerId);
-        public Task CreateAsync(Session session, RefreshToken firstToken, Session? replaces, DateTime now) =>
-            inner.CreateAsync(session, firstToken, replaces, now);
+        public Task CreateAsync(Session session, RefreshToken firstToken) => inner.CreateAsync(session, firstToken);
         public Task RevokeAsync(Session session, DateTime now) => inner.RevokeAsync(session, now);
         public Task SetPushTokenAsync(Session session, string? pushToken) => inner.SetPushTokenAsync(session, pushToken);
         public Task<List<string>> ListPushTokensAsync(int ownerId) => inner.ListPushTokensAsync(ownerId);

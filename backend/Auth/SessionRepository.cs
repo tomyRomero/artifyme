@@ -5,6 +5,8 @@ namespace ArtifyMe.Auth;
 
 public class SessionRepository : ISessionRepository
 {
+    private const int MaxCreateAttempts = 3;
+
     private readonly ApplicationDbContext _context;
 
     public SessionRepository(ApplicationDbContext context)
@@ -15,9 +17,6 @@ public class SessionRepository : ISessionRepository
     public Task<Session?> FindActiveAsync(Guid id, int ownerId) =>
         _context.Sessions.FirstOrDefaultAsync(s => s.Id == id && s.UserId == ownerId && s.RevokedAt == null);
 
-    public Task<Session?> FindActiveByInstallAsync(int ownerId, string installId) =>
-        _context.Sessions.FirstOrDefaultAsync(s => s.UserId == ownerId && s.InstallId == installId && s.RevokedAt == null);
-
     public Task<List<Session>> ListActiveAsync(int ownerId) =>
         _context.Sessions
             .Where(s => s.UserId == ownerId && s.RevokedAt == null)
@@ -27,21 +26,41 @@ public class SessionRepository : ISessionRepository
     public Task<RefreshToken?> FindTokenAsync(string tokenHash) =>
         _context.RefreshTokens.Include(t => t.Session).FirstOrDefaultAsync(t => t.TokenHash == tokenHash);
 
-    public async Task CreateAsync(Session session, RefreshToken firstToken, Session? replaces, DateTime now)
+    public async Task CreateAsync(Session session, RefreshToken firstToken)
     {
-        await using var transaction = await _context.Database.BeginTransactionAsync();
-
-        // Save the revocation first so the filtered unique index allows the new session
-        if (replaces is not null)
-        {
-            await RevokeAsync(replaces, now);
-            await _context.SaveChangesAsync();
-        }
-
         _context.Sessions.Add(session);
         _context.RefreshTokens.Add(firstToken);
-        await _context.SaveChangesAsync();
-        await transaction.CommitAsync();
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                await _context.Database.CreateExecutionStrategy().ExecuteInTransactionAsync(
+                    async () =>
+                    {
+                        // First, because the database allows one active session per install
+                        await RevokeByInstallAsync(session.UserId, session.InstallId, session.CreatedAt);
+                        await _context.SaveChangesAsync(acceptAllChangesOnSuccess: false);
+                    },
+                    () => _context.Sessions.AnyAsync(s => s.Id == session.Id));
+                _context.ChangeTracker.AcceptAllChanges();
+                return;
+            }
+            catch (DbUpdateException) when (attempt < MaxCreateAttempts)
+            {
+                // Another sign-in on the same install was saved in between
+            }
+        }
+    }
+
+    private async Task RevokeByInstallAsync(int ownerId, string installId, DateTime now)
+    {
+        var sessions = _context.Sessions.Where(s => s.UserId == ownerId && s.InstallId == installId && s.RevokedAt == null);
+        await _context.RefreshTokens
+            .Where(t => t.RevokedAt == null && sessions.Any(s => s.Id == t.SessionId))
+            .ExecuteUpdateAsync(t => t.SetProperty(x => x.RevokedAt, now));
+        await sessions.ExecuteUpdateAsync(s => s
+            .SetProperty(x => x.RevokedAt, now)
+            .SetProperty(x => x.PushToken, (string?)null));
     }
 
     public async Task RevokeAsync(Session session, DateTime now)

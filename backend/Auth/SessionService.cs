@@ -49,9 +49,7 @@ public class SessionService : ISessionService
         };
         var (refreshToken, firstToken) = NewRefreshToken(session.Id, now);
 
-        // Signing in again on the same install replaces its session
-        var previous = await _sessions.FindActiveByInstallAsync(user.UserId, request.InstallId);
-        await _sessions.CreateAsync(session, firstToken, previous, now);
+        await _sessions.CreateAsync(session, firstToken);
 
         return Tokens(user, session, refreshToken, firstToken, now);
     }
