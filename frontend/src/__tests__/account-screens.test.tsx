@@ -122,7 +122,7 @@ describe('signing in', () => {
     expect(screen.getByText('Email is required')).toBeTruthy();
   });
 
-  it("shows the API's reason in the screen, not an alert", async () => {
+  it('says under the password that it or the email is wrong, until it is typed again', async () => {
     answers['/api/v1/auth/sessions'] = fakeResponse(401, { title: 'Invalid email or password.' });
     await renderScreen(<SignInScreen />);
     await type('Email', 'ada@example.com');
@@ -130,8 +130,22 @@ describe('signing in', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
 
-    expect(await screen.findByRole('alert', { name: 'Invalid email or password.' })).toBeTruthy();
+    expect(await screen.findByRole('alert', { name: 'Wrong email or password. Try again.' })).toBeTruthy();
     expect(router.back).not.toHaveBeenCalled();
+
+    await type('Password', 'correct horse battery');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it("shows any other reason in the API's words", async () => {
+    answers['/api/v1/auth/sessions'] = fakeResponse(429, { title: 'Too many attempts. Try again in a minute.' });
+    await renderScreen(<SignInScreen />);
+    await type('Email', 'ada@example.com');
+    await type('Password', 'correct horse battery');
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+
+    expect(await screen.findByRole('alert', { name: 'Too many attempts. Try again in a minute.' })).toBeTruthy();
   });
 });
 
@@ -282,6 +296,20 @@ describe('creating an account', () => {
 
     expect(await screen.findByRole('alert', { name: 'An account with this email already exists.' })).toBeTruthy();
     expect(screen.getByLabelText('First name').props.value).toBe(' Ada ');
+  });
+
+  it('says when the next account can be made once a network has made its five', async () => {
+    jest.useFakeTimers({ now: new Date(2026, 11, 22, 21, 30), doNotFake: ['nextTick', 'setImmediate'] });
+    answers['/api/v1/users'] = fakeResponse(429, {}, { 'Retry-After': '43200' });
+    await renderScreen(<CreateAccountScreen />);
+    await fillIn();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Create account' }));
+
+    expect(
+      await screen.findByRole('alert', { name: /five new accounts for today. Try again tomorrow at 9:30/ }),
+    ).toBeTruthy();
+    jest.useRealTimers();
   });
 });
 

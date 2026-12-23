@@ -1,11 +1,11 @@
 import { useState, type Ref } from 'react';
 import { StyleSheet, TextInput, View, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
-import { paint } from '@/theme/colors';
 import { radii } from '@/theme/tokens';
 import { typography } from '@/theme/type';
 import { useTheme } from '@/theme/use-theme';
 import { AppText } from './AppText';
 import { IconButton } from './IconButton';
+import { ErrorNote } from './ErrorNote';
 
 interface TextFieldProps extends Omit<TextInputProps, 'style'> {
   label: string;
@@ -82,16 +82,7 @@ export function TextField({
         )}
       </View>
       {error ? (
-        <View style={styles.message} accessible accessibilityRole="alert" accessibilityLabel={error}>
-          <View style={styles.badge}>
-            <AppText variant="detailStrong" maxFontSizeMultiplier={1} style={styles.mark}>
-              !
-            </AppText>
-          </View>
-          <AppText variant="label" style={styles.messageText}>
-            {error}
-          </AppText>
-        </View>
+        <ErrorNote message={error} />
       ) : helper ? (
         <AppText variant="footnote" color="inkMuted">
           {helper}
@@ -132,25 +123,5 @@ const styles = StyleSheet.create({
   reveal: {
     alignSelf: 'center',
     marginRight: 2,
-  },
-  message: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 8,
-    marginTop: 2,
-  },
-  badge: {
-    width: 20,
-    height: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderRadius: 10,
-    backgroundColor: paint.red,
-  },
-  mark: {
-    color: paint.paper,
-  },
-  messageText: {
-    flexShrink: 1,
   },
 });

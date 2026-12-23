@@ -4,14 +4,15 @@ import { router } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as yup from 'yup';
 import { signIn, signInWithSaved } from '@/api/account';
-import { AppText, Banner, Button, Screen, ScreenHeader, TextField } from '@/components/ui';
+import { ApiError } from '@/api/client';
+import { CrayonRow } from '@/components/canvas/CrayonRow';
+import { AppText, Button, ErrorNote, LinkLine, Screen, ScreenHeader, TextField } from '@/components/ui';
 import { useForm } from '@/hooks/use-form';
 import { errorMessage, showAlert } from '@/lib/alerts';
 import { promptBiometrics, useBiometrics } from '@/lib/biometrics';
 import { usePreferences } from '@/lib/preferences';
 import { session } from '@/lib/session';
 import { email } from '@/lib/validation';
-import { spacing } from '@/theme/tokens';
 
 const rules = yup.object({
   email,
@@ -85,44 +86,23 @@ export default function SignInScreen() {
       }
       router.back();
     } catch (error) {
-      setFailure(errorMessage(error));
+      if (error instanceof ApiError && error.status === 401) {
+        form.reject('password', 'Wrong email or password. Try again.');
+      } else {
+        setFailure(errorMessage(error));
+      }
     } finally {
       setBusy(null);
     }
   };
 
   return (
-    <Screen sheet scroll edges={['top', 'bottom']} header={<ScreenHeader close />}>
-      <View style={styles.content}>
-        <View style={styles.intro}>
-          <AppText variant="title1" accessibilityRole="header">
-            Welcome back
-          </AppText>
-          <AppText color="inkMuted">Sign in to make artworks and keep them in your gallery.</AppText>
-        </View>
+    <Screen sheet scroll header={<ScreenHeader close />}>
+      <AppText variant="display" accessibilityRole="header" style={styles.title}>
+        Welcome back
+      </AppText>
 
-        {failure && <Banner tone="error" message={failure} />}
-
-        {saved && (
-          <View style={styles.saved}>
-            <Button
-              size="lg"
-              icon="face"
-              label={`Sign in with ${name}`}
-              accessibilityLabel={`Sign in as ${saved.email} with ${name}`}
-              onPress={signInWithBiometrics}
-              loading={busy === 'biometrics'}
-              disabled={busy === 'password'}
-            />
-            <View style={styles.row}>
-              <AppText variant="subhead" color="inkMuted">
-                {saved.email}
-              </AppText>
-              <Button variant="text" label="Not you?" accessibilityLabel={`Forget ${saved.email}`} onPress={forget} />
-            </View>
-          </View>
-        )}
-
+      <View style={styles.fields}>
         <TextField
           label="Email"
           {...form.field('email')}
@@ -146,20 +126,42 @@ export default function SignInScreen() {
           returnKeyType="go"
           onSubmitEditing={submit}
         />
+        {failure && <ErrorNote message={failure} />}
+      </View>
 
+      <Button
+        size="lg"
+        label="Sign in"
+        onPress={submit}
+        loading={busy === 'password'}
+        disabled={busy === 'biometrics'}
+        style={styles.submit}
+      />
+      {saved && (
         <Button
           size="lg"
-          variant={saved ? 'secondary' : 'primary'}
-          label="Sign in"
-          onPress={submit}
-          loading={busy === 'password'}
-          disabled={busy === 'biometrics'}
+          variant="secondary"
+          icon="face"
+          label={`Sign in with ${name}`}
+          accessibilityLabel={`Sign in as ${saved.email} with ${name}`}
+          onPress={signInWithBiometrics}
+          loading={busy === 'biometrics'}
+          disabled={busy === 'password'}
+          style={styles.biometrics}
         />
-        <View style={styles.row}>
-          <AppText color="inkMuted">New to ArtifyMe?</AppText>
-          <Button variant="text" label="Create an account" onPress={() => router.replace('/signup')} />
-        </View>
+      )}
+      <View style={styles.links}>
+        <LinkLine words="New here?" label="Create an account" onPress={() => router.replace('/signup')} />
+        {saved && (
+          <LinkLine
+            words="Not you?"
+            label="Use another account"
+            accessibilityLabel={`Forget ${saved.email}`}
+            onPress={forget}
+          />
+        )}
       </View>
+      <CrayonRow />
     </Screen>
   );
 }
@@ -172,20 +174,21 @@ function offerBiometricSignIn(name: string, answer: (on: boolean) => void) {
 }
 
 const styles = StyleSheet.create({
-  content: {
-    gap: spacing.xl,
-    paddingBottom: spacing.xl,
+  title: {
+    marginTop: 8,
   },
-  intro: {
-    gap: spacing.sm,
+  fields: {
+    gap: 16,
+    marginTop: 22,
   },
-  saved: {
-    gap: spacing.xs,
+  submit: {
+    marginTop: 24,
   },
-  row: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    justifyContent: 'center',
+  biometrics: {
+    marginTop: 12,
+  },
+  links: {
+    marginTop: 12,
+    marginBottom: 24,
   },
 });
