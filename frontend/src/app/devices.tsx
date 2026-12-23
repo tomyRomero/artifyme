@@ -1,10 +1,10 @@
 import { Fragment } from 'react';
-import { Alert, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import type { DeviceSession } from '@/api/types';
 import { LoadError } from '@/components/shared/LoadError';
 import { AppText, Button, ListDivider, ListRow, ListSection, Screen, ScreenHeader, Skeleton } from '@/components/ui';
 import { useDevices, useSignOutDevice } from '@/hooks/use-devices';
-import { alertError } from '@/lib/alerts';
+import { alertError, showAlert } from '@/lib/alerts';
 import { timeAgoInSentence } from '@/lib/time';
 import { spacing } from '@/theme/tokens';
 
@@ -13,7 +13,7 @@ export default function DevicesScreen() {
   const signOut = useSignOutDevice();
 
   const confirmSignOut = (device: DeviceSession) =>
-    Alert.alert(`Sign out ${deviceName(device)}?`, 'It will need to sign in again to see your artworks.', [
+    showAlert(`Sign out ${deviceName(device)}?`, 'It will need to sign in again to see your artworks.', [
       { text: 'Cancel', style: 'cancel' },
       {
         text: 'Sign out',

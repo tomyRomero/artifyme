@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Alert, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, StyleSheet, View } from 'react-native';
 import { router, useNavigation } from 'expo-router';
 import type { Stroke } from '@/api/types';
 import { Artboard } from '@/components/canvas/Artboard';
 import { Toolbar } from '@/components/canvas/Toolbar';
 import { Banner, Button, IconButton, Screen, Toast } from '@/components/ui';
+import { showAlert } from '@/lib/alerts';
 import { isShape, useBrush } from '@/lib/brush';
 import { useHaptics } from '@/lib/haptics';
 import { usePreferences } from '@/lib/preferences';
@@ -46,7 +47,7 @@ export default function CanvasScreen() {
       close();
       return;
     }
-    Alert.alert('Discard your changes?', 'The artwork keeps the drawing it has.', [
+    showAlert('Discard your changes?', 'The artwork keeps the drawing it has.', [
       { text: 'Keep editing', style: 'cancel' },
       { text: 'Discard', style: 'destructive', onPress: close },
     ]);

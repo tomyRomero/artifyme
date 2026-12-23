@@ -1,9 +1,10 @@
 import { useEffect } from 'react';
-import { Alert, Linking, Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
 import { router, useRootNavigationState, type Href } from 'expo-router';
 import type * as ExpoNotifications from 'expo-notifications';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { forgetPushToken, keepPushToken } from '@/api/account';
+import { showAlert } from '@/lib/alerts';
 import { easProjectId, inExpoGo } from '@/lib/device';
 import { usePreferences } from '@/lib/preferences';
 import { useSession } from '@/lib/session';
@@ -53,7 +54,7 @@ export function useTurnOnNotifications() {
     const Notifications = loadNotifications();
     const before = await Notifications.getPermissionsAsync();
     if (!before.granted && !before.canAskAgain) {
-      Alert.alert('Notifications are off for ArtifyMe', 'Allow them in Settings, then turn this on again.', [
+      showAlert('Notifications are off for ArtifyMe', 'Allow them in Settings, then turn this on again.', [
         { text: 'Not now', style: 'cancel' },
         { text: 'Open Settings', onPress: () => Linking.openSettings() },
       ]);

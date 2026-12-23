@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Alert, StyleSheet } from 'react-native';
+import { StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { BricolageGrotesque_700Bold } from '@expo-google-fonts/bricolage-grotesque/700Bold';
 import { BricolageGrotesque_800ExtraBold } from '@expo-google-fonts/bricolage-grotesque/800ExtraBold';
@@ -13,6 +13,7 @@ import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { LockScreen } from '@/components/shared/LockScreen';
+import { showAlert } from '@/lib/alerts';
 import { useAppLock } from '@/lib/biometrics';
 import { BrushProvider } from '@/lib/brush';
 import { DrawingProvider } from '@/lib/drawing';
@@ -74,7 +75,7 @@ function useSessionEnd() {
     }
     queryClient.clear();
     if (current.expired) {
-      Alert.alert('Signed out', 'Your session has ended. Sign in again to see and save your artworks.', [
+      showAlert('Signed out', 'Your session has ended. Sign in again to see and save your artworks.', [
         { text: 'Not now', style: 'cancel' },
         { text: 'Sign in', onPress: () => router.push('/login') },
       ]);

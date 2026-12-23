@@ -1,12 +1,12 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import { Alert, StyleSheet, View, type TextInput } from 'react-native';
+import { StyleSheet, View, type TextInput } from 'react-native';
 import { router } from 'expo-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as yup from 'yup';
 import { signIn, signInWithSaved } from '@/api/account';
 import { AppText, Banner, Button, Screen, ScreenHeader, TextField } from '@/components/ui';
 import { useForm } from '@/hooks/use-form';
-import { errorMessage } from '@/lib/alerts';
+import { errorMessage, showAlert } from '@/lib/alerts';
 import { promptBiometrics, useBiometrics } from '@/lib/biometrics';
 import { usePreferences } from '@/lib/preferences';
 import { session } from '@/lib/session';
@@ -165,14 +165,10 @@ export default function SignInScreen() {
 }
 
 function offerBiometricSignIn(name: string, answer: (on: boolean) => void) {
-  Alert.alert(
-    `Sign in with ${name} next time?`,
-    `When you sign out, ${name} signs you back in without your password.`,
-    [
-      { text: 'Not now', style: 'cancel', onPress: () => answer(false) },
-      { text: 'Turn on', onPress: async () => answer(await promptBiometrics(`Use ${name} with ArtifyMe`)) },
-    ],
-  );
+  showAlert(`Sign in with ${name} next time?`, `When you sign out, ${name} signs you back in without your password.`, [
+    { text: 'Not now', style: 'cancel', onPress: () => answer(false) },
+    { text: 'Turn on', onPress: async () => answer(await promptBiometrics(`Use ${name} with ArtifyMe`)) },
+  ]);
 }
 
 const styles = StyleSheet.create({

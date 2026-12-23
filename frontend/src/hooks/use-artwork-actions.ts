@@ -1,8 +1,8 @@
-import { Alert, Linking } from 'react-native';
+import { Linking } from 'react-native';
 import { router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { getArtwork } from '@/api/artworks';
-import { alertError } from '@/lib/alerts';
+import { alertError, showAlert } from '@/lib/alerts';
 import { useHaptics } from '@/lib/haptics';
 import { saveImageToPhotos, shareImage } from '@/lib/images';
 import { artworkKeys, useDeleteArtwork } from './use-artworks';
@@ -22,7 +22,7 @@ export function useArtworkActions() {
       staleTime: FRESH_LINKS_MS,
     });
     if (!artwork?.aiImageUrl) {
-      Alert.alert('No image yet', "This artwork doesn't have an image to share or save.");
+      showAlert('No image yet', "This artwork doesn't have an image to share or save.");
       return null;
     }
     return artwork.aiImageUrl;
@@ -48,7 +48,7 @@ export function useArtworkActions() {
         }
         const saved = await saveImageToPhotos(url);
         if (!saved) {
-          Alert.alert(
+          showAlert(
             'Allow ArtifyMe to add photos',
             'To save artworks to Photos, allow ArtifyMe to add photos in Settings.',
             [
@@ -67,7 +67,7 @@ export function useArtworkActions() {
     edit: (id: string) => router.push({ pathname: '/studio', params: { artwork: id } }),
 
     confirmDelete: (artwork: { id: string; title: string }, onDeleted?: () => void) =>
-      Alert.alert(`Delete "${artwork.title}"?`, 'The artwork and its sketch are deleted for good.', [
+      showAlert(`Delete "${artwork.title}"?`, 'The artwork and its sketch are deleted for good.', [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Delete',
