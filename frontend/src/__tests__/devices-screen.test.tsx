@@ -67,9 +67,20 @@ describe('the devices', () => {
 
     const names = await screen.findAllByText(/iPhone|Android phone/);
     expect(names.map((name) => name.props.children)).toEqual(['iPhone', 'Android phone']);
-    expect(screen.getByText('This device · Version 1.0.0')).toBeTruthy();
-    expect(screen.getByText('Last used 3 days ago · Version 1.0.0')).toBeTruthy();
+    expect(screen.getByText('This phone')).toBeTruthy();
+    expect(screen.getByText('Last used 3 days ago')).toBeTruthy();
     expect(screen.getAllByRole('button', { name: /^Sign out/ })).toHaveLength(1);
+  });
+
+  it('says which one is an iPad or a browser', async () => {
+    devices = [
+      device('this', { deviceModel: 'Web browser', current: true }),
+      device('pad', { deviceModel: 'iPad Air' }),
+    ];
+    await renderDevices();
+
+    expect(await screen.findByText('This browser')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Sign out iPad Air' })).toBeTruthy();
   });
 
   it('signs another device out, after asking', async () => {

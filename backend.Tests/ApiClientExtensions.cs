@@ -19,8 +19,8 @@ public static class ApiClientExtensions
         client.PostAsJsonAsync("/api/v1/users", new { firstName = "Test", lastName = "User", email, password });
 
     public static Task<HttpResponseMessage> SignInAsync(this HttpClient client, string email,
-        string password = "correct horse battery staple", string installId = "install-for-tests-0001") =>
-        client.PostAsJsonAsync("/api/v1/auth/sessions", new { email, password, installId, platform = "ios", appVersion = "1.0.0" });
+        string password = "correct horse battery staple", string installId = "install-for-tests-0001", string platform = "ios") =>
+        client.PostAsJsonAsync("/api/v1/auth/sessions", new { email, password, installId, platform, appVersion = "1.0.0" });
 
     public static Task<HttpResponseMessage> RefreshAsync(this HttpClient client, string refreshToken) =>
         client.PostAsJsonAsync("/api/v1/auth/sessions/refresh", new { refreshToken });
@@ -44,7 +44,7 @@ public static class ApiClientExtensions
     }
 
     public static async Task<string> StartGenerationAsync(this HttpClient client, string title = "Couch",
-        string description = "A comfy couch", string? style = null)
+        string description = "A comfy couch", string? style = null, string? artworkId = null)
     {
         var started = await client.PostAsJsonAsync("/api/v1/generations", new
         {
@@ -52,6 +52,7 @@ public static class ApiClientExtensions
             title,
             description,
             style,
+            artworkId,
             paths = new[]
             {
                 new { path = new[] { "M1,1 ", "2,2 " }, color = "#171A21", size = 4 },
@@ -66,8 +67,9 @@ public static class ApiClientExtensions
         bool withThumbnail = true, string description = "A comfy couch", string? style = null)
     {
         var generationId = await client.StartGenerationAsync(title, description, style);
+        await factory.ProcessGenerationsAsync();
 
-        factory.Inference.Succeed(factory.Inference.LastJobId!, withThumbnail);
+        factory.Inference.Succeed(Guid.Parse(generationId), withThumbnail);
         await factory.ProcessGenerationsAsync();
 
         var generation = await (await client.GetAsync($"/api/v1/generations/{generationId}")).ReadJsonAsync();

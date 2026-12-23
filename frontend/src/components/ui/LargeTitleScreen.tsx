@@ -1,17 +1,30 @@
 import { useState, type ReactNode } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { useGutter } from '@/hooks/use-room';
 import { nativeDriver } from '@/theme/motion';
-import { spacing } from '@/theme/tokens';
+import { columnWidth } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 import { AppText } from './AppText';
+import { PageTitle } from './PageTitle';
+import { screenTop } from './Screen';
+import { useTabBarSpace } from './TabBar';
 
 const BAR_HEIGHT = 44;
 
-// Like iOS Settings: the big title scrolls away and a small one fades into the bar above
-export function LargeTitleScreen({ title, children }: { title: string; children: ReactNode }) {
+interface LargeTitleScreenProps {
+  title: string;
+  // For content that lays itself out over the width of a tablet
+  wide?: boolean;
+  children: ReactNode;
+}
+
+// The big title scrolls away and a small one fades into the bar above, as in iOS Settings
+export function LargeTitleScreen({ title, wide = false, children }: LargeTitleScreenProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const bottom = useTabBarSpace();
+  const edge = useGutter();
   const [scrollY] = useState(() => new Animated.Value(0));
   const [titleHeight, setTitleHeight] = useState(0);
 
@@ -22,39 +35,46 @@ export function LargeTitleScreen({ title, children }: { title: string; children:
   });
 
   return (
-    <View style={[styles.fill, { backgroundColor: colors.canvas, paddingTop: insets.top }]}>
-      <View style={styles.bar}>
-        {/* The big title is the one screen readers hear */}
-        <Animated.View
-          testID="collapsed-title"
-          style={{ opacity: collapsed }}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-        >
-          <AppText variant="headline" maxFontSizeMultiplier={1.4}>
-            {title}
-          </AppText>
-        </Animated.View>
-        <Animated.View style={[styles.line, { backgroundColor: colors.border, opacity: collapsed }]} />
-      </View>
+    <View style={[styles.fill, { backgroundColor: colors.wall }]}>
+      <PageTitle title={title} />
       <Animated.ScrollView
         testID="large-title-scroll"
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
           useNativeDriver: nativeDriver,
         })}
         scrollEventThrottle={16}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[
+          styles.content,
+          { paddingTop: screenTop(insets) + 2, paddingBottom: bottom, paddingHorizontal: edge },
+        ]}
       >
-        <AppText
-          variant="display"
-          accessibilityRole="header"
-          onLayout={(event) => setTitleHeight(event.nativeEvent.layout.height)}
-          style={styles.title}
-        >
+        <View style={!wide && styles.column}>
+          <AppText
+            variant="display"
+            accessibilityRole="header"
+            onLayout={(event) => setTitleHeight(event.nativeEvent.layout.height)}
+          >
+            {title}
+          </AppText>
+          {children}
+        </View>
+      </Animated.ScrollView>
+      {/* The big title is the one screen readers hear */}
+      <Animated.View
+        testID="collapsed-title"
+        style={[
+          styles.bar,
+          { height: insets.top + BAR_HEIGHT, paddingTop: insets.top, backgroundColor: colors.wall, opacity: collapsed },
+        ]}
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
+        <AppText variant="headline" maxFontSizeMultiplier={1.4}>
           {title}
         </AppText>
-        {children}
-      </Animated.ScrollView>
+        <View style={[styles.line, { backgroundColor: colors.line }]} />
+      </Animated.View>
     </View>
   );
 }
@@ -64,7 +84,10 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   bar: {
-    height: BAR_HEIGHT,
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -77,9 +100,9 @@ const styles = StyleSheet.create({
   },
   content: {
     flexGrow: 1,
-    paddingHorizontal: spacing.lg,
   },
-  title: {
-    paddingBottom: spacing.sm,
+  column: {
+    width: '100%',
+    maxWidth: columnWidth,
   },
 });

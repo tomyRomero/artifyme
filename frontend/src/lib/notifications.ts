@@ -1,10 +1,11 @@
 import { useEffect } from 'react';
-import { Alert, Linking, Platform } from 'react-native';
-import { router, useRootNavigationState, type Href } from 'expo-router';
+import { Linking, Platform } from 'react-native';
+import { router, useNavigationContainerRef, useRootNavigationState, type Href } from 'expo-router';
 import type * as ExpoNotifications from 'expo-notifications';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { forgetPushToken, keepPushToken } from '@/api/account';
-import { easProjectId, inExpoGo } from '@/lib/device';
+import { showAlert } from '@/lib/alerts';
+import { easProjectId, inExpoGo, onWeb } from '@/lib/device';
 import { usePreferences } from '@/lib/preferences';
 import { useSession } from '@/lib/session';
 
@@ -19,7 +20,7 @@ const OPENABLE = /^\/(artwork\/[\w-]+|studio)$/;
 
 const notificationKeys = { support: ['notifications'] as const };
 
-// Loaded only where it can work: in Expo Go the library warns as soon as it's imported
+// In Expo Go the library warns as soon as it's imported
 function loadNotifications(): typeof ExpoNotifications {
   // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded on first use, not at startup
   return require('expo-notifications');
@@ -29,7 +30,7 @@ export async function notificationSupport(): Promise<NotificationSupport> {
   if (inExpoGo()) {
     return { available: false, reason: 'expo-go' };
   }
-  if (!easProjectId()) {
+  if (onWeb() || !easProjectId()) {
     return { available: false, reason: 'not-set-up' };
   }
   try {
@@ -53,7 +54,7 @@ export function useTurnOnNotifications() {
     const Notifications = loadNotifications();
     const before = await Notifications.getPermissionsAsync();
     if (!before.granted && !before.canAskAgain) {
-      Alert.alert('Notifications are off for ArtifyMe', 'Allow them in Settings, then turn this on again.', [
+      showAlert('Notifications are off for ArtifyMe', 'Allow them in Settings, then turn this on again.', [
         { text: 'Not now', style: 'cancel' },
         { text: 'Open Settings', onPress: () => Linking.openSettings() },
       ]);
@@ -64,8 +65,6 @@ export function useTurnOnNotifications() {
     await queryClient.invalidateQueries({ queryKey: notificationKeys.support });
     if (granted) {
       preferences.setArtworkNotifications(true);
-    } else {
-      preferences.dismissArtworkNotificationsOffer();
     }
     return granted;
   };
@@ -80,7 +79,7 @@ export function useTurnOffNotifications() {
   };
 }
 
-// The server keeps one token per session, so each sign-in sends it, and each launch too in case it changed
+// Sent on every launch, since the phone's token can change
 export function usePushRegistration() {
   const current = useSession();
   const { loaded, artworkNotifications } = usePreferences();
@@ -108,21 +107,23 @@ async function sendPushToken() {
     await keepPushToken(data);
   } catch (error) {
     if (__DEV__) {
-      console.warn("Couldn't register for notifications", error);
+      console.warn('Couldn’t register for notifications', error);
     }
   }
 }
 
-// A tap opens the artwork, or the studio after a failure. One that launched the app is handled once it's ready.
+// A tap opens the artwork, or the studio after a new drawing failed. An open studio already shows
+// what became of its drawing, and the artwork over it would lead to a second one.
 export function useNotificationTaps() {
   const navigationReady = useRootNavigationState()?.key !== undefined;
+  const navigation = useNavigationContainerRef();
 
   useEffect(() => {
-    if (!navigationReady || inExpoGo() || !easProjectId()) {
+    if (!navigationReady || onWeb() || inExpoGo() || !easProjectId()) {
       return;
     }
     const Notifications = loadNotifications();
-    // Open, the app shows the result itself, so a notification would only repeat it
+    // The open app already shows the result
     Notifications.setNotificationHandler({
       handleNotification: async () => ({
         shouldShowBanner: false,
@@ -132,9 +133,16 @@ export function useNotificationTaps() {
       }),
     });
 
+    const inOpenStudio = (url: string) => {
+      const artworkId = url.split('/')[2];
+      const screens = navigation.getRootState()?.routes[0].state?.routes ?? [];
+      return screens.some(
+        ({ name, params }) => name === 'studio' && (params as { artwork?: string } | undefined)?.artwork === artworkId,
+      );
+    };
     const open = (response: ExpoNotifications.NotificationResponse | null) => {
       const url = response?.notification.request.content.data?.url;
-      if (typeof url === 'string' && OPENABLE.test(url)) {
+      if (typeof url === 'string' && OPENABLE.test(url) && !inOpenStudio(url)) {
         router.push(url as Href);
       }
     };
@@ -142,5 +150,5 @@ export function useNotificationTaps() {
     Notifications.clearLastNotificationResponse();
     const subscription = Notifications.addNotificationResponseReceivedListener(open);
     return () => subscription.remove();
-  }, [navigationReady]);
+  }, [navigationReady, navigation]);
 }

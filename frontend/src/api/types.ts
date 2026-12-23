@@ -47,7 +47,9 @@ export interface ArtworkSummary {
   title: string;
   description: string | null;
   creationDateTime: string;
+  // A thumbnail of the painting
   imageUrl: string | null;
+  sketchImageUrl: string | null;
 }
 
 export interface GalleryFilters {

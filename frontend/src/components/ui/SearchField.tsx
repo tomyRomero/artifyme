@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { ActivityIndicator, StyleSheet, TextInput, View } from 'react-native';
-import { chunky, radii, spacing, typography } from '@/theme/tokens';
+import { onWeb } from '@/lib/device';
+import { minTouchTarget, radii } from '@/theme/tokens';
+import { typography } from '@/theme/type';
 import { useTheme } from '@/theme/use-theme';
-import { IconButton } from './IconButton';
 import { Icon } from './Icon';
 
 interface SearchFieldProps {
@@ -11,79 +12,71 @@ interface SearchFieldProps {
   accessibilityLabel: string;
   placeholder: string;
   maxLength?: number;
+  autoFocus?: boolean;
   busy?: boolean;
 }
 
-export function SearchField({
-  value,
-  onChangeText,
-  accessibilityLabel,
-  placeholder,
-  maxLength,
-  busy = false,
-}: SearchFieldProps) {
-  const { colors } = useTheme();
+export function SearchField({ accessibilityLabel, busy = false, ...input }: SearchFieldProps) {
+  const { scheme, colors } = useTheme();
   const [focused, setFocused] = useState(false);
 
   return (
     <View
-      style={[styles.box, { backgroundColor: colors.surface, borderColor: focused ? colors.primary : colors.outline }]}
+      style={[
+        styles.box,
+        // The caret is enough on a phone
+        { backgroundColor: colors.field, borderColor: focused && onWeb() ? colors.ink : 'transparent' },
+      ]}
     >
       <View style={styles.icon}>
         {busy ? (
-          <ActivityIndicator size="small" color={colors.primary} accessibilityLabel="Searching" />
+          <ActivityIndicator size="small" color={colors.onCard} accessibilityLabel="Searching" />
         ) : (
-          <Icon name="search" size={20} color={colors.inkMuted} />
+          <Icon name="search" color={colors.onCard} />
         )}
       </View>
       <TextInput
-        value={value}
-        onChangeText={onChangeText}
         accessibilityLabel={accessibilityLabel}
-        placeholder={placeholder}
-        placeholderTextColor={colors.inkMuted}
-        selectionColor={colors.primary}
-        maxLength={maxLength}
+        placeholderTextColor={colors.onCardMuted}
+        selectionColor={colors.onCard}
+        keyboardAppearance={scheme}
         returnKeyType="search"
         autoCorrect={false}
         onFocus={() => setFocused(true)}
         onBlur={() => setFocused(false)}
-        style={[styles.input, { color: colors.ink }]}
+        style={[styles.input, { color: colors.onCard }]}
+        {...input}
       />
-      {value.length > 0 && (
-        <IconButton
-          icon="close-circle"
-          accessibilityLabel="Clear search"
-          color="inkMuted"
-          size={20}
-          onPress={() => onChangeText('')}
-        />
-      )}
     </View>
   );
 }
 
+const RING = 3;
+
 const styles = StyleSheet.create({
+  // The ring is always there, so showing it moves nothing
   box: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
-    minHeight: 48,
-    paddingLeft: spacing.md,
-    borderWidth: chunky.outlineWidth,
-    borderBottomWidth: chunky.outlineWidth + chunky.lip,
+    gap: 10,
+    minHeight: minTouchTarget,
+    paddingLeft: 14 - RING,
+    borderWidth: RING,
     borderRadius: radii.full,
   },
   icon: {
-    width: 20,
+    width: 24,
     alignItems: 'center',
   },
-  // No lineHeight: on iOS it pushes single-line text off center
+  // A lineHeight would push single-line text off center on iOS
   input: {
     flex: 1,
-    fontFamily: typography.body.fontFamily,
-    fontSize: typography.body.fontSize,
-    paddingVertical: spacing.sm,
-    paddingRight: spacing.md,
+    alignSelf: 'stretch',
+    fontFamily: typography.row.fontFamily,
+    fontWeight: 'fontWeight' in typography.row ? typography.row.fontWeight : undefined,
+    fontSize: typography.row.fontSize,
+    paddingVertical: 8 - RING,
+    paddingRight: 14 - RING,
   },
 });

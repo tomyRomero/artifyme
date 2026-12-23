@@ -1,15 +1,11 @@
 import { useEffect, useRef, type RefObject } from 'react';
 import { AppState } from 'react-native';
-import { File, Paths } from 'expo-file-system';
-
-function fileFor(name: string): File {
-  return new File(Paths.document, `${name}.json`);
-}
+import { readText, writeText } from '@/lib/text-files';
 
 export async function readStored(name: string): Promise<unknown> {
   try {
-    const file = fileFor(name);
-    return file.exists ? JSON.parse(await file.text()) : null;
+    const text = await readText(name);
+    return text === null ? null : JSON.parse(text);
   } catch {
     return null;
   }
@@ -17,27 +13,16 @@ export async function readStored(name: string): Promise<unknown> {
 
 export function writeStored(name: string, value: unknown): void {
   try {
-    const file = fileFor(name);
-    if (value === null) {
-      if (file.exists) {
-        file.delete();
-      }
-      return;
-    }
-    if (!file.exists) {
-      file.create();
-    }
-    file.write(JSON.stringify(value));
+    writeText(name, value === null ? null : JSON.stringify(value));
   } catch (error) {
     if (__DEV__) {
-      console.warn(`Couldn't save ${name}`, error);
+      console.warn(`Couldn’t save ${name}`, error);
     }
   }
 }
 
 const SAVE_DELAY_MS = 1000;
 
-// Debounced, and flushed when the app goes to the background
 export function useStoredLater(name: string, value: unknown, ready: boolean): void {
   const unsaved = useRef<{ value: unknown } | null>(null);
 

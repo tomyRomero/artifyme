@@ -1,9 +1,12 @@
 import { beforeEach, expect, jest } from '@jest/globals';
 
+jest.mock('react-native-worklets', () => require('react-native-worklets/src/mock'));
+
 // expo-secure-store, in memory
 jest.mock('expo-secure-store', () => {
   const items = new Map<string, string>();
   return {
+    __esModule: true,
     getItemAsync: async (key: string) => items.get(key) ?? null,
     setItemAsync: async (key: string, value: string) => {
       items.set(key, value);
@@ -17,6 +20,8 @@ jest.mock('expo-secure-store', () => {
 // No biometrics unless a test sets them up
 jest.mock('expo-local-authentication', () => ({
   AuthenticationType: { FINGERPRINT: 1, FACIAL_RECOGNITION: 2, IRIS: 3 },
+  SecurityLevel: { NONE: 0, SECRET: 1, BIOMETRIC_WEAK: 2, BIOMETRIC_STRONG: 3 },
+  getEnrolledLevelAsync: jest.fn(async () => 0),
   hasHardwareAsync: jest.fn(async () => false),
   isEnrolledAsync: jest.fn(async () => false),
   supportedAuthenticationTypesAsync: jest.fn(async () => []),

@@ -2,7 +2,7 @@
 # Built by compose.yaml (docker compose --profile app up --build), or: docker build backend
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
-# The packages are restored before the code is copied, so a code change reuses the restored layer
+# Before the code: a code change then reuses the restored layer
 COPY ArtifyMe.Api.csproj ./
 RUN dotnet restore
 COPY . ./

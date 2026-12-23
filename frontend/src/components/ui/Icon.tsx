@@ -1,10 +1,39 @@
-import { type ComponentProps } from 'react';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import { StyleSheet, type ColorValue } from 'react-native';
+import { Path, Svg } from 'react-native-svg';
+import { icons, type IconName } from './icons';
 
-export type IconName = ComponentProps<typeof Ionicons>['name'];
+export type { IconName };
 
-// Icons are font glyphs, so a screen reader would read them out as symbols. They're
-// decoration: the control or text beside one says what it means.
-export function Icon(props: ComponentProps<typeof Ionicons>) {
-  return <Ionicons accessibilityElementsHidden importantForAccessibility="no-hide-descendants" {...props} />;
+interface IconProps {
+  name: IconName;
+  color: ColorValue;
+  size?: number;
 }
+
+export function Icon({ name, color, size = 24 }: IconProps) {
+  const [lines, solid] = icons[name];
+
+  return (
+    <Svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      style={styles.icon}
+      aria-hidden
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      {lines !== '' && (
+        <Path d={lines} fill="none" stroke={color} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
+      )}
+      {solid !== '' && <Path d={solid} fill={color} />}
+    </Svg>
+  );
+}
+
+const styles = StyleSheet.create({
+  // Next to long words too
+  icon: {
+    flexShrink: 0,
+  },
+});

@@ -29,15 +29,15 @@ describe('stageOf', () => {
 
     expect([sending, queued, painting, done].map(stageText)).toEqual([
       'Sending your sketch…',
-      'In line: 2 ahead of you',
-      'Painting… 12 of 25',
-      'Saving to your gallery…',
+      '2 ahead of you',
+      'Coloring it in, step 12 of 25',
+      'All colored in',
     ]);
-    expect([sending, queued, painting, done].map(stageProgress)).toEqual([undefined, undefined, 0.48, 1]);
+    expect([sending, queued, painting, done].map(stageProgress)).toEqual([0, 0, 0.48, 1]);
   });
 
-  it('says a generation is starting once nothing is ahead of it', () => {
-    expect(stageText(stageOf(generation({ status: 'queued', position: 0 }), null))).toBe('Starting…');
+  it('says when nothing is ahead of a generation', () => {
+    expect(stageText(stageOf(generation({ status: 'queued', position: 0 }), null))).toBe('You are next');
   });
 
   it('turns a failure into a problem with a way forward', () => {
@@ -52,26 +52,36 @@ describe('stageOf', () => {
   it('puts an error that stopped the start before any generation', () => {
     const stage = stageOf(generation({ status: 'running' }), new ApiError('Too many', 429));
 
-    expect(stage).toMatchObject({ kind: 'failed', problem: { title: 'The studio is busy' } });
+    expect(stage).toMatchObject({ kind: 'failed', problem: { title: 'The painter is busy' } });
   });
 });
 
 describe('startProblem', () => {
+  it("tells the day's limit from a busy minute", () => {
+    const error = new ApiError('', 429, { body: { code: 'daily_limit' }, retryAfterSeconds: 60 });
+
+    expect(startProblem(error)).toMatchObject({
+      title: 'That’s all for today',
+      message: expect.stringMatching(/^You can paint again (at|tomorrow at) .+\.\nYour sketch is safe\.$/),
+    });
+    expect(startProblem(new ApiError('', 429, { retryAfterSeconds: 60 })).title).toBe('The painter is busy');
+  });
+
   it('tells no answer from a slow server', () => {
-    expect(startProblem(new ApiError("Couldn't reach", 0)).title).toBe("Can't reach ArtifyMe");
-    expect(startProblem(new ApiError('Too long', 0, { timedOut: true })).title).toBe('That took too long on our side');
-    expect(startProblem(new ApiError('Unavailable', 503)).title).toBe('That took too long on our side');
+    expect(startProblem(new ApiError('Couldn’t reach', 0)).title).toBe('Can’t reach ArtifyMe');
+    expect(startProblem(new ApiError('Too long', 0, { timedOut: true })).title).toBe('That took too long');
+    expect(startProblem(new ApiError('Unavailable', 503)).title).toBe('That took too long');
   });
 
   it("says when the server can't store images, rather than that it's slow", () => {
-    const unavailable = new ApiError("Images are unavailable: the server's image storage isn't set up.", 503, {
+    const unavailable = new ApiError('Images are unavailable: the server’s image storage isn’t set up.', 503, {
       body: {
-        title: "Images are unavailable: the server's image storage isn't set up.",
+        title: 'Images are unavailable: the server’s image storage isn’t set up.',
         code: 'image_storage_unavailable',
       },
     });
 
-    expect(startProblem(unavailable)).toMatchObject({ title: "Images can't be saved right now", action: 'retry' });
+    expect(startProblem(unavailable)).toMatchObject({ title: 'Paintings can’t be saved right now', action: 'retry' });
   });
 
   it('asks to sign in again when the session has ended', () => {
@@ -85,8 +95,8 @@ describe('startProblem', () => {
     });
   });
 
-  it('explains that artworks are made one at a time', () => {
-    expect(startProblem(new ApiError('In progress', 409)).title).toBe('Another artwork is being made');
+  it('explains that drawings are painted one at a time', () => {
+    expect(startProblem(new ApiError('In progress', 409)).title).toBe('Another one is being colored in');
   });
 
   it('falls back to a general message for anything else', () => {

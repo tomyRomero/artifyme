@@ -105,8 +105,8 @@ public class ValidationTests : IClassFixture<ApiFactory>
             throw new InvalidOperationException(InternalDetail);
 
         public Task<Artwork?> FindByIdAsync(string id, int ownerId) => throw new InvalidOperationException(InternalDetail);
-        public Task UpdateArtworkAsync(Artwork artwork) => throw new InvalidOperationException(InternalDetail);
-        public Task DeleteArtworkAsync(Artwork artwork) => throw new InvalidOperationException(InternalDetail);
+        public Task SaveAsync() => throw new InvalidOperationException(InternalDetail);
+        public Task<bool> TryDeleteAsync(Artwork artwork) => throw new InvalidOperationException(InternalDetail);
         public Task<List<string>> GetImageKeysAsync(int ownerId) => throw new InvalidOperationException(InternalDetail);
     }
 }

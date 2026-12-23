@@ -1,96 +1,142 @@
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { router } from 'expo-router';
-import { BeforeAfter } from '@/components/artwork/BeforeAfter';
-import { AppText, Button, Screen, ScreenHeader, Wordmark } from '@/components/ui';
-import { appVersion } from '@/lib/device';
-import { radii, spacing } from '@/theme/tokens';
-import { useTheme } from '@/theme/use-theme';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SamplePicture } from '@/components/artwork/SamplePicture';
+import { AppText, Button, Screen, ScreenHeader, SideBySide } from '@/components/ui';
+import { useRoomBeside, useUprightTablet } from '@/hooks/use-room';
+import { paint, palettes } from '@/theme/colors';
+import { gutter } from '@/theme/tokens';
 
 const STEPS = [
-  { title: 'Sketch anything', body: 'Draw on the canvas with your finger: a few lines are enough.' },
+  { title: 'Draw anything', body: 'A few simple lines are enough.', wall: palettes.draw.light.wall, ink: paint.paper },
+  { title: 'Say what it is', body: 'Add a style if you like.', wall: palettes.describe.light.wall, ink: paint.onPaper },
   {
-    title: 'Say what it is',
-    body: 'A few words tell the painter what your lines are meant to be. Add a style if you like.',
-  },
-  {
-    title: 'Watch it come to life',
-    body: 'The painting forms step by step, following your lines, and waits in your gallery.',
+    title: 'Watch it get colored in',
+    body: 'It follows your lines, step by step.',
+    wall: palettes.painting.light.wall,
+    ink: paint.onPaper,
   },
 ];
 
+// The title, the steps and the buttons
+const WORDS_HEIGHT = 640;
+
 export default function AboutScreen() {
-  const { colors } = useTheme();
+  const upright = useUprightTablet();
 
   return (
-    <Screen scroll edges={['top', 'bottom']} header={<ScreenHeader close title="About" />}>
-      <View style={styles.content}>
-        <View style={styles.intro}>
-          <Wordmark size="lg" />
-          <AppText variant="title2">Dive into your creativity</AppText>
-          <AppText color="inkMuted">
-            Discover a new love for sketching and doodling as ArtifyMe turns your drawings into artworks with AI.
-          </AppText>
-        </View>
-
-        <BeforeAfter />
-
+    <Screen
+      title="About"
+      scroll
+      wide
+      header={<ScreenHeader />}
+      footerInContent={upright}
+      footer={
+        <>
+          <Button size="lg" label="Start drawing" onPress={() => router.push('/studio')} />
+          <Button
+            variant="link"
+            label="Made by Tomy F. Romero"
+            onPress={() => router.push('/contact')}
+            style={styles.maker}
+          />
+        </>
+      }
+    >
+      <SideBySide
+        before={
+          <>
+            <AppText variant="display" accessibilityRole="header" style={styles.title}>
+              ArtifyMe
+            </AppText>
+            <AppText color="inkMuted" style={styles.intro}>
+              Turns your drawings into paintings.
+            </AppText>
+          </>
+        }
+        picture={<BeforeAndAfter />}
+      >
         <View style={styles.steps}>
           {STEPS.map((step, index) => (
-            <View key={step.title} style={styles.step}>
-              <View style={[styles.number, { backgroundColor: colors.primaryTonal }]}>
-                <AppText variant="headline" color="onPrimaryTonal">
+            <View key={step.title} style={styles.step} accessible>
+              <View style={[styles.number, { backgroundColor: step.wall }]}>
+                <AppText variant="title2" maxFontSizeMultiplier={1.2} style={{ color: step.ink }}>
                   {index + 1}
                 </AppText>
               </View>
-              <View style={styles.stepWords}>
-                <AppText variant="headline">{step.title}</AppText>
+              <View style={styles.words}>
+                <AppText variant="buttonSmall">{step.title}</AppText>
                 <AppText color="inkMuted">{step.body}</AppText>
               </View>
             </View>
           ))}
         </View>
 
-        <AppText variant="footnote" color="inkMuted">
+        <AppText variant="subhead" color="inkMuted" style={styles.how}>
           The painting is done by Stable Diffusion with ControlNet, which follows the lines of your sketch.
         </AppText>
-
-        <Button size="lg" label="Start drawing" onPress={() => router.replace('/studio')} />
-        <Button variant="ghost" label="Made by Tomy F. Romero" onPress={() => router.replace('/contact')} />
-        <AppText variant="footnote" color="inkMuted" style={styles.centered}>
-          Version {appVersion()}
-        </AppText>
-      </View>
+      </SideBySide>
     </Screen>
   );
 }
 
+function BeforeAndAfter() {
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const upright = useUprightTablet();
+  const besideOrPhone = useRoomBeside();
+  const free = height - insets.top - insets.bottom - WORDS_HEIGHT;
+  const room = upright ? Math.min(2.6, (width - gutter * 2) / 362, free / 238) : besideOrPhone;
+  const at = (left: number, top: number) => ({ position: 'absolute' as const, left: left * room, top: top * room });
+
+  return (
+    <View
+      style={[styles.pictures, { width: 362 * room, height: 238 * room }]}
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel="A sketch of sunflowers in a vase, and the painting made from it"
+    >
+      <SamplePicture tilt={-4} width={150 * room} style={at(34, 6)} />
+      <SamplePicture painting="sunflowers" tilt={3} width={150 * room} style={at(176, 10)} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  content: {
-    gap: spacing.xl,
-    paddingBottom: spacing.xl,
+  title: {
+    marginTop: 8,
   },
   intro: {
-    gap: spacing.sm,
+    marginTop: 6,
+  },
+  pictures: {
+    alignSelf: 'center',
+    marginTop: 6,
   },
   steps: {
-    gap: spacing.lg,
+    gap: 16,
+    marginTop: 24,
   },
   step: {
     flexDirection: 'row',
-    gap: spacing.md,
+    alignItems: 'center',
+    gap: 14,
   },
   number: {
-    width: 36,
-    height: 36,
-    borderRadius: radii.full,
+    width: 40,
+    height: 40,
     alignItems: 'center',
     justifyContent: 'center',
+    borderRadius: 20,
   },
-  stepWords: {
+  words: {
     flex: 1,
-    gap: spacing.xxs,
   },
-  centered: {
-    textAlign: 'center',
+  how: {
+    marginTop: 22,
+  },
+  maker: {
+    alignSelf: 'center',
+    marginTop: 6,
   },
 });

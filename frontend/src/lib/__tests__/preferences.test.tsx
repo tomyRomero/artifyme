@@ -79,7 +79,6 @@ describe('usePreferences', () => {
       biometricSignIn: true,
       biometricSignInOffered: true,
       artworkNotifications: true,
-      artworkNotificationsOffered: true,
     });
     await first.unmount();
 

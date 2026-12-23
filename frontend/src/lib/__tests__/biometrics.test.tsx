@@ -5,15 +5,18 @@ import { biometricSupport, promptBiometrics, useAppLock } from '@/lib/biometrics
 import * as device from '@/lib/device';
 
 const { FACIAL_RECOGNITION, FINGERPRINT } = LocalAuthentication.AuthenticationType;
+const { NONE, SECRET, BIOMETRIC_STRONG } = LocalAuthentication.SecurityLevel;
 const auth = jest.mocked(LocalAuthentication);
 
 function enroll(types = [FACIAL_RECOGNITION]) {
   auth.hasHardwareAsync.mockResolvedValue(true);
   auth.isEnrolledAsync.mockResolvedValue(true);
   auth.supportedAuthenticationTypesAsync.mockResolvedValue(types);
+  auth.getEnrolledLevelAsync.mockResolvedValue(BIOMETRIC_STRONG);
 }
 
 beforeEach(() => {
+  auth.getEnrolledLevelAsync.mockResolvedValue(NONE);
   auth.hasHardwareAsync.mockResolvedValue(false);
   auth.isEnrolledAsync.mockResolvedValue(false);
   auth.supportedAuthenticationTypesAsync.mockResolvedValue([]);
@@ -50,7 +53,7 @@ describe('biometricSupport', () => {
     expect(await biometricSupport()).toEqual({ available: false, name: 'Face ID' });
   });
 
-  it('is unavailable when the check itself fails, so the app is never locked by mistake', async () => {
+  it('is unavailable when the check itself fails', async () => {
     auth.hasHardwareAsync.mockRejectedValue(new Error('Keychain unavailable'));
 
     expect((await biometricSupport()).available).toBe(false);
@@ -85,13 +88,24 @@ describe('useAppLock', () => {
     expect(result.current.state).toBe('locked');
   });
 
-  it('stays open with the lock off, when signed out, or without Face ID', async () => {
+  it('stays open with the lock off, when signed out, or on a phone without a passcode', async () => {
     enroll();
     expect((await launch({ enabled: false })).result.current.state).toBe('open');
     expect((await launch({ signedIn: false })).result.current.state).toBe('open');
 
-    auth.isEnrolledAsync.mockResolvedValue(false);
+    auth.getEnrolledLevelAsync.mockResolvedValue(NONE);
     expect((await launch()).result.current.state).toBe('open');
+  });
+
+  it('still locks when Face ID is switched off for the app, and opens with the passcode', async () => {
+    auth.getEnrolledLevelAsync.mockResolvedValue(SECRET);
+    const { result } = await launch();
+    expect(result.current.state).toBe('locked');
+
+    auth.authenticateAsync.mockResolvedValue({ success: true });
+    await act(async () => result.current.unlock());
+
+    expect(result.current.state).toBe('open');
   });
 
   it('waits for the stored settings before deciding', async () => {

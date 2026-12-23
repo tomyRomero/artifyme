@@ -3,11 +3,11 @@ import { StyleSheet, View, type TextInput } from 'react-native';
 import { router } from 'expo-router';
 import * as yup from 'yup';
 import { changePassword } from '@/api/account';
-import { AppText, Banner, Button, EmptyState, Screen, ScreenHeader, TextField } from '@/components/ui';
+import { ApiError } from '@/api/client';
+import { AppText, Button, EmptyState, ErrorNote, MarkSheet, Screen, ScreenHeader, TextField } from '@/components/ui';
 import { useForm } from '@/hooks/use-form';
 import { errorMessage } from '@/lib/alerts';
 import { newPassword, passwordHint } from '@/lib/validation';
-import { spacing } from '@/theme/tokens';
 
 const rules = yup.object({
   currentPassword: yup.string().required('Enter your current password'),
@@ -31,7 +31,11 @@ export default function ChangePasswordScreen() {
       await changePassword(form.values.currentPassword, form.values.newPassword);
       setChanged(true);
     } catch (error) {
-      setFailure(errorMessage(error));
+      if (error instanceof ApiError && error.status === 400) {
+        form.reject('currentPassword', error.message);
+      } else {
+        setFailure(errorMessage(error));
+      }
     } finally {
       setBusy(false);
     }
@@ -39,25 +43,28 @@ export default function ChangePasswordScreen() {
 
   if (changed) {
     return (
-      <Screen scroll edges={['top', 'bottom']}>
+      <Screen title="Change password" scroll footer={<Button size="lg" label="Done" onPress={() => router.back()} />}>
         <EmptyState
+          picture={<MarkSheet mark="tick" tilt={3} />}
+          top={132}
+          gap={55}
           title="Password changed"
-          body="Any other phones signed in to your account were signed out. This one stays signed in."
-          action={{ label: 'Done', onPress: () => router.back() }}
+          body={'Your other devices were signed out.\nThis one stays signed in.'}
         />
       </Screen>
     );
   }
 
   return (
-    <Screen scroll edges={['top', 'bottom']} header={<ScreenHeader close />}>
-      <View style={styles.content}>
-        <AppText variant="title1" accessibilityRole="header">
+    <Screen title="Change password" scroll edges={['top', 'bottom']} header={<ScreenHeader />}>
+      <View style={styles.intro}>
+        <AppText variant="display" accessibilityRole="header">
           Change password
         </AppText>
+        <AppText color="inkMuted">Your other devices will be signed out.</AppText>
+      </View>
 
-        {failure && <Banner tone="error" message={failure} />}
-
+      <View style={styles.fields}>
         <TextField
           label="Current password"
           {...form.field('currentPassword')}
@@ -79,16 +86,24 @@ export default function ChangePasswordScreen() {
           returnKeyType="go"
           onSubmitEditing={submit}
         />
-
-        <Button size="lg" label="Change password" onPress={submit} loading={busy} />
+        {failure && <ErrorNote message={failure} />}
       </View>
+
+      <Button size="lg" label="Change password" onPress={submit} loading={busy} style={styles.submit} />
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  content: {
-    gap: spacing.xl,
-    paddingBottom: spacing.xl,
+  intro: {
+    gap: 8,
+    marginTop: 8,
+  },
+  fields: {
+    gap: 16,
+    marginTop: 22,
+  },
+  submit: {
+    marginTop: 26,
   },
 });

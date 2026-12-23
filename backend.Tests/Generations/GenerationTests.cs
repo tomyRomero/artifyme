@@ -23,7 +23,7 @@ public class GenerationTests : IClassFixture<ApiFactory>
     private FakeInferenceClient Inference => _factory.Inference;
 
     [Fact]
-    public async Task Starting_a_generation_queues_the_sketch_and_says_where_to_follow_it()
+    public async Task Starting_a_generation_answers_at_once_and_says_where_to_follow_it()
     {
         var client = await _factory.CreateSignedInClientAsync("gen.start@example.com");
 
@@ -32,14 +32,24 @@ public class GenerationTests : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
         var generation = await response.ReadJsonAsync();
         Assert.Equal("queued", generation.GetProperty("status").GetString());
-        Assert.Equal(0, generation.GetProperty("position").GetInt32());
+        Assert.Equal(JsonValueKind.Null, generation.GetProperty("position").ValueKind);
         Assert.Equal(42, generation.GetProperty("seed").GetInt64());
-        Assert.Equal("a comfy red couch", Inference.LastPrompt);
-        Assert.Equal(42, Inference.LastSeed);
 
         var followed = await client.GetAsync(response.Headers.Location);
         Assert.Equal(HttpStatusCode.OK, followed.StatusCode);
         Assert.Equal(generation.GetProperty("id").GetString(), (await followed.ReadJsonAsync()).GetProperty("id").GetString());
+    }
+
+    [Fact]
+    public async Task The_worker_sends_the_sketch_the_words_and_the_seed()
+    {
+        var client = await _factory.CreateSignedInClientAsync("gen.send@example.com");
+
+        var id = await StartAsync(client, NewGeneration(seed: 42));
+
+        Assert.Equal(Guid.Parse(id), Inference.LastJobId);
+        Assert.Equal(PngBytes, Inference.LastSketch);
+        Assert.Equal(("a comfy red couch", 42), (Inference.LastPrompt, Inference.LastSeed));
     }
 
     [Fact]
@@ -48,7 +58,7 @@ public class GenerationTests : IClassFixture<ApiFactory>
         var client = await _factory.CreateSignedInClientAsync("gen.progress@example.com");
         var id = await StartAsync(client);
 
-        Inference.Run(Inference.LastJobId!, step: 5, totalSteps: 21);
+        Inference.Run(Inference.LastJobId!.Value, step: 5, totalSteps: 21);
         await _factory.ProcessGenerationsAsync();
 
         var generation = await GetAsync(client, id);
@@ -67,7 +77,7 @@ public class GenerationTests : IClassFixture<ApiFactory>
         var client = await _factory.CreateSignedInClientAsync("gen.finish@example.com");
         var id = await StartAsync(client);
 
-        Inference.Succeed(Inference.LastJobId!);
+        Inference.Succeed(Inference.LastJobId!.Value);
         await _factory.ProcessGenerationsAsync();
 
         var generation = await GetAsync(client, id);
@@ -96,9 +106,9 @@ public class GenerationTests : IClassFixture<ApiFactory>
     {
         var client = await _factory.CreateSignedInClientAsync("gen.making@example.com");
         var id = await StartAsync(client, NewGeneration(seed: 77));
-        Inference.Run(Inference.LastJobId!, step: 1);
+        Inference.Run(Inference.LastJobId!.Value, step: 1);
         await _factory.ProcessGenerationsAsync();
-        Inference.Succeed(Inference.LastJobId!);
+        Inference.Succeed(Inference.LastJobId!.Value);
         await _factory.ProcessGenerationsAsync();
 
         var made = (await ArtworkOfAsync(client, id)).GetProperty("howItWasMade");
@@ -111,18 +121,19 @@ public class GenerationTests : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task A_style_adds_its_words_to_the_prompt_and_is_kept_on_the_artwork()
+    public async Task A_style_is_sent_beside_the_words_and_kept_on_the_artwork()
     {
         var client = await _factory.CreateSignedInClientAsync("gen.style@example.com");
         var id = await StartAsync(client, NewGeneration(style: "watercolor"));
-        Inference.Succeed(Inference.LastJobId!);
+        Inference.Succeed(Inference.LastJobId!.Value);
         await _factory.ProcessGenerationsAsync();
 
-        Assert.Equal("a comfy red couch, watercolor painting, soft washes, paper texture", Inference.LastPrompt);
+        Assert.Equal(("a comfy red couch", "watercolor painting, soft washes, paper texture"), (Inference.LastPrompt, Inference.LastStyle));
         var artwork = await ArtworkOfAsync(client, id);
         Assert.Equal("watercolor", artwork.GetProperty("style").GetString());
         Assert.Equal("a comfy red couch", artwork.GetProperty("description").GetString());
-        Assert.Equal(Inference.LastPrompt, artwork.GetProperty("howItWasMade").GetProperty("prompt").GetString());
+        Assert.Equal("a comfy red couch, watercolor painting, soft washes, paper texture",
+            artwork.GetProperty("howItWasMade").GetProperty("prompt").GetString());
     }
 
     [Fact]
@@ -131,7 +142,7 @@ public class GenerationTests : IClassFixture<ApiFactory>
         var client = await _factory.CreateSignedInClientAsync("gen.upload@example.com");
         var userId = (await (await client.GetAsync("/api/v1/users/me")).ReadJsonAsync()).GetProperty("userId").GetInt32();
         var id = await StartAsync(client);
-        Inference.Succeed(Inference.LastJobId!);
+        Inference.Succeed(Inference.LastJobId!.Value);
         string[] Stored() => _factory.R2.Keys.Where(key => key.StartsWith($"users/{userId}/")).ToArray();
 
         // The image uploads, then the thumbnail fails
@@ -149,6 +160,7 @@ public class GenerationTests : IClassFixture<ApiFactory>
         Assert.NotEqual("succeeded", (await GetAsync(client, id)).GetProperty("status").GetString());
         Assert.Single(Stored());
 
+        await SendAgainAsync();
         await _factory.ProcessGenerationsAsync();
 
         Assert.Equal("succeeded", (await GetAsync(client, id)).GetProperty("status").GetString());
@@ -160,7 +172,7 @@ public class GenerationTests : IClassFixture<ApiFactory>
     {
         var client = await _factory.CreateSignedInClientAsync("gen.title@example.com");
         var id = await StartAsync(client, NewGeneration(title: "  Sunday couch "));
-        Inference.Succeed(Inference.LastJobId!);
+        Inference.Succeed(Inference.LastJobId!.Value);
         await _factory.ProcessGenerationsAsync();
 
         var artwork = await ArtworkOfAsync(client, id);
@@ -173,13 +185,13 @@ public class GenerationTests : IClassFixture<ApiFactory>
     {
         var client = await _factory.CreateSignedInClientAsync("gen.redraw@example.com");
         var first = await StartAsync(client);
-        Inference.Succeed(Inference.LastJobId!);
+        Inference.Succeed(Inference.LastJobId!.Value);
         await _factory.ProcessGenerationsAsync();
         var artworkId = (await GetAsync(client, first)).GetProperty("artworkId").GetString()!;
         var before = await StoredArtworkAsync(artworkId);
 
         var redraw = await StartAsync(client, NewGeneration(description: "a blue couch", title: "Blue couch", artworkId: artworkId, paths: [Stroke("#0000FF")]));
-        Inference.Succeed(Inference.LastJobId!, withThumbnail: false);
+        Inference.Succeed(Inference.LastJobId!.Value, withThumbnail: false);
         await _factory.ProcessGenerationsAsync();
 
         Assert.Equal(artworkId, (await GetAsync(client, redraw)).GetProperty("artworkId").GetString());
@@ -213,7 +225,7 @@ public class GenerationTests : IClassFixture<ApiFactory>
         var someoneElse = await _factory.CreateSignedInClientAsync("gen.one.other@example.com");
         Assert.Equal(HttpStatusCode.Accepted, (await someoneElse.PostAsJsonAsync(Generations, NewGeneration())).StatusCode);
 
-        Inference.Succeed((await StoredGenerationAsync(first)).InferenceJobId!);
+        Inference.Succeed(Guid.Parse(first));
         await _factory.ProcessGenerationsAsync();
         Assert.Equal(HttpStatusCode.Accepted, (await client.PostAsJsonAsync(Generations, NewGeneration())).StatusCode);
     }
@@ -223,7 +235,8 @@ public class GenerationTests : IClassFixture<ApiFactory>
     {
         var client = await _factory.CreateSignedInClientAsync("gen.race@example.com");
         var userId = (await (await client.GetAsync("/api/v1/users/me")).ReadJsonAsync()).GetProperty("userId").GetInt32();
-        Generation InProgress() => new() { UserId = userId, Title = "Race", Prompt = "race", SketchImage = "race.png" };
+        var now = DateTime.UtcNow;
+        Generation InProgress() => new() { UserId = userId, Title = "Race", Prompt = "race", SketchImage = "race.png", CreatedAt = now };
 
         using var scope = _factory.Services.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IGenerationRepository>();
@@ -232,7 +245,49 @@ public class GenerationTests : IClassFixture<ApiFactory>
         Assert.False(await repository.TryInsertAsync(InProgress()));
         // Finished generations don't count
         Assert.True(await repository.TryInsertAsync(new Generation
-        { UserId = userId, Title = "Done", Prompt = "done", SketchImage = "done.png", Status = GenerationStatus.Succeeded }));
+        { UserId = userId, Title = "Done", Prompt = "done", SketchImage = "done.png", Status = GenerationStatus.Succeeded, CreatedAt = now }));
+    }
+
+    [Fact]
+    public async Task Checking_on_a_generation_does_not_read_its_strokes()
+    {
+        var client = await _factory.CreateSignedInClientAsync("gen.poll@example.com");
+        var id = await StartAsync(client);
+        var log = new CommandLog();
+        var app = _factory.With(log).CreateClient();
+        app.DefaultRequestHeaders.Authorization = client.DefaultRequestHeaders.Authorization;
+
+        await GetAsync(app, id);
+        (await app.GetAsync($"{Generations}/active")).EnsureSuccessStatusCode();
+
+        Assert.Equal(2, log.Commands.Count);
+        Assert.DoesNotContain(log.Commands, sql => sql.Contains("Paths"));
+    }
+
+    [Theory]
+    [InlineData("succeeded")]
+    [InlineData("failed")]
+    [InlineData("cancelled")]
+    public async Task A_finished_generation_keeps_no_copy_of_the_strokes(string outcome)
+    {
+        var client = await _factory.CreateSignedInClientAsync($"gen.strokes.{outcome}@example.com");
+        var id = await client.StartGenerationAsync();
+        await _factory.ProcessGenerationsAsync();
+        Assert.Equal(2, (await StoredGenerationAsync(id)).Paths.Count);
+
+        if (outcome == "succeeded")
+            Inference.Succeed(Guid.Parse(id));
+        else if (outcome == "failed")
+            Inference.Fail(Guid.Parse(id), InferenceJobError.GenerationFailed);
+        else
+            await client.DeleteAsync($"{Generations}/{id}");
+        await _factory.ProcessGenerationsAsync();
+
+        Assert.Equal(outcome, (await GetAsync(client, id)).GetProperty("status").GetString());
+        var stored = await StoredGenerationAsync(id);
+        Assert.Empty(stored.Paths);
+        if (stored.ArtworkId is { } artworkId)
+            Assert.Equal(2, (await _factory.StoredArtworkAsync(artworkId)).Paths.Count);
     }
 
     [Fact]
@@ -245,7 +300,7 @@ public class GenerationTests : IClassFixture<ApiFactory>
         var active = await client.GetAsync($"{Generations}/active");
         Assert.Equal(id, (await active.ReadJsonAsync()).GetProperty("id").GetString());
 
-        Inference.Succeed(Inference.LastJobId!);
+        Inference.Succeed(Inference.LastJobId!.Value);
         await _factory.ProcessGenerationsAsync();
         Assert.Equal(HttpStatusCode.NoContent, (await client.GetAsync($"{Generations}/active")).StatusCode);
     }
@@ -261,7 +316,7 @@ public class GenerationTests : IClassFixture<ApiFactory>
 
         Assert.Equal(HttpStatusCode.OK, cancelled.StatusCode);
         Assert.Equal("cancelled", (await cancelled.ReadJsonAsync()).GetProperty("status").GetString());
-        Assert.Contains(stored.InferenceJobId, Inference.CancelRequests);
+        Assert.Contains(stored.Id, Inference.CancelRequests);
         Assert.False(_factory.R2.Contains(stored.SketchImage));
     }
 
@@ -274,7 +329,7 @@ public class GenerationTests : IClassFixture<ApiFactory>
                 ActivatorUtilities.CreateInstance<GenerationRepository>(provider),
                 async generationId =>
                 {
-                    Inference.Run(Inference.LastJobId!, step: 7);
+                    Inference.Run(Inference.LastJobId!.Value, step: 7);
                     using var scope = provider.GetRequiredService<IServiceScopeFactory>().CreateScope();
                     await scope.ServiceProvider.GetRequiredService<GenerationProcessor>().ProcessAsync(generationId);
                 }))));
@@ -284,7 +339,7 @@ public class GenerationTests : IClassFixture<ApiFactory>
         var response = await client.DeleteAsync($"{Generations}/{id}");
 
         Assert.Equal("cancelled", (await response.ReadJsonAsync()).GetProperty("status").GetString());
-        Assert.Contains(Inference.LastJobId, Inference.CancelRequests);
+        Assert.Contains(Guid.Parse(id), Inference.CancelRequests);
     }
 
     [Fact]
@@ -292,7 +347,7 @@ public class GenerationTests : IClassFixture<ApiFactory>
     {
         var client = await _factory.CreateSignedInClientAsync("gen.late@example.com");
         var id = await StartAsync(client);
-        Inference.Succeed(Inference.LastJobId!);
+        Inference.Succeed(Inference.LastJobId!.Value);
 
         await client.DeleteAsync($"{Generations}/{id}");
         await _factory.ProcessGenerationsAsync();
@@ -309,7 +364,7 @@ public class GenerationTests : IClassFixture<ApiFactory>
     {
         var client = await _factory.CreateSignedInClientAsync("gen.cancel.done@example.com");
         var id = await StartAsync(client);
-        Inference.Succeed(Inference.LastJobId!);
+        Inference.Succeed(Inference.LastJobId!.Value);
         await _factory.ProcessGenerationsAsync();
 
         var response = await client.DeleteAsync($"{Generations}/{id}");
@@ -326,7 +381,7 @@ public class GenerationTests : IClassFixture<ApiFactory>
         var id = await StartAsync(client);
         var sketch = (await StoredGenerationAsync(id)).SketchImage;
 
-        Inference.Fail(Inference.LastJobId!, error);
+        Inference.Fail(Inference.LastJobId!.Value, error);
         await _factory.ProcessGenerationsAsync();
 
         var generation = await GetAsync(client, id);
@@ -336,26 +391,12 @@ public class GenerationTests : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task A_job_the_service_lost_is_reported_as_interrupted()
-    {
-        var client = await _factory.CreateSignedInClientAsync("gen.lost@example.com");
-        var id = await StartAsync(client);
-
-        Inference.Forget(Inference.LastJobId!);
-        await _factory.ProcessGenerationsAsync();
-
-        var generation = await GetAsync(client, id);
-        Assert.Equal("failed", generation.GetProperty("status").GetString());
-        Assert.Equal("interrupted", generation.GetProperty("error").GetString());
-    }
-
-    [Fact]
     public async Task A_generation_past_the_time_limit_is_interrupted_and_stopped_on_the_service()
     {
         using var api = _factory.WithWebHostBuilder(builder => builder.UseSetting("Generation:Timeout", "00:00:00"));
         var client = await api.CreateSignedInClientAsync("gen.timeout@example.com");
         var id = await StartAsync(client);
-        var jobId = Inference.LastJobId!;
+        var jobId = Inference.LastJobId!.Value;
         Inference.Run(jobId, step: 3);
 
         await api.Services.GetRequiredService<GenerationWorker>().RunOnceAsync();
@@ -363,67 +404,6 @@ public class GenerationTests : IClassFixture<ApiFactory>
         var generation = await GetAsync(client, id);
         Assert.Equal("interrupted", generation.GetProperty("error").GetString());
         Assert.Contains(jobId, Inference.CancelRequests);
-    }
-
-    [Fact]
-    public async Task While_the_service_is_unreachable_a_generation_waits_and_then_catches_up()
-    {
-        var client = await _factory.CreateSignedInClientAsync("gen.outage@example.com");
-        var id = await StartAsync(client);
-        Inference.Succeed(Inference.LastJobId!);
-
-        try
-        {
-            Inference.Unreachable = true;
-            await _factory.ProcessGenerationsAsync();
-            Assert.Equal("queued", (await GetAsync(client, id)).GetProperty("status").GetString());
-        }
-        finally
-        {
-            Inference.Unreachable = false;
-        }
-
-        await _factory.ProcessGenerationsAsync();
-        Assert.Equal("succeeded", (await GetAsync(client, id)).GetProperty("status").GetString());
-    }
-
-    [Fact]
-    public async Task A_busy_service_answers_429_with_a_retry_time_and_keeps_nothing()
-    {
-        var client = await _factory.CreateSignedInClientAsync("gen.busy@example.com");
-        Inference.NextSubmitError = new InferenceBusyException(TimeSpan.FromSeconds(45));
-
-        var response = await client.PostAsJsonAsync(Generations, NewGeneration());
-
-        Assert.Equal(HttpStatusCode.TooManyRequests, response.StatusCode);
-        Assert.Equal(TimeSpan.FromSeconds(45), response.Headers.RetryAfter?.Delta);
-        await AssertNothingKeptAsync(client);
-        Assert.Equal(HttpStatusCode.Accepted, (await client.PostAsJsonAsync(Generations, NewGeneration())).StatusCode);
-    }
-
-    [Fact]
-    public async Task An_unreachable_service_answers_503_and_keeps_nothing()
-    {
-        var client = await _factory.CreateSignedInClientAsync("gen.down@example.com");
-        Inference.NextSubmitError = new InferenceUnavailableException("The image generation service couldn't be reached.");
-
-        var response = await client.PostAsJsonAsync(Generations, NewGeneration());
-
-        Assert.Equal(HttpStatusCode.ServiceUnavailable, response.StatusCode);
-        await AssertNothingKeptAsync(client);
-    }
-
-    [Fact]
-    public async Task A_sketch_the_service_cannot_read_is_refused_with_its_reason()
-    {
-        var client = await _factory.CreateSignedInClientAsync("gen.unreadable@example.com");
-        Inference.NextSubmitError = new InferenceRejectedException("The sketch isn't a PNG, JPEG or WebP image.");
-
-        var response = await client.PostAsJsonAsync(Generations, NewGeneration());
-
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal("The sketch isn't a PNG, JPEG or WebP image.", (await response.ReadJsonAsync()).GetProperty("title").GetString());
-        await AssertNothingKeptAsync(client);
     }
 
     public static TheoryData<string, object> BadRequests => new()
@@ -460,7 +440,7 @@ public class GenerationTests : IClassFixture<ApiFactory>
         var alice = await _factory.CreateSignedInClientAsync("gen.alice@example.com");
         var bob = await _factory.CreateSignedInClientAsync("gen.bob@example.com");
         var first = await StartAsync(alice);
-        Inference.Succeed(Inference.LastJobId!);
+        Inference.Succeed(Inference.LastJobId!.Value);
         await _factory.ProcessGenerationsAsync();
         var artworkId = (await GetAsync(alice, first)).GetProperty("artworkId").GetString();
         var inProgress = await StartAsync(alice);
@@ -487,11 +467,20 @@ public class GenerationTests : IClassFixture<ApiFactory>
             paths = paths ?? [Stroke("#171A21"), new { path = new[] { "M5,5 " }, color = "#FF0000", size = 8, brush = "pencil" }],
         };
 
-    private static async Task<string> StartAsync(HttpClient client, object? request = null)
+    // Started, and sent to the image service by the worker
+    private async Task<string> StartAsync(HttpClient client, object? request = null)
     {
         var response = await client.PostAsJsonAsync(Generations, request ?? NewGeneration());
         Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+        await _factory.ProcessGenerationsAsync();
         return (await response.ReadJsonAsync()).GetProperty("id").GetString()!;
+    }
+
+    // The first retry comes two seconds after it's set
+    private async Task SendAgainAsync()
+    {
+        _factory.Clock.Advance(TimeSpan.FromSeconds(3));
+        await _factory.ProcessGenerationsAsync();
     }
 
     private static async Task<JsonElement> GetAsync(HttpClient client, string id)
@@ -525,10 +514,11 @@ public class GenerationTests : IClassFixture<ApiFactory>
 
         public Task<Generation?> FindByIdAsync(Guid id, int ownerId) => inner.FindByIdAsync(id, ownerId);
         public Task<Generation?> FindByIdAsync(Guid id) => inner.FindByIdAsync(id);
-        public Task<Generation?> FindActiveAsync(int ownerId) => inner.FindActiveAsync(ownerId);
+        public Task<GenerationView?> FindViewAsync(Guid id, int ownerId) => inner.FindViewAsync(id, ownerId);
+        public Task<GenerationView?> FindActiveViewAsync(int ownerId) => inner.FindActiveViewAsync(ownerId);
+        public Task<DateTime?> FindStartOfNthNewestAsync(int n, int? ownerId) => inner.FindStartOfNthNewestAsync(n, ownerId);
         public Task<List<Guid>> ListActiveIdsAsync() => inner.ListActiveIdsAsync();
         public Task<bool> TryInsertAsync(Generation generation) => inner.TryInsertAsync(generation);
-        public Task DeleteAsync(Generation generation) => inner.DeleteAsync(generation);
 
         public async Task<bool> TrySaveAsync(Generation generation, Artwork? createdArtwork = null)
         {

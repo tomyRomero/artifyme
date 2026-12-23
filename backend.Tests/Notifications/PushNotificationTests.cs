@@ -96,12 +96,13 @@ public class PushNotificationTests : IClassFixture<ApiFactory>
         var client = await _factory.CreateSignedInClientAsync("push.failed@example.com");
         await KeepTokenAsync(client, "ExponentPushToken[failed-1]");
         await client.StartGenerationAsync();
+        await _factory.ProcessGenerationsAsync();
 
-        _factory.Inference.Fail(_factory.Inference.LastJobId!, InferenceJobError.Filtered);
+        _factory.Inference.Fail(_factory.Inference.LastJobId!.Value, InferenceJobError.Filtered);
         await _factory.ProcessGenerationsAsync();
 
         var message = Assert.Single(Push.SentTo("ExponentPushToken[failed-1]"));
-        Assert.Equal("Your artwork wasn't made", message.Title);
+        Assert.Equal("Your artwork wasn’t made", message.Title);
         Assert.Equal("The safety filter stopped this one. Try again, or change the words.", message.Body);
         Assert.Equal("/studio", message.Url);
     }
@@ -112,8 +113,9 @@ public class PushNotificationTests : IClassFixture<ApiFactory>
         var client = await _factory.CreateSignedInClientAsync("push.cancel@example.com");
         await KeepTokenAsync(client, "ExponentPushToken[cancel-1]");
         await client.StartGenerationAsync();
+        await _factory.ProcessGenerationsAsync();
 
-        await _factory.Inference.CancelAsync(_factory.Inference.LastJobId!);
+        await _factory.Inference.CancelAsync(_factory.Inference.LastJobId!.Value);
         await _factory.ProcessGenerationsAsync();
 
         Assert.Empty(Push.SentTo("ExponentPushToken[cancel-1]"));

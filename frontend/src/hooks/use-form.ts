@@ -20,7 +20,8 @@ export function useFieldErrors<T extends object>(schema: AnyObjectSchema) {
   return {
     errors,
     check,
-    // A field showing an error is checked as it's typed in, so the error goes once it's fixed
+    reject: (name: keyof T, message: string) => setErrors((current) => ({ ...current, [name]: message })),
+    // An error goes as soon as typing fixes it
     recheck: (values: T) => {
       for (const name of Object.keys(errors) as (keyof T)[]) {
         if (errors[name]) {
@@ -48,7 +49,7 @@ export function useFieldErrors<T extends object>(schema: AnyObjectSchema) {
 
 export function useForm<T extends Record<string, string>>(schema: AnyObjectSchema, initial: T) {
   const [values, setValues] = useState<T>(initial);
-  const { errors, check, recheck, validate } = useFieldErrors<T>(schema);
+  const { errors, check, reject, recheck, validate } = useFieldErrors<T>(schema);
 
   const change = (name: keyof T, text: string) => {
     const next = { ...values, [name]: text };
@@ -60,6 +61,8 @@ export function useForm<T extends Record<string, string>>(schema: AnyObjectSchem
     values,
     errors,
     setValue: change,
+    // For a value only the server can turn down
+    reject,
     field: (name: keyof T) => ({
       value: values[name],
       onChangeText: (text: string) => change(name, text),

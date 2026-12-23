@@ -3,21 +3,24 @@ using Microsoft.Extensions.Options;
 
 namespace ArtifyMe.Auth;
 
-// Refresh tokens are single-use. If an exchanged token comes back, someone has a copy,
-// so the session is ended.
-public class SessionService : ISessionService
+// Refresh tokens are single-use. An exchanged token coming back means someone has a copy, and
+// ends the session. The exception is a phone that never got the answer: for a minute it can send
+// the old token again, as long as the new one was not used.
+public class SessionService
 {
     private const int MaxRevokeAttempts = 3;
 
-    private readonly IAuthService _auth;
+    private static readonly TimeSpan LostAnswerLimit = TimeSpan.FromMinutes(1);
+
+    private readonly AuthService _auth;
     private readonly ISessionRepository _sessions;
-    private readonly IUserRepository _users;
-    private readonly ITokenService _tokens;
+    private readonly UserRepository _users;
+    private readonly TokenService _tokens;
     private readonly JwtSettings _settings;
     private readonly TimeProvider _time;
     private readonly ILogger<SessionService> _logger;
 
-    public SessionService(IAuthService auth, ISessionRepository sessions, IUserRepository users, ITokenService tokens,
+    public SessionService(AuthService auth, ISessionRepository sessions, UserRepository users, TokenService tokens,
         IOptions<JwtSettings> settings, TimeProvider time, ILogger<SessionService> logger)
     {
         _auth = auth;
@@ -49,9 +52,7 @@ public class SessionService : ISessionService
         };
         var (refreshToken, firstToken) = NewRefreshToken(session.Id, now);
 
-        // Signing in again on the same install replaces its session
-        var previous = await _sessions.FindActiveByInstallAsync(user.UserId, request.InstallId);
-        await _sessions.CreateAsync(session, firstToken, previous, now);
+        await _sessions.CreateAsync(session, firstToken);
 
         return Tokens(user, session, refreshToken, firstToken, now);
     }
@@ -63,10 +64,9 @@ public class SessionService : ISessionService
         if (token is null || !token.Session.IsActive || token.ExpiresAt <= now)
             return null;
 
-        if (token.RevokedAt is not null)
+        if (token.RevokedAt is not null && !CanBeSentAgain(token, now))
         {
-            if (token.ReplacedById is not null)
-                await EndCopiedSessionAsync(token.Session, now);
+            await EndCopiedSessionAsync(token.Session, now);
             return null;
         }
 
@@ -75,13 +75,17 @@ public class SessionService : ISessionService
             return null;
 
         var (refreshToken, successor) = NewRefreshToken(token.SessionId, now);
-        token.RevokedAt = now;
+        // The minute counts from the first exchange
+        token.RevokedAt ??= now;
+        // The token of the lost answer gets no replacement, which makes it worthless at once
+        if (token.ReplacedBy is { } lost)
+            lost.RevokedAt = now;
         token.ReplacedBy = successor;
         token.Session.LastSeenAt = now;
         if (!string.IsNullOrWhiteSpace(request.AppVersion))
             token.Session.AppVersion = request.AppVersion.Trim();
 
-        if (!await _sessions.TrySaveAsync())
+        if (!await _sessions.TrySaveAsync(successor))
         {
             // Lost a race with another refresh using the same token
             var session = await _sessions.FindActiveAsync(token.SessionId, user.UserId);
@@ -111,6 +115,7 @@ public class SessionService : ISessionService
         RevokeWithRetriesAsync(async () =>
             (await _sessions.ListActiveAsync(ownerId)).Where(s => s.Id != keepSessionId).ToList());
 
+    // False when the session has ended
     public async Task<bool> SetPushTokenAsync(Guid? sessionId, int ownerId, string? pushToken)
     {
         if (sessionId is not { } id || await _sessions.FindActiveAsync(id, ownerId) is not { } session)
@@ -137,6 +142,9 @@ public class SessionService : ISessionService
                 throw new InvalidOperationException("Sessions kept changing while they were being revoked.");
         }
     }
+
+    private static bool CanBeSentAgain(RefreshToken token, DateTime now) =>
+        token.ReplacedBy is { RevokedAt: null } && now - token.RevokedAt <= LostAnswerLimit;
 
     private async Task EndCopiedSessionAsync(Session session, DateTime now)
     {

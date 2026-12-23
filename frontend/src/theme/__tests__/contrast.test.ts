@@ -1,49 +1,56 @@
 import { describe, expect, it } from '@jest/globals';
+import { paint, palettes, type ColorToken, type Scheme, type Wall } from '../colors';
 import { contrast } from '../contrast';
-import { palettes, rainbows, type ColorToken, type Scheme } from '../tokens';
 
+const walls = Object.keys(palettes) as Wall[];
 const schemes: Scheme[] = ['light', 'dark'];
+const papers = walls.flatMap((wall) => schemes.map((scheme): [Wall, Scheme] => [wall, scheme]));
 
-// Text needs 4.5:1
-const textPairs: [ColorToken, ColorToken][] = [
-  ...(['canvas', 'surface', 'surfaceMuted', 'surfaceRaised'] as const).flatMap(
-    (background): [ColorToken, ColorToken][] => [
-      ['ink', background],
-      ['inkMuted', background],
-    ],
-  ),
-  ['onPrimary', 'primary'],
-  ['primary', 'canvas'],
-  ['primary', 'surface'],
-  ['onPrimaryTonal', 'primaryTonal'],
-  ['onHighlight', 'highlight'],
-  ['danger', 'canvas'],
-  ['danger', 'surface'],
-  ['onDanger', 'danger'],
-  ['success', 'canvas'],
-  ['success', 'surface'],
+// What it is written with, then what it is written on, from the front to the wall behind
+const text: [ColorToken, ...ColorToken[]][] = [
+  ['ink', 'wall'],
+  ['inkMuted', 'wall'],
+  ['ink', 'buttonQuiet', 'wall'],
+  ['onButton', 'button'],
+  ['onCard', 'card', 'wall'],
+  ['onCardMuted', 'card', 'wall'],
+  ['onCard', 'field', 'wall'],
+  ['onCardMuted', 'field', 'wall'],
+  ['danger', 'card', 'wall'],
+  ['onNote', 'note', 'wall'],
+  ['onNoteMuted', 'note', 'wall'],
+  ['onMenu', 'menu'],
+  ['danger', 'menu'],
+  ['onBox', 'box'],
 ];
 
-// Input outlines and swatch rings need 3:1
-const componentPairs: [ColorToken, ColorToken][] = [
-  ['borderStrong', 'surface'],
-  ['borderStrong', 'canvas'],
-];
-
-describe.each(schemes)('the %s palette', (scheme) => {
-  const colors = palettes[scheme];
-
-  it.each(textPairs)('makes %s readable on %s', (foreground, background) => {
-    expect(contrast(colors[foreground], colors[background])).toBeGreaterThanOrEqual(4.5);
+function flatten(color: string, behind: string): string {
+  const parts = color.match(/^rgba\((\d+), (\d+), (\d+), ([\d.]+)\)$/);
+  if (!parts) {
+    return color;
+  }
+  const alpha = Number(parts[4]);
+  const channels = [1, 3, 5].map((start, index) => {
+    const under = parseInt(behind.slice(start, start + 2), 16);
+    return Math.round(Number(parts[index + 1]) * alpha + under * (1 - alpha));
   });
+  return `#${channels.map((channel) => channel.toString(16).padStart(2, '0')).join('')}`;
+}
 
-  it.each(componentPairs)('makes %s visible on %s', (foreground, background) => {
-    expect(contrast(colors[foreground], colors[background])).toBeGreaterThanOrEqual(3);
-  });
+describe.each(papers)('the %s wall in %s', (wall, scheme) => {
+  const colors = palettes[wall][scheme];
 
-  it('keeps every wordmark letter readable as large text on the canvas', () => {
-    for (const letter of rainbows[scheme]) {
-      expect(contrast(letter, colors.canvas)).toBeGreaterThanOrEqual(3);
-    }
+  it.each(text)('makes %s readable', (foreground, ...layers) => {
+    const background = layers.reduceRight((behind, layer) => flatten(colors[layer], behind), '#FFFFFF');
+    expect(contrast(flatten(colors[foreground], background), background)).toBeGreaterThanOrEqual(4.5);
   });
+});
+
+it.each([
+  ['words on paper', paint.onPaper, paint.paper],
+  ['the yellow button', paint.onPaper, paint.yellow],
+  ['the red button', paint.paper, paint.red],
+  ['highlighted words', paint.onPaper, paint.highlighter],
+])('makes %s readable', (_name, foreground, background) => {
+  expect(contrast(foreground, background)).toBeGreaterThanOrEqual(4.5);
 });

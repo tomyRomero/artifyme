@@ -5,27 +5,32 @@ using Microsoft.AspNetCore.Identity;
 
 namespace ArtifyMe.Auth;
 
-public class PasswordService : IPasswordService
+public class PasswordService
 {
-    private readonly PasswordHasher<User> _hasher = new();
+    // Checked when there is no PBKDF2 hash to check: a quicker answer would tell that an email has no account
+    private static readonly string DecoyHash = new PasswordHasher<User>().HashPassword(null!, Guid.NewGuid().ToString());
+
+    private readonly IPasswordHasher<User> _hasher;
+
+    public PasswordService(IPasswordHasher<User> hasher)
+    {
+        _hasher = hasher;
+    }
 
     // PBKDF2, with the salt and parameters stored in the hash
     public string HashPassword(string password) => _hasher.HashPassword(null!, password);
 
-    // Legacy accounts have an HMAC-SHA512 hash with a separate salt
-    public PasswordVerificationResult VerifyPassword(User user, string password)
+    // Fails for no user too, and takes as long as a wrong password. Legacy accounts have an
+    // HMAC-SHA512 hash with a separate salt.
+    public PasswordVerificationResult VerifyPassword(User? user, string password)
     {
-        if (string.IsNullOrEmpty(user.PasswordHash))
-            return PasswordVerificationResult.Failed;
+        if (user is { Salt: null or "" })
+            return _hasher.VerifyHashedPassword(user, user.PasswordHash!, password);
+        if (user is { Salt: { } salt } && VerifyLegacyPassword(password, user.PasswordHash!, salt))
+            return PasswordVerificationResult.SuccessRehashNeeded;
 
-        if (!string.IsNullOrEmpty(user.Salt))
-        {
-            return VerifyLegacyPassword(password, user.PasswordHash, user.Salt)
-                ? PasswordVerificationResult.SuccessRehashNeeded
-                : PasswordVerificationResult.Failed;
-        }
-
-        return _hasher.VerifyHashedPassword(user, user.PasswordHash, password);
+        _hasher.VerifyHashedPassword(null!, DecoyHash, password);
+        return PasswordVerificationResult.Failed;
     }
 
     private static bool VerifyLegacyPassword(string password, string storedHash, string storedSalt)

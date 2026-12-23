@@ -1,19 +1,27 @@
 import { File, Paths } from 'expo-file-system';
-import * as MediaLibrary from 'expo-media-library';
+import type * as ExpoMediaLibrary from 'expo-media-library';
 import * as Sharing from 'expo-sharing';
+import { imageCacheKey } from './image-cache-key';
 
-// Signed URLs change on every response but stored images never do, so key the cache on the path
-export function imageCacheKey(url: string): string {
-  return url.split('?')[0];
+export const canShareImages = true;
+export const SAVE_LABEL = 'Save to Photos';
+export const SAVED_MESSAGE = 'Saved to Photos';
+
+// Not needed until an image is saved
+function loadMediaLibrary(): typeof ExpoMediaLibrary {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded on first use, not at startup
+  return require('expo-media-library');
 }
 
-// Share the file, since a signed link expires within the hour
+// A signed link would expire within the hour
 export async function shareImage(url: string): Promise<void> {
   const file = await download(url);
   await Sharing.shareAsync(file.uri);
 }
 
-export async function saveImageToPhotos(url: string): Promise<boolean> {
+// False when the phone doesn't allow it
+export async function saveImage(url: string): Promise<boolean> {
+  const MediaLibrary = loadMediaLibrary();
   const { granted } = await MediaLibrary.requestPermissionsAsync(true);
   if (!granted) {
     return false;

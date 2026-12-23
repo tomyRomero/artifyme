@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
-import { Platform } from 'react-native';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, Keyboard, Platform } from 'react-native';
 import { useQuery } from '@tanstack/react-query';
 import * as LocalAuthentication from 'expo-local-authentication';
 import { inExpoGo } from '@/lib/device';
@@ -10,9 +10,8 @@ export interface BiometricSupport {
   name: string;
 }
 
-// Unavailable without hardware or anything enrolled
 export async function biometricSupport(): Promise<BiometricSupport> {
-  // Expo Go on iOS reports Face ID as set up, but can't use it, so iOS asks for the passcode instead
+  // Expo Go says Face ID is set up, but iOS then asks for the passcode
   if (Platform.OS === 'ios' && inExpoGo()) {
     return { available: false, name: biometricName([]) };
   }
@@ -24,7 +23,7 @@ export async function biometricSupport(): Promise<BiometricSupport> {
     ]);
     return { available: hardware && enrolled, name: biometricName(types) };
   } catch {
-    // A failed check must leave the app open, never locked
+    // Nothing is offered that may not work
     return { available: false, name: biometricName([]) };
   }
 }
@@ -51,27 +50,42 @@ export async function promptBiometrics(promptMessage = 'Unlock ArtifyMe'): Promi
   }
 }
 
+// Face ID can be off for the app alone, and the passcode still opens it
+async function canUnlock(): Promise<boolean> {
+  const { NONE } = LocalAuthentication.SecurityLevel;
+  return LocalAuthentication.getEnrolledLevelAsync().then(
+    (level) => level !== NONE,
+    () => true,
+  );
+}
+
 export type LockState = 'checking' | 'locked' | 'open';
 
-// Decided once per launch: a restored session with the lock on waits for an unlock
+// Away for this long, and the app locks again
+export const RELOCK_AFTER_MS = 5 * 60_000;
+
+// A restored session with the lock on waits for an unlock, and so does one come back to after a while
 export function useAppLock({ ready, signedIn, enabled }: { ready: boolean; signedIn: boolean; enabled: boolean }) {
   const [state, setState] = useState<LockState>('checking');
+  const [covered, setCovered] = useState(false);
+  const leftAt = useRef<number | null>(null);
+  const guarded = signedIn && enabled;
 
   // Nothing to lock when signed out or with the lock off. Signing out from the lock screen
   // opens the app, signed out.
-  if ((state === 'checking' && ready && (!signedIn || !enabled)) || (state === 'locked' && !signedIn)) {
+  if ((state === 'checking' && ready && !guarded) || (state === 'locked' && !signedIn)) {
     setState('open');
   }
 
-  const checking = state === 'checking' && ready && signedIn && enabled;
+  const checking = state === 'checking' && ready && guarded;
   useEffect(() => {
     if (!checking) {
       return;
     }
     let cancelled = false;
-    biometricSupport().then(({ available }) => {
+    canUnlock().then((lockable) => {
       if (!cancelled) {
-        setState(available ? 'locked' : 'open');
+        setState(lockable ? 'locked' : 'open');
       }
     });
     return () => {
@@ -79,11 +93,34 @@ export function useAppLock({ ready, signedIn, enabled }: { ready: boolean; signe
     };
   }, [checking]);
 
+  // The app switcher takes its picture of the app as it leaves
+  useEffect(() => {
+    if (!guarded) {
+      return;
+    }
+    const subscription = AppState.addEventListener('change', (next) => {
+      setCovered(next !== 'active');
+      if (next === 'background') {
+        leftAt.current ??= Date.now();
+      } else if (next === 'active' && leftAt.current !== null) {
+        if (Date.now() - leftAt.current >= RELOCK_AFTER_MS) {
+          Keyboard.dismiss();
+          setState((current) => (current === 'open' ? 'checking' : current));
+        }
+        leftAt.current = null;
+      }
+    });
+    return () => {
+      subscription.remove();
+      setCovered(false);
+    };
+  }, [guarded]);
+
   const unlock = useCallback(async () => {
     if (await promptBiometrics()) {
       setState('open');
     }
   }, []);
 
-  return { state, unlock };
+  return { state, covered, unlock };
 }

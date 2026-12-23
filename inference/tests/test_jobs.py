@@ -17,7 +17,7 @@ def make_queue(generator, steps=3, max_waiting=2):
 def test_a_job_reports_progress_and_produces_an_image():
     generator = GatedGenerator()
     queue = make_queue(generator)
-    job = queue.submit(SKETCH, "a couch", seed=7)
+    job = queue.submit("couch", SKETCH, "a couch", seed=7)
 
     generator.started.wait(timeout=5)
     generator.release(1)
@@ -36,8 +36,8 @@ def test_a_job_reports_progress_and_produces_an_image():
 def test_a_waiting_job_can_be_cancelled_before_it_starts():
     generator = GatedGenerator()
     queue = make_queue(generator)
-    first = queue.submit(SKETCH, "first")
-    second = queue.submit(SKETCH, "second")
+    first = queue.submit("first", SKETCH, "first")
+    second = queue.submit("second", SKETCH, "second")
     generator.started.wait(timeout=5)
 
     assert queue.position(second) == 0
@@ -53,7 +53,7 @@ def test_a_waiting_job_can_be_cancelled_before_it_starts():
 def test_a_running_job_stops_at_the_next_step_when_cancelled():
     generator = GatedGenerator()
     queue = make_queue(generator, steps=10)
-    job = queue.submit(SKETCH, "cancel me")
+    job = queue.submit("cancel", SKETCH, "cancel me")
     generator.started.wait(timeout=5)
 
     queue.cancel(job.id)
@@ -67,14 +67,30 @@ def test_a_running_job_stops_at_the_next_step_when_cancelled():
 def test_new_jobs_are_refused_when_too_many_are_waiting():
     generator = GatedGenerator()
     queue = make_queue(generator, max_waiting=1)
-    queue.submit(SKETCH, "running")
+    queue.submit("running", SKETCH, "running")
     generator.started.wait(timeout=5)
-    queue.submit(SKETCH, "waiting")
+    queue.submit("waiting", SKETCH, "waiting")
 
     with pytest.raises(QueueFull):
-        queue.submit(SKETCH, "one too many")
+        queue.submit("extra", SKETCH, "one too many")
 
     generator.release(6)
+    queue.stop()
+
+
+def test_a_job_sent_again_is_the_same_job_even_when_the_queue_is_full():
+    generator = GatedGenerator()
+    queue = make_queue(generator, max_waiting=1)
+    queue.submit("running", SKETCH, "running")
+    generator.started.wait(timeout=5)
+    waiting = queue.submit("waiting", SKETCH, "waiting")
+
+    assert queue.submit("waiting", SKETCH, "waiting") is waiting
+    assert queue.counts() == {"waiting": 1, "running": 1}
+
+    generator.release(6)
+    wait_until(lambda: waiting.status == JobStatus.SUCCEEDED)
+    assert queue.submit("waiting", SKETCH, "waiting") is waiting
     queue.stop()
 
 
@@ -87,7 +103,7 @@ def test_new_jobs_are_refused_when_too_many_are_waiting():
 )
 def test_failures_are_reported_with_a_code_not_the_exception_text(generator, error):
     queue = make_queue(generator)
-    job = queue.submit(SKETCH, "doomed")
+    job = queue.submit("doomed", SKETCH, "doomed")
 
     wait_until(lambda: job.status == JobStatus.FAILED)
 

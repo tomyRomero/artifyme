@@ -1,9 +1,10 @@
 using ArtifyMe.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace ArtifyMe.Users;
 
-public class UserRepository : IUserRepository
+public class UserRepository
 {
     private readonly ApplicationDbContext _context;
 
@@ -23,10 +24,26 @@ public class UserRepository : IUserRepository
             .FirstOrDefaultAsync(u => u.Email == email);
     }
 
-    public async Task AddUserAsync(User user)
+    // False when the email already has an account
+    public async Task<bool> TryAddUserAsync(User user)
     {
         _context.Users.Add(user);
-        await _context.SaveChangesAsync();
+        try
+        {
+            await _context.SaveChangesAsync();
+            return true;
+        }
+        catch (Exception e) when (e is DbUpdateException or RetryLimitExceededException)
+        {
+            _context.ChangeTracker.Clear();
+            if (await GetUserByEmailAsync(user.Email!) is not { } registered)
+                throw;
+            if (registered.PasswordHash != user.PasswordHash)
+                return false;
+            // The hash is salted, so this save made the account. Its answer was lost and it ran twice.
+            user.UserId = registered.UserId;
+            return true;
+        }
     }
 
     public async Task UpdateUserAsync(User user)

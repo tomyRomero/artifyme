@@ -70,6 +70,14 @@ public class FakeR2 : AmazonS3Client
         return new PutObjectResponse();
     }
 
+    public override Task<GetObjectResponse> GetObjectAsync(GetObjectRequest request, CancellationToken cancellationToken = default)
+    {
+        CheckBucket(request.BucketName);
+        if (Get(request.Key) is not { } stored)
+            throw new AmazonS3Exception("The specified key does not exist.") { ErrorCode = "NoSuchKey", StatusCode = HttpStatusCode.NotFound };
+        return Task.FromResult(new GetObjectResponse { ResponseStream = new MemoryStream(stored.Content) });
+    }
+
     public override Task<DeleteObjectResponse> DeleteObjectAsync(DeleteObjectRequest request, CancellationToken cancellationToken = default)
     {
         CheckBucket(request.BucketName);

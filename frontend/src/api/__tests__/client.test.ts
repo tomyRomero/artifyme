@@ -1,4 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, jest } from '@jest/globals';
+import * as SecureStore from 'expo-secure-store';
 import { ApiError, request } from '@/api/client';
 import { session } from '@/lib/session';
 import { fakeResponse, fakeTokens } from '@/test-utils';
@@ -107,7 +108,7 @@ describe('turning failures into messages', () => {
     await expect(request('/api/things')).rejects.toMatchObject({
       status: 0,
       timedOut: false,
-      message: "Couldn't reach ArtifyMe. Check your connection and try again.",
+      message: 'Couldn’t reach ArtifyMe. Check your connection and try again.',
     });
   });
 
@@ -146,6 +147,11 @@ describe('turning failures into messages', () => {
 describe('a 401 from the API', () => {
   const refreshed = (tokens: ReturnType<typeof fakeTokens>) => fakeResponse(200, tokens);
   const isRefresh = (url: string) => url.endsWith('/api/v1/auth/sessions/refresh');
+  const waitForCalls = async (count: number) => {
+    while (fetchMock.mock.calls.length < count) {
+      await Promise.resolve();
+    }
+  };
 
   it('renews the tokens and sends the request again', async () => {
     const first = fakeTokens();
@@ -204,6 +210,52 @@ describe('a 401 from the API', () => {
     expect(session.tokens()).toEqual({ access: tokens.accessToken, refresh: tokens.refreshToken });
   });
 
+  describe('when the person signs out before the new tokens are kept', () => {
+    const expectSignedOut = async () => {
+      expect(session.get()).toEqual({ status: 'signedOut', expired: false });
+      expect(session.tokens()).toBeNull();
+      expect(await SecureStore.getItemAsync('artifyme.refreshToken')).toBeNull();
+    };
+
+    beforeEach(() => {
+      fetchMock.mockResolvedValue(fakeResponse(200, {}));
+    });
+
+    it('drops tokens the API sends after the sign-out', async () => {
+      await session.save(fakeTokens());
+      let answer = (_response: Response) => {};
+      fetchMock
+        .mockResolvedValueOnce(fakeResponse(401))
+        .mockReturnValueOnce(new Promise((resolve) => (answer = resolve)));
+
+      const pending = expect(request('/api/v1/artworks')).rejects.toMatchObject({ status: 401, sessionEnded: true });
+      await waitForCalls(2);
+      await session.signOut();
+      answer(refreshed(fakeTokens()));
+      await pending;
+
+      await expectSignedOut();
+      expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('drops tokens still being written to storage', async () => {
+      await session.save(fakeTokens());
+      fetchMock.mockResolvedValueOnce(fakeResponse(401)).mockResolvedValueOnce(refreshed(fakeTokens()));
+      const write = SecureStore.setItemAsync;
+      let signingOut: Promise<void> | undefined;
+      const writing = jest.spyOn(SecureStore, 'setItemAsync').mockImplementation((key, value) => {
+        signingOut ??= session.signOut();
+        return write(key, value);
+      });
+
+      await expect(request('/api/v1/artworks')).rejects.toMatchObject({ status: 401, sessionEnded: true });
+      await signingOut;
+      writing.mockRestore();
+
+      await expectSignedOut();
+    });
+  });
+
   it('is a plain error for a request sent without tokens', async () => {
     const tokens = fakeTokens();
     await session.save(tokens);
@@ -215,6 +267,6 @@ describe('a 401 from the API', () => {
     });
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(session.get()).toEqual({ status: 'signedIn', sessionId: tokens.sessionId });
+    expect(session.get()).toEqual({ status: 'signedIn', sessionId: tokens.sessionId, userId: '1' });
   });
 });

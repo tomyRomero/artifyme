@@ -1,12 +1,12 @@
 import * as yup from 'yup';
 import { TITLE_MAX_LENGTH } from '@/lib/title';
 
-// Mirrors the API's rules so mistakes show before anything is sent
+// The same rules as the API
 
 export const PASSWORD_MIN_LENGTH = 12;
 export const PASSWORD_MAX_LENGTH = 128;
 
-export const passwordHint = `Use ${PASSWORD_MIN_LENGTH} to ${PASSWORD_MAX_LENGTH} characters. A few unrelated words make a strong password that's easy to remember.`;
+export const passwordHint = `At least ${PASSWORD_MIN_LENGTH} characters. A few random words work well.`;
 
 export const newPassword = yup
   .string()

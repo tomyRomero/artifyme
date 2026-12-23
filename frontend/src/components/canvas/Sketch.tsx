@@ -1,38 +1,40 @@
-import { memo } from 'react';
+import { memo, useId } from 'react';
 import { StyleSheet } from 'react-native';
 import { Circle, Defs, Line, Path, Pattern, Rect, Svg } from 'react-native-svg';
 import type { Stroke } from '@/api/types';
 import { ARTBOARD, strokePath } from '@/lib/sketch';
-import { useTheme } from '@/theme/use-theme';
+import { paint } from '@/theme/colors';
 
 interface SketchProps {
   strokes: Stroke[];
-  width: number;
-  height: number;
+  width: number | '100%';
+  height: number | '100%';
 }
 
 const viewBox = `0 0 ${ARTBOARD.width} ${ARTBOARD.height}`;
 
 // Used by the canvas, the previews and the exported image, so a sketch looks the same everywhere
 export const Sketch = memo(function Sketch({ strokes, width, height }: SketchProps) {
-  const { colors } = useTheme();
+  const id = useId();
 
   return (
     <Svg width={width} height={height} viewBox={viewBox}>
-      <Grains strokes={strokes} />
-      <Rect width={ARTBOARD.width} height={ARTBOARD.height} fill={colors.artboard} />
+      <Grains strokes={strokes} id={id} />
+      <Rect width={ARTBOARD.width} height={ARTBOARD.height} fill={paint.paper} />
       {strokes.map((stroke, index) => (
-        <StrokePath key={index} stroke={stroke} />
+        <StrokePath key={index} stroke={stroke} id={id} />
       ))}
     </Svg>
   );
 });
 
 export function StrokeLayer({ stroke, width, height }: { stroke: Stroke; width: number; height: number }) {
+  const id = useId();
+
   return (
     <Svg testID="live-stroke" width={width} height={height} viewBox={viewBox} style={styles.layer} pointerEvents="none">
-      <Grains strokes={[stroke]} />
-      <StrokePath stroke={stroke} />
+      <Grains strokes={[stroke]} id={id} />
+      <StrokePath stroke={stroke} id={id} />
     </Svg>
   );
 }
@@ -56,12 +58,12 @@ export function GuideGrid({ width, height, color }: { width: number; height: num
   );
 }
 
-function StrokePath({ stroke }: { stroke: Stroke }) {
+function StrokePath({ stroke, id }: { stroke: Stroke; id: string }) {
   const d = strokePath(stroke);
 
   if (stroke.brush === 'pencil') {
     return (
-      <Path testID="stroke" d={d} stroke={`url(#${grainId(stroke.color)})`} strokeWidth={stroke.size} {...ROUND} />
+      <Path testID="stroke" d={d} stroke={`url(#${grainId(id, stroke.color)})`} strokeWidth={stroke.size} {...ROUND} />
     );
   }
   if (stroke.brush === 'marker') {
@@ -85,7 +87,7 @@ function StrokePath({ stroke }: { stroke: Stroke }) {
 const ROUND = { fill: 'none', strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 
 // A pencil's color is broken up by the paper's grain
-function Grains({ strokes }: { strokes: Stroke[] }) {
+function Grains({ strokes, id }: { strokes: Stroke[]; id: string }) {
   const pencilColors = [
     ...new Set(strokes.filter((stroke) => stroke.brush === 'pencil').map((stroke) => stroke.color)),
   ];
@@ -96,7 +98,7 @@ function Grains({ strokes }: { strokes: Stroke[] }) {
   return (
     <Defs>
       {pencilColors.map((color) => (
-        <Pattern key={color} id={grainId(color)} patternUnits="userSpaceOnUse" width={6} height={6}>
+        <Pattern key={color} id={grainId(id, color)} patternUnits="userSpaceOnUse" width={6} height={6}>
           <Rect width={6} height={6} fill={color} fillOpacity={0.45} />
           <Circle cx={1} cy={1.5} r={1} fill={color} />
           <Circle cx={4} cy={0.8} r={0.7} fill={color} fillOpacity={0.8} />
@@ -109,8 +111,9 @@ function Grains({ strokes }: { strokes: Stroke[] }) {
   );
 }
 
-function grainId(color: string): string {
-  return `grain-${color.replace(/[^a-zA-Z0-9]/g, '')}`;
+// A browser finds an id anywhere on the page, so two sketches can't share one
+function grainId(sketch: string, color: string): string {
+  return `grain-${sketch}-${color.slice(1)}`;
 }
 
 const styles = StyleSheet.create({

@@ -16,7 +16,7 @@ public static class InferenceServiceCollectionExtensions
             client.BaseAddress = baseUrl;
             if (!string.IsNullOrEmpty(settings.ApiKey))
                 client.DefaultRequestHeaders.Add("X-API-Key", settings.ApiKey);
-            // Submitting and polling are quick; the image is made in the background
+            // A GPU that has to start first can take longer than this; the worker tries again
             client.Timeout = TimeSpan.FromSeconds(30);
         });
         return services;

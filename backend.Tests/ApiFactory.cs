@@ -31,6 +31,8 @@ public class ApiFactory : WebApplicationFactory<Program>
 
     public FakePushSender Push { get; } = new();
 
+    public TestClock Clock { get; } = new();
+
     protected virtual bool HasImageStorage => true;
 
     // Set by a test class to keep images in a folder instead of R2
@@ -62,13 +64,16 @@ public class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Inference:BaseUrl", "http://inference.test");
         // Tests run the worker themselves (ProcessGenerationsAsync) so each step is deterministic
         builder.UseSetting("Generation:WorkerEnabled", "false");
-        // RateLimitTests lowers this
+        // RateLimitTests lowers these
         builder.UseSetting("RateLimiting:AuthPermitLimit", "10000");
+        builder.UseSetting("RateLimiting:NewAccountsPerDay", "10000");
 
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<IDbContextOptionsConfiguration<ApplicationDbContext>>();
-            services.AddDbContext<ApplicationDbContext>(options => options.UseSqlite(_connectionString));
+            services.AddDbContext<ApplicationDbContext>(options => options.UseSqlite(_connectionString,
+                sqlite => sqlite.ExecutionStrategy(dependencies => new RetryAfterTransientFaults(dependencies))));
+            services.AddSingleton<TimeProvider>(Clock);
             services.AddSingleton<IInferenceClient>(Inference);
             services.RemoveAll<IPushSender>();
             services.AddSingleton<IPushSender>(Push);

@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { duration, timeAgo } from '@/lib/time';
+import { comingTime, duration, timeAgo } from '@/lib/time';
 
 const now = new Date('2026-09-30T12:00:00Z');
 const before = (milliseconds: number) => new Date(now.getTime() - milliseconds).toISOString();
@@ -30,11 +30,21 @@ describe('timeAgo', () => {
 
 describe('duration', () => {
   it.each([
-    [48, '48 s'],
+    [48, '48 seconds'],
+    [1.2, '1 second'],
     [60, '1 min 0 s'],
     [411.4, '6 min 51 s'],
-    [-3, '0 s'],
+    [-3, '0 seconds'],
   ])('says %d seconds as "%s"', (seconds, text) => {
     expect(duration(seconds)).toBe(text);
+  });
+});
+
+describe('comingTime', () => {
+  it('says the day only when it is tomorrow', () => {
+    const evening = new Date(2026, 8, 30, 21, 30);
+
+    expect(comingTime(new Date(2026, 8, 30, 23, 5), evening)).toMatch(/^at 11:05/);
+    expect(comingTime(new Date(2026, 9, 1, 9, 15), evening)).toMatch(/^tomorrow at 9:15/);
   });
 });

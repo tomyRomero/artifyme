@@ -13,7 +13,7 @@ public class SignInRequest
     [Required, StringLength(64, MinimumLength = 16)]
     public string InstallId { get; set; } = string.Empty;
 
-    [Required, RegularExpression("^(ios|android)$", ErrorMessage = "Platform must be 'ios' or 'android'.")]
+    [Required, RegularExpression("^(ios|android|web)$", ErrorMessage = "Platform must be 'ios', 'android' or 'web'.")]
     public string Platform { get; set; } = string.Empty;
 
     [StringLength(100)]

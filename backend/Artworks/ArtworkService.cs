@@ -2,7 +2,7 @@ using ArtifyMe.Images;
 
 namespace ArtifyMe.Artworks;
 
-public class ArtworkService : IArtworkService
+public class ArtworkService
 {
     public static readonly TimeSpan ImageLinkLifetime = TimeSpan.FromHours(1);
 
@@ -26,6 +26,7 @@ public class ArtworkService : IArtworkService
         foreach (var artwork in page)
         {
             artwork.ImageUrl = await LinkTo(artwork.ThumbnailImage ?? artwork.AiImage);
+            artwork.SketchImageUrl = await LinkTo(artwork.SketchedImage);
         }
 
         return new ArtworkPage { Items = page, HasMore = artworks.Count > query.PageSize };
@@ -76,21 +77,25 @@ public class ArtworkService : IArtworkService
         artwork.Title = request.Title?.Trim() ?? artwork.Title;
         artwork.Description = request.Description?.Trim() ?? artwork.Description;
 
-        await _artworkRepository.UpdateArtworkAsync(artwork);
+        await _artworkRepository.SaveAsync();
         return true;
     }
 
     public async Task<bool> DeleteAsync(string id, int ownerId)
     {
-        var artwork = await _artworkRepository.FindByIdAsync(id, ownerId);
-        if (artwork == null)
+        Artwork? deleted = null;
+        while (await _artworkRepository.FindByIdAsync(id, ownerId) is { } artwork)
         {
-            return false;
+            deleted = artwork;
+            // Also false when a first try deleted it and only the answer was lost
+            if (await _artworkRepository.TryDeleteAsync(artwork))
+                break;
         }
+        if (deleted is null)
+            return false;
 
-        await _artworkRepository.DeleteArtworkAsync(artwork);
         await _imageStorage.DeleteQuietlyAsync(
-            [artwork.SketchedImage, artwork.AiImage, artwork.ThumbnailImage, artwork.OutlineImage], _logger);
+            [deleted.SketchedImage, deleted.AiImage, deleted.ThumbnailImage, deleted.OutlineImage], _logger);
         return true;
     }
 

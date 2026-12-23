@@ -18,7 +18,7 @@ public class ArtworkRepository : IArtworkRepository
             .FirstOrDefaultAsync(a => a.Id == id && a.UserId == ownerId);
     }
 
-    // Summary columns only, so the strokes JSON stays in the database
+    // Summary columns only; the strokes can be large
     public async Task<List<ArtworkSummary>> ListAsync(int ownerId, ArtworkQuery query, int skip, int take)
     {
         var artworks = _context.Artworks.AsNoTracking().Where(a => a.UserId == ownerId);
@@ -32,7 +32,7 @@ public class ArtworkRepository : IArtworkRepository
         if (query.Style is not null)
             artworks = artworks.Where(a => a.Style == query.Style);
 
-        // Id breaks ties, so a page boundary never repeats or skips an artwork
+        // Id breaks ties: without it a page could repeat or skip an artwork
         artworks = query.Sort == ArtworkSort.Oldest
             ? artworks.OrderBy(a => a.CreationDateTime).ThenBy(a => a.Id)
             : artworks.OrderByDescending(a => a.CreationDateTime).ThenByDescending(a => a.Id);
@@ -47,6 +47,7 @@ public class ArtworkRepository : IArtworkRepository
                 Description = a.Description,
                 AiImage = a.AiImage,
                 ThumbnailImage = a.ThumbnailImage,
+                SketchedImage = a.SketchedImage,
                 CreationDateTime = a.CreationDateTime
             })
             .ToListAsync();
@@ -54,20 +55,19 @@ public class ArtworkRepository : IArtworkRepository
 
     private const string LikeEscape = "\\";
 
-    // So "50%" or "a_b" match literally
+    // A search for "50%" or "a_b" is meant literally
     private static string EscapeLike(string text) =>
         text.Replace(LikeEscape, LikeEscape + LikeEscape).Replace("%", LikeEscape + "%").Replace("_", LikeEscape + "_").Replace("[", LikeEscape + "[");
 
-    public async Task UpdateArtworkAsync(Artwork artwork)
-    {
-        _context.Artworks.Update(artwork);
-        await _context.SaveChangesAsync();
-    }
+    // Writes only the columns that changed: a redraw may have replaced the images meanwhile
+    public Task SaveAsync() => _context.SaveChangesAsync();
 
-    public async Task DeleteArtworkAsync(Artwork artwork)
+    public async Task<bool> TryDeleteAsync(Artwork artwork)
     {
-        _context.Artworks.Remove(artwork);
-        await _context.SaveChangesAsync();
+        var deleted = await _context.Artworks.Where(a => a.Id == artwork.Id && a.AiImage == artwork.AiImage).ExecuteDeleteAsync();
+        // The next read must see what is stored now
+        _context.ChangeTracker.Clear();
+        return deleted > 0;
     }
 
     public async Task<List<string>> GetImageKeysAsync(int ownerId)

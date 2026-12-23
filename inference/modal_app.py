@@ -33,7 +33,7 @@ image = (
     .uv_sync(str(HERE), extras=["real"])
     .env({"HF_HOME": "/models", "INFERENCE_MODE": "real"})
     .add_local_dir(HERE / "app", "/root/app", copy=True)
-    # Kept in the image, so a container starts without downloading 3 GB
+    # Kept in the image: a container would otherwise download 3 GB each time it starts
     .run_function(download_weights)
 )
 
@@ -43,7 +43,7 @@ app = modal.App("artifyme-inference", image=image)
 @app.function(
     gpu="T4",
     secrets=[modal.Secret.from_name("artifyme-inference")],
-    # Jobs are kept in memory, so the API's checks must reach the container doing the painting
+    # Jobs are kept in memory: the API's checks must reach the container doing the painting
     max_containers=1,
     # Stops 10 minutes after the last request, and starts again on the next
     scaledown_window=600,

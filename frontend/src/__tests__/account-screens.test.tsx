@@ -13,6 +13,7 @@ import CreateAccountScreen from '@/app/signup';
 import { PreferencesProvider } from '@/lib/preferences';
 import { session } from '@/lib/session';
 import { fakeResponse, fakeTokens, storedValue, testQueryClient } from '@/test-utils';
+import { isFocused } from '@/test-utils/router';
 
 jest.mock('expo-router', () => require('@/test-utils/router').expoRouter);
 
@@ -112,6 +113,19 @@ describe('signing in', () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
+  it('leaves the screen that is open by then alone when it was closed during a slow sign-in', async () => {
+    await renderScreen(<SignInScreen />);
+    await type('Email', 'ada@example.com');
+    await type('Password', 'correct horse battery');
+    isFocused.mockReturnValueOnce(false);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+
+    await waitFor(() => expect(session.get().status).toBe('signedIn'));
+    await act(async () => {});
+    expect(router.back).not.toHaveBeenCalled();
+  });
+
   it('takes a mistake away as soon as it is fixed', async () => {
     await renderScreen(<SignInScreen />);
     await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
@@ -122,7 +136,7 @@ describe('signing in', () => {
     expect(screen.getByText('Email is required')).toBeTruthy();
   });
 
-  it("shows the API's reason in the screen, not an alert", async () => {
+  it('says under the password that it or the email is wrong, until it is typed again', async () => {
     answers['/api/v1/auth/sessions'] = fakeResponse(401, { title: 'Invalid email or password.' });
     await renderScreen(<SignInScreen />);
     await type('Email', 'ada@example.com');
@@ -130,8 +144,22 @@ describe('signing in', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
 
-    expect(await screen.findByRole('alert', { name: 'Invalid email or password.' })).toBeTruthy();
+    expect(await screen.findByRole('alert', { name: 'Wrong email or password. Try again.' })).toBeTruthy();
     expect(router.back).not.toHaveBeenCalled();
+
+    await type('Password', 'correct horse battery');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it("shows any other reason in the API's words", async () => {
+    answers['/api/v1/auth/sessions'] = fakeResponse(429, { title: 'Too many attempts. Try again in a minute.' });
+    await renderScreen(<SignInScreen />);
+    await type('Email', 'ada@example.com');
+    await type('Password', 'correct horse battery');
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+
+    expect(await screen.findByRole('alert', { name: 'Too many attempts. Try again in a minute.' })).toBeTruthy();
   });
 });
 
@@ -273,6 +301,25 @@ describe('creating an account', () => {
     expect(sent['/api/v1/auth/sessions']).toHaveLength(1);
   });
 
+  it('only signs in on the next try when the account is made but signing in failed', async () => {
+    answers['/api/v1/auth/sessions'] = fakeResponse(503, { title: 'ArtifyMe is away for a moment.' });
+    await renderScreen(<CreateAccountScreen />);
+    await fillIn();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Create account' }));
+    expect(
+      await screen.findByRole('alert', { name: /^Your account is ready, but you’re not signed in yet/ }),
+    ).toBeTruthy();
+    expect(router.back).not.toHaveBeenCalled();
+
+    delete answers['/api/v1/auth/sessions'];
+    await fireEvent.press(screen.getByRole('button', { name: 'Create account' }));
+
+    await waitFor(() => expect(router.back).toHaveBeenCalled());
+    expect(sent['/api/v1/users']).toHaveLength(1);
+    expect(session.get().status).toBe('signedIn');
+  });
+
   it('keeps what was typed when the email is taken', async () => {
     answers['/api/v1/users'] = fakeResponse(409, { title: 'An account with this email already exists.' });
     await renderScreen(<CreateAccountScreen />);
@@ -282,6 +329,20 @@ describe('creating an account', () => {
 
     expect(await screen.findByRole('alert', { name: 'An account with this email already exists.' })).toBeTruthy();
     expect(screen.getByLabelText('First name').props.value).toBe(' Ada ');
+  });
+
+  it('says when the next account can be made once a network has made its five', async () => {
+    jest.useFakeTimers({ now: new Date(2026, 11, 22, 21, 30), doNotFake: ['nextTick', 'setImmediate'] });
+    answers['/api/v1/users'] = fakeResponse(429, {}, { 'Retry-After': '43200' });
+    await renderScreen(<CreateAccountScreen />);
+    await fillIn();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Create account' }));
+
+    expect(
+      await screen.findByRole('alert', { name: /five new accounts for today. Try again tomorrow at 9:30/ }),
+    ).toBeTruthy();
+    jest.useRealTimers();
   });
 });
 
@@ -301,6 +362,19 @@ describe('changing the password', () => {
     expect(sent['/api/v1/users/me/password']).toEqual([
       { currentPassword: 'correct horse battery', newPassword: 'a brand new passphrase' },
     ]);
+  });
+
+  it('says under the current password when it is wrong, until it is typed again', async () => {
+    answers['/api/v1/users/me/password'] = fakeResponse(400, { title: 'The current password is incorrect.' });
+    await renderScreen(<ChangePasswordScreen />);
+    await type('Current password', 'not it');
+    await type('New password', 'a brand new passphrase');
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Change password' }));
+
+    expect(await screen.findByRole('alert', { name: 'The current password is incorrect.' })).toBeTruthy();
+    await type('Current password', 'correct horse battery');
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 });
 

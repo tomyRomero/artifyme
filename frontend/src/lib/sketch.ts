@@ -18,8 +18,6 @@ export function fitArtboard(space: Size): Size {
   return { width: ARTBOARD.width * scale, height: ARTBOARD.height * scale };
 }
 
-export const BRUSH_SIZE = { min: 2, max: 48, default: 6 } as const;
-
 export type Shape = 'line' | 'rectangle' | 'ellipse';
 
 // A drag shorter than this is a slip, not a shape
@@ -61,13 +59,10 @@ export function shapePath(shape: Shape, from: Point, to: Point): string[] {
 
 // Filters the jitter of a finger held still
 const MIN_DISTANCE = 2;
-// Smoothing: how much of the previous point each new point keeps
+// How much of the previous point each new point keeps, to smooth the line
 const STREAMLINE = 0.3;
 
-export function smoothPoint(last: Point | undefined, finger: Point): Point | null {
-  if (!last) {
-    return finger;
-  }
+export function smoothPoint(last: Point, finger: Point): Point | null {
   if (Math.hypot(finger.x - last.x, finger.y - last.y) < MIN_DISTANCE) {
     return null;
   }
@@ -77,32 +72,36 @@ export function smoothPoint(last: Point | undefined, finger: Point): Point | nul
   };
 }
 
-// Smoothing lags the finger, so end exactly where it lifted
-export function endStroke(points: Point[], finger: Point): Point[] {
-  const last = points.at(-1);
-  if (last && Math.hypot(finger.x - last.x, finger.y - last.y) < MIN_DISTANCE / 2) {
-    return points;
-  }
-  return [...points, finger];
+// A freehand path as far as it has got, in quadratic curves through the midpoints of its points
+export interface Trail {
+  segments: string[];
+  length: number;
+  last: Point;
 }
 
-// Quadratic curves through the midpoints; a tap becomes a dot
-export function toPath(points: Point[]): string[] {
-  const [first, ...rest] = points;
-  if (!first) {
-    return [];
-  }
-  if (rest.length === 0) {
-    // Some renderers skip zero-length lines
-    return [`M${xy(first)}`, `L${xy({ x: first.x + 0.1, y: first.y })}`];
-  }
+export function startTrail(point: Point): Trail {
+  return { segments: [`M${xy(point)}`], length: 1, last: point };
+}
 
-  const path = [`M${xy(first)}`];
-  for (let i = 0; i < rest.length - 1; i++) {
-    path.push(`Q${xy(rest[i])} ${xy(midpoint(rest[i], rest[i + 1]))}`);
+// Adds to the trail's segments in place
+export function extendTrail(trail: Trail, next: Point): Trail {
+  const { segments, length, last } = trail;
+  if (length > 1) {
+    segments.push(`Q${xy(last)} ${xy(midpoint(last, next))}`);
   }
-  path.push(`L${xy(rest[rest.length - 1])}`);
-  return path;
+  return { segments, length: length + 1, last: next };
+}
+
+// Smoothing lags behind the finger
+export function endTrail(trail: Trail, finger: Point): Trail {
+  const { last } = trail;
+  const caughtUp = Math.hypot(finger.x - last.x, finger.y - last.y) < MIN_DISTANCE / 2;
+  return caughtUp ? trail : extendTrail(trail, finger);
+}
+
+// A tap becomes a dot, since some renderers skip lines of no length
+export function trailPath({ segments, length, last }: Trail): string[] {
+  return [...segments, `L${xy(length === 1 ? { x: last.x + 0.1, y: last.y } : last)}`];
 }
 
 // Older strokes have segments ending in spaces; joining works for both

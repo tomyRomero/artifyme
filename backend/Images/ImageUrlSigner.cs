@@ -6,7 +6,7 @@ using Microsoft.Extensions.Options;
 namespace ArtifyMe.Images;
 
 // Signs links to images in the local folder the way R2's presigned links work: the link carries
-// an expiry time and a signature over the key and that time, so it needs no sign-in header.
+// an expiry time and a signature over the key and that time.
 public class ImageUrlSigner
 {
     private readonly byte[] _signingKey;
@@ -14,7 +14,7 @@ public class ImageUrlSigner
 
     public ImageUrlSigner(IOptions<JwtSettings> jwtSettings, TimeProvider time)
     {
-        // Derived from the API secret, so image links and sign-in tokens never share a key
+        // Derived, because image links and sign-in tokens shouldn't share a key
         using var derive = new HMACSHA256(Encoding.UTF8.GetBytes(jwtSettings.Value.Secret!));
         _signingKey = derive.ComputeHash(Encoding.UTF8.GetBytes("artifyme-image-urls"));
         _time = time;

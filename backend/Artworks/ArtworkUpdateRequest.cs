@@ -14,7 +14,7 @@ public class ArtworkUpdateRequest : IValidatableObject
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
         if (Title is not null && Title.Trim().Length == 0)
-            yield return new ValidationResult("The title can't be blank.", [nameof(Title)]);
+            yield return new ValidationResult("The title can’t be blank.", [nameof(Title)]);
         if (Description is not null && Description.Trim().Length < 3)
             yield return new ValidationResult("The description needs at least 3 characters.", [nameof(Description)]);
     }

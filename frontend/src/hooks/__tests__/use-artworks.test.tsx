@@ -10,7 +10,14 @@ import { fakeResponse, fakeTokens, testQueryClient } from '@/test-utils';
 const fetchMock = jest.fn<(url: string, init: RequestInit) => Promise<Response>>();
 
 function summary(id: string): ArtworkSummary {
-  return { id, title: id, description: null, creationDateTime: '2026-09-30T12:00:00Z', imageUrl: null };
+  return {
+    id,
+    title: id,
+    description: null,
+    creationDateTime: '2026-09-30T12:00:00Z',
+    imageUrl: null,
+    sketchImageUrl: null,
+  };
 }
 
 let artworks: ArtworkSummary[] = [];

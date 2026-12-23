@@ -174,6 +174,9 @@ namespace ArtifyMe.Migrations
                         .HasMaxLength(64)
                         .HasColumnType("nvarchar(64)");
 
+                    b.Property<int>("Attempts")
+                        .HasColumnType("int");
+
                     b.Property<DateTime?>("CompletedAt")
                         .HasColumnType("datetime2");
 
@@ -185,6 +188,10 @@ namespace ArtifyMe.Migrations
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
 
+                    b.Property<string>("DescriptionBefore")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<string>("Device")
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
@@ -192,10 +199,6 @@ namespace ArtifyMe.Migrations
                     b.Property<string>("Error")
                         .HasMaxLength(30)
                         .HasColumnType("nvarchar(30)");
-
-                    b.Property<string>("InferenceJobId")
-                        .HasMaxLength(64)
-                        .HasColumnType("nvarchar(64)");
 
                     b.Property<string>("Model")
                         .HasMaxLength(100)
@@ -212,8 +215,14 @@ namespace ArtifyMe.Migrations
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
 
+                    b.Property<DateTime?>("RetryAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<long?>("Seed")
                         .HasColumnType("bigint");
+
+                    b.Property<DateTime?>("SentAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<string>("SketchImage")
                         .IsRequired()
@@ -240,6 +249,10 @@ namespace ArtifyMe.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<string>("TitleBefore")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
                     b.Property<int>("TotalSteps")
                         .HasColumnType("int");
 
@@ -261,7 +274,27 @@ namespace ArtifyMe.Migrations
                         .IsUnique()
                         .HasFilter("[Status] IN ('Queued', 'Running')");
 
+                    b.HasIndex("UserId", "CreatedAt");
+
                     b.ToTable("Generations");
+                });
+
+            modelBuilder.Entity("ArtifyMe.Generations.GenerationStart", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("StartedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("StartedAt");
+
+                    b.ToTable("GenerationStarts");
                 });
 
             modelBuilder.Entity("ArtifyMe.Users.User", b =>

@@ -18,7 +18,6 @@ public static class Styles
 
     public static Style? Find(string? id) => All.FirstOrDefault(style => style.Id == id);
 
-    // What the model reads: the description, then the style's words
     public static string Prompt(string description, Style? style) =>
         style is null ? description : $"{description}, {style.Words}";
 }

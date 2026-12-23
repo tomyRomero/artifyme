@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 import * as Haptics from 'expo-haptics';
 import { usePreferences } from '@/lib/preferences';
 
-const feelings = {
+const effects = {
   pick: () => Haptics.selectionAsync(),
   undo: () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light),
   clear: () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium),
@@ -11,7 +11,7 @@ const feelings = {
   delete: () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning),
 };
 
-export type Haptic = keyof typeof feelings;
+export type Haptic = keyof typeof effects;
 
 export function useHaptics(): (haptic: Haptic) => void {
   const { haptics } = usePreferences();
@@ -19,7 +19,7 @@ export function useHaptics(): (haptic: Haptic) => void {
   return useCallback(
     (haptic: Haptic) => {
       if (haptics) {
-        feelings[haptic]().catch(() => {});
+        effects[haptic]().catch(() => {});
       }
     },
     [haptics],

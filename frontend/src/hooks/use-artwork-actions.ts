@@ -1,10 +1,10 @@
-import { Alert, Linking } from 'react-native';
+import { Linking } from 'react-native';
 import { router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { getArtwork } from '@/api/artworks';
-import { alertError } from '@/lib/alerts';
+import { alertError, showAlert } from '@/lib/alerts';
 import { useHaptics } from '@/lib/haptics';
-import { saveImageToPhotos, shareImage } from '@/lib/images';
+import { saveImage, shareImage } from '@/lib/images';
 import { artworkKeys, useDeleteArtwork } from './use-artworks';
 
 const FRESH_LINKS_MS = 10 * 60_000;
@@ -14,7 +14,7 @@ export function useArtworkActions() {
   const deletion = useDeleteArtwork();
   const haptic = useHaptics();
 
-  // The gallery only has thumbnail links, so fetch the details if needed
+  // The gallery only has links to thumbnails
   const imageUrl = async (id: string): Promise<string | null> => {
     const artwork = await queryClient.fetchQuery({
       queryKey: artworkKeys.detail(id),
@@ -22,7 +22,7 @@ export function useArtworkActions() {
       staleTime: FRESH_LINKS_MS,
     });
     if (!artwork?.aiImageUrl) {
-      Alert.alert('No image yet', "This artwork doesn't have an image to share or save.");
+      showAlert('No painting yet', 'There is nothing to share or save.');
       return null;
     }
     return artwork.aiImageUrl;
@@ -36,21 +36,21 @@ export function useArtworkActions() {
           await shareImage(url);
         }
       } catch (error) {
-        alertError("Couldn't share this artwork", error);
+        alertError('Couldn’t share this painting', error);
       }
     },
 
-    saveToPhotos: async (id: string): Promise<boolean> => {
+    save: async (id: string): Promise<boolean> => {
       try {
         const url = await imageUrl(id);
         if (!url) {
           return false;
         }
-        const saved = await saveImageToPhotos(url);
+        const saved = await saveImage(url);
         if (!saved) {
-          Alert.alert(
+          showAlert(
             'Allow ArtifyMe to add photos',
-            'To save artworks to Photos, allow ArtifyMe to add photos in Settings.',
+            'To save paintings to Photos, allow ArtifyMe to add photos in Settings.',
             [
               { text: 'Not now', style: 'cancel' },
               { text: 'Open Settings', onPress: () => Linking.openSettings() },
@@ -59,15 +59,15 @@ export function useArtworkActions() {
         }
         return saved;
       } catch (error) {
-        alertError("Couldn't save to Photos", error);
+        alertError('Couldn’t save this painting', error);
         return false;
       }
     },
 
-    edit: (id: string) => router.push({ pathname: '/studio', params: { artwork: id } }),
+    redraw: (id: string) => router.push({ pathname: '/studio', params: { artwork: id } }),
 
     confirmDelete: (artwork: { id: string; title: string }, onDeleted?: () => void) =>
-      Alert.alert(`Delete "${artwork.title}"?`, 'The artwork and its sketch are deleted for good.', [
+      showAlert(`Delete "${artwork.title}"?`, 'The drawing and its painting are deleted for good.', [
         { text: 'Cancel', style: 'cancel' },
         {
           text: 'Delete',
@@ -76,7 +76,7 @@ export function useArtworkActions() {
             haptic('delete');
             deletion.mutate(artwork.id, {
               onSuccess: onDeleted,
-              onError: (error) => alertError("Couldn't delete this artwork", error),
+              onError: (error) => alertError('Couldn’t delete this drawing', error),
             });
           },
         },

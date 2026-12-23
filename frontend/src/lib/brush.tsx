@@ -1,6 +1,6 @@
 import React, { createContext, ReactNode, useContext, useEffect, useMemo, useState } from 'react';
 import type { BrushType } from '@/api/types';
-import { BRUSH_SIZE, type Shape } from '@/lib/sketch';
+import type { Shape } from '@/lib/sketch';
 import { readStored, useStoredLater } from '@/lib/stored';
 import { DEFAULT_COLOR } from '@/lib/swatches';
 
@@ -23,9 +23,16 @@ export function isShape(tool: Tool): tool is Shape {
   return SHAPES.some((shape) => shape.tool === tool);
 }
 
+// In artboard units
+export const LINES: readonly { size: number; label: string }[] = [
+  { size: 3, label: 'Thin line' },
+  { size: 6, label: 'Medium line' },
+  { size: 14, label: 'Thick line' },
+];
+
 const RECENT_COLORS = 6;
 
-// The tool isn't stored, so the app always opens on the pen
+// The tool isn't stored. The app opens on the pen.
 const STORED_BRUSH = 'brush';
 
 interface BrushSettings {
@@ -47,7 +54,7 @@ export function BrushProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<BrushSettings>({
     tool: 'pen',
     color: DEFAULT_COLOR,
-    size: BRUSH_SIZE.default,
+    size: LINES[1].size,
     recent: [],
   });
 
@@ -58,7 +65,7 @@ export function BrushProvider({ children }: { children: ReactNode }) {
         setSettings((current) => ({
           ...current,
           color: stored.color,
-          size: wholeSize(stored.size),
+          size: closestLine(stored.size),
           recent: stored.recent.slice(0, RECENT_COLORS),
         }));
       }
@@ -81,7 +88,7 @@ export function BrushProvider({ children }: { children: ReactNode }) {
           color,
           recent: [color, ...current.recent.filter((recent) => recent !== color)].slice(0, RECENT_COLORS),
         })),
-      setSize: (size) => setSettings((current) => ({ ...current, size: wholeSize(size) })),
+      setSize: (size) => setSettings((current) => ({ ...current, size })),
     }),
     [settings],
   );
@@ -89,8 +96,10 @@ export function BrushProvider({ children }: { children: ReactNode }) {
   return <BrushContext value={value}>{children}</BrushContext>;
 }
 
-function wholeSize(size: number): number {
-  return Math.round(Math.min(BRUSH_SIZE.max, Math.max(BRUSH_SIZE.min, size)));
+// The size used to be picked on a slider
+function closestLine(size: number): number {
+  const sizes = LINES.map((line) => line.size);
+  return sizes.reduce((best, next) => (Math.abs(next - size) < Math.abs(best - size) ? next : best));
 }
 
 function isKept(value: unknown): value is Pick<BrushSettings, 'color' | 'size' | 'recent'> {

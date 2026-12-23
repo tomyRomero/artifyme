@@ -19,7 +19,7 @@ public static class Strokes
         }
     }
 
-    // Deep copy, so an entity never shares lists with a request
+    // A deep copy: an entity must not share lists with a request
     public static List<PathData> Copy(IEnumerable<PathData> strokes) =>
         strokes.Select(p => new PathData { Color = p.Color, Path = [.. p.Path], Size = p.Size, Brush = p.Brush }).ToList();
 }

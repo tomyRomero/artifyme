@@ -4,9 +4,12 @@ public static class GenerationServiceCollectionExtensions
 {
     public static IServiceCollection AddGenerations(this IServiceCollection services, IConfiguration configuration)
     {
-        services.Configure<GenerationSettings>(configuration.GetSection("Generation"));
+        services.AddOptions<GenerationSettings>()
+            .Bind(configuration.GetSection("Generation"))
+            .ValidateDataAnnotations()
+            .ValidateOnStart();
         services.AddScoped<IGenerationRepository, GenerationRepository>();
-        services.AddScoped<IGenerationService, GenerationService>();
+        services.AddScoped<GenerationService>();
         services.AddScoped<GenerationProcessor>();
         services.AddSingleton<GenerationWorker>();
         if (configuration.GetValue("Generation:WorkerEnabled", true))

@@ -3,12 +3,12 @@ using Microsoft.AspNetCore.Identity;
 
 namespace ArtifyMe.Auth;
 
-public class AuthService : IAuthService
+public class AuthService
 {
-    private readonly IUserRepository _users;
-    private readonly IPasswordService _passwords;
+    private readonly UserRepository _users;
+    private readonly PasswordService _passwords;
 
-    public AuthService(IUserRepository users, IPasswordService passwords)
+    public AuthService(UserRepository users, PasswordService passwords)
     {
         _users = users;
         _passwords = passwords;
@@ -17,11 +17,8 @@ public class AuthService : IAuthService
     public async Task<User?> ValidateCredentialsAsync(string email, string password)
     {
         var user = await _users.GetUserByEmailAsync(EmailNormalizer.Normalize(email));
-        if (user is null)
-            return null;
-
         var verification = _passwords.VerifyPassword(user, password);
-        if (verification == PasswordVerificationResult.Failed)
+        if (user is null || verification == PasswordVerificationResult.Failed)
             return null;
 
         // Upgrade legacy HMAC hashes to PBKDF2 on a successful login

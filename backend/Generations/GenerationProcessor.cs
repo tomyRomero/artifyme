@@ -2,14 +2,19 @@ using ArtifyMe.Artworks;
 using ArtifyMe.Images;
 using ArtifyMe.Inference;
 using ArtifyMe.Notifications;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 namespace ArtifyMe.Generations;
 
+// Sends a generation to the image service, then follows it until it ends. Sending twice is
+// harmless: the service keeps one job per generation id.
 public class GenerationProcessor
 {
-    // For a generation that never got a job id (the API stopped while submitting it)
-    private static readonly TimeSpan SubmitGracePeriod = TimeSpan.FromMinutes(2);
+    // How long a worker has to send a generation, or to store its images, before another may try
+    private static readonly TimeSpan ClaimLimit = TimeSpan.FromMinutes(1);
+
+    private static readonly TimeSpan LongestWait = TimeSpan.FromMinutes(1);
 
     private readonly IGenerationRepository _generations;
     private readonly IArtworkRepository _artworks;
@@ -39,42 +44,89 @@ public class GenerationProcessor
     public async Task ProcessAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var generation = await _generations.FindByIdAsync(id);
-        if (generation is null || !generation.IsActive)
+        if (generation is null || !generation.IsActive || generation.RetryAt > Now())
             return;
 
-        if (generation.InferenceJobId is null)
+        if (generation.SentAt is null)
+            await SendAsync(generation, cancellationToken);
+        else
+            await FollowAsync(generation, cancellationToken);
+    }
+
+    private async Task SendAsync(Generation generation, CancellationToken cancellationToken)
+    {
+        generation.Attempts++;
+        if (!await TryClaimAsync(generation))
+            return;
+
+        try
         {
-            if (Now() - generation.CreatedAt > SubmitGracePeriod)
-                await FinishAsync(generation, GenerationStatus.Failed, GenerationError.Interrupted);
+            var sketch = await _imageStorage.ReadAsync(generation.SketchImage);
+            if (sketch is null)
+            {
+                _logger.LogError("The sketch of generation {GenerationId} is missing", generation.Id);
+                await FinishAsync(generation, GenerationStatus.Failed, GenerationError.GenerationFailed);
+                return;
+            }
+            await _inference.SubmitAsync(generation.Id, sketch, generation.Description, Styles.Find(generation.Style)?.Words,
+                generation.Seed, cancellationToken);
+        }
+        catch (InferenceRejectedException e)
+        {
+            _logger.LogWarning(e, "The image service refused generation {GenerationId}", generation.Id);
+            await FinishAsync(generation, GenerationStatus.Failed, GenerationError.GenerationFailed);
+            return;
+        }
+        catch (InferenceBusyException e)
+        {
+            _logger.LogInformation("The image service is busy, so generation {GenerationId} waits", generation.Id);
+            // A busy answer is not a failed attempt
+            generation.Attempts--;
+            await RetryLaterAsync(generation, e.RetryAfter);
+            return;
+        }
+        catch (Exception e) when (e is not OperationCanceledException)
+        {
+            _logger.LogWarning(e, "Couldn't send generation {GenerationId}", generation.Id);
+            await RetryLaterAsync(generation);
             return;
         }
 
+        generation.SentAt = Now();
+        generation.RetryAt = null;
+        await SaveOrStopAsync(generation);
+    }
+
+    // Saved before the work: it keeps other workers away, and after a crash RetryAt still comes
+    private Task<bool> TryClaimAsync(Generation generation)
+    {
+        generation.RetryAt = Now() + ClaimLimit;
+        generation.Touch(Now());
+        return _generations.TrySaveAsync(generation);
+    }
+
+    private async Task FollowAsync(Generation generation, CancellationToken cancellationToken)
+    {
         InferenceJob? job;
         try
         {
-            job = await _inference.GetAsync(generation.InferenceJobId, cancellationToken);
+            job = await _inference.GetAsync(generation.Id, cancellationToken);
         }
         catch (InferenceUnavailableException e)
         {
-            if (TimedOut(generation))
-            {
-                await FinishAsync(generation, GenerationStatus.Failed, GenerationError.Interrupted);
-                return;
-            }
-            _logger.LogWarning(e, "Couldn't check generation {GenerationId}; trying again at the next check", id);
+            _logger.LogWarning(e, "Couldn't check generation {GenerationId}", generation.Id);
+            await RetryLaterAsync(generation);
             return;
         }
 
         switch (job?.Status)
         {
             case null:
-                _logger.LogWarning("The image generation service no longer knows job {JobId} of generation {GenerationId}",
-                    generation.InferenceJobId, id);
-                await FinishAsync(generation, GenerationStatus.Failed, GenerationError.Interrupted);
+                _logger.LogWarning("The image service no longer knows generation {GenerationId}", generation.Id);
+                await RetryLaterAsync(generation);
                 break;
-            case InferenceJobStatus.Queued or InferenceJobStatus.Running when TimedOut(generation):
-                await _inference.CancelQuietlyAsync(generation.InferenceJobId, _logger);
-                await FinishAsync(generation, GenerationStatus.Failed, GenerationError.Interrupted);
+            case InferenceJobStatus.Queued or InferenceJobStatus.Running when Now() - generation.SentAt > _settings.Timeout:
+                await GiveUpAsync(generation);
                 break;
             case InferenceJobStatus.Queued or InferenceJobStatus.Running:
                 await CopyProgressAsync(generation, job);
@@ -92,6 +144,37 @@ public class GenerationProcessor
         }
     }
 
+    // Waits 2 seconds after the first attempt and twice as long after each one, up to a minute
+    private async Task RetryLaterAsync(Generation generation, TimeSpan? atLeast = null)
+    {
+        if (generation.Attempts >= _settings.MaxAttempts)
+        {
+            await GiveUpAsync(generation);
+            return;
+        }
+
+        var wait = TimeSpan.FromSeconds(Math.Min(Math.Pow(2, generation.Attempts), LongestWait.TotalSeconds));
+        generation.SentAt = null;
+        generation.RetryAt = Now() + (atLeast > wait ? atLeast.Value : wait);
+        await SaveOrStopAsync(generation);
+    }
+
+    // Not saved when it was cancelled meanwhile, or when another worker sent it too. The cancel may
+    // have reached the image service before the job did.
+    private async Task SaveOrStopAsync(Generation generation)
+    {
+        generation.Touch(Now());
+        if (!await _generations.TrySaveAsync(generation) &&
+            await _generations.FindByIdAsync(generation.Id) is not { IsActive: true })
+            await _inference.CancelQuietlyAsync(generation.Id, _logger);
+    }
+
+    private async Task GiveUpAsync(Generation generation)
+    {
+        await _inference.CancelQuietlyAsync(generation.Id, _logger);
+        await FinishAsync(generation, GenerationStatus.Failed, GenerationError.Interrupted);
+    }
+
     private async Task CopyProgressAsync(Generation generation, InferenceJob job)
     {
         var status = job.Status == InferenceJobStatus.Running ? GenerationStatus.Running : GenerationStatus.Queued;
@@ -100,8 +183,8 @@ public class GenerationProcessor
             return;
 
         var now = Now();
-        if (status == GenerationStatus.Running)
-            generation.StartedAt ??= now;
+        // A job sent again after it was lost starts over
+        generation.StartedAt = status == GenerationStatus.Running ? generation.StartedAt ?? now : null;
         generation.Status = status;
         generation.Step = job.Step;
         generation.TotalSteps = job.TotalSteps;
@@ -120,7 +203,21 @@ public class GenerationProcessor
             return;
         }
 
-        var uploaded = await UploadAsync(generation.UserId, job.Image, job.Thumbnail, job.Outline);
+        if (!await TryClaimAsync(generation))
+            return;
+
+        string?[] uploaded;
+        try
+        {
+            uploaded = await UploadAsync(generation.UserId, job.Image, job.Thumbnail, job.Outline);
+        }
+        catch (Exception e)
+        {
+            _logger.LogWarning(e, "Couldn't store the images of generation {GenerationId}", generation.Id);
+            await RetryLaterAsync(generation);
+            return;
+        }
+
         var (aiImage, thumbnail, outline) = (uploaded[0]!, uploaded[1], uploaded[2]);
         var now = Now();
         var making = new ArtworkMaking
@@ -140,7 +237,8 @@ public class GenerationProcessor
         {
             created = new Artwork
             {
-                Id = Guid.NewGuid().ToString(),
+                // The generation's id: one generation can never make two artworks
+                Id = generation.Id.ToString(),
                 UserId = generation.UserId,
                 Title = generation.Title,
                 Description = generation.Description,
@@ -167,6 +265,14 @@ public class GenerationProcessor
             }
 
             replaced = [artwork.SketchedImage, artwork.AiImage, artwork.ThumbnailImage, artwork.OutlineImage];
+            // Words edited during the redraw are newer than the ones it started with
+            if (generation.TitleBefore is not null)
+            {
+                if (artwork.Title != generation.TitleBefore)
+                    generation.Title = artwork.Title;
+                if (artwork.Description != generation.DescriptionBefore)
+                    generation.Description = artwork.Description!;
+            }
             artwork.Title = generation.Title;
             artwork.Description = generation.Description;
             artwork.Style = generation.Style;
@@ -185,9 +291,23 @@ public class GenerationProcessor
         generation.TotalSteps = job.TotalSteps;
         generation.Finish(GenerationStatus.Succeeded, null, now);
 
-        if (!await _generations.TrySaveAsync(generation, created))
+        bool saved;
+        try
         {
-            // Cancelled or finished elsewhere during the upload, so drop the new images
+            saved = await _generations.TrySaveAsync(generation, created);
+        }
+        catch (DbUpdateException e)
+        {
+            _logger.LogError(e, "Couldn't save the artwork of generation {GenerationId}", generation.Id);
+            await _imageStorage.DeleteQuietlyAsync(uploaded, _logger);
+            // The service still has the result for the next attempt
+            if (await _generations.FindByIdAsync(generation.Id) is { IsActive: true } stored)
+                await RetryLaterAsync(stored);
+            return;
+        }
+        // Also not saved when it was cancelled, or finished by another worker, during the upload
+        if (!saved)
+        {
             await _imageStorage.DeleteQuietlyAsync(uploaded, _logger);
             return;
         }
@@ -195,7 +315,7 @@ public class GenerationProcessor
         await _notifier.ArtworkReadyAsync(generation);
     }
 
-    // If one upload fails, the ones before it are deleted, and the next pass uploads them all again
+    // If one upload fails, the ones before it are deleted, and the next try uploads them all again
     private async Task<string?[]> UploadAsync(int ownerId, params byte[]?[] images)
     {
         var keys = new string?[images.Length];
@@ -223,8 +343,6 @@ public class GenerationProcessor
         if (status == GenerationStatus.Failed)
             await _notifier.ArtworkFailedAsync(generation);
     }
-
-    private bool TimedOut(Generation generation) => Now() - generation.CreatedAt > _settings.Timeout;
 
     private DateTime Now() => _time.GetUtcNow().UtcDateTime;
 }

@@ -1,19 +1,19 @@
 """Turning an uploaded sketch into model input, and model output into files to store."""
 
 import base64
-import binascii
 import io
 
-from PIL import Image, ImageFilter, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageFilter, ImageOps
 
-# The artboard is a 2:3 portrait, so the model works at that shape too
+# A 2:3 portrait, like the artboard
 WIDTH, HEIGHT = 512, 768
 THUMBNAIL_WIDTH = 384
 PREVIEW_SIZE = (256, 384)
 MAX_SKETCH_PIXELS = 4096 * 4096
+SKETCH_FORMATS = ("PNG", "JPEG", "WEBP")
 
 
-class InvalidImage(ValueError):
+class InvalidImage(Exception):
     """The uploaded sketch isn't a readable image."""
 
 
@@ -22,12 +22,14 @@ def decode_sketch(data: str) -> Image.Image:
     encoded = data.split(",", 1)[1] if data.startswith("data:") else data
     try:
         raw = base64.b64decode(encoded, validate=True)
-        image = Image.open(io.BytesIO(raw))
+        # Pillow would open dozens of formats, some of them with a history of security bugs
+        image = Image.open(io.BytesIO(raw), formats=SKETCH_FORMATS)
         if image.width * image.height > MAX_SKETCH_PIXELS:
             raise InvalidImage("The sketch is too large.")
         image.load()
         return image
-    except (binascii.Error, UnidentifiedImageError, OSError) as error:
+    # Bad base64 is a ValueError, and a damaged file can be any of these
+    except (ValueError, OSError, SyntaxError, Image.DecompressionBombError) as error:
         raise InvalidImage("The sketch must be a base64-encoded PNG, JPEG or WebP image.") from error
 
 
@@ -43,7 +45,7 @@ def prepare_sketch(image: Image.Image) -> Image.Image:
 def scribble_control(sketch: Image.Image) -> Image.Image:
     """ControlNet's scribble model expects white lines on black, a few pixels thick."""
     lines = ImageOps.invert(ImageOps.grayscale(sketch))
-    # Anything darker than the paper is a line, so pale yellow and see-through marker count too
+    # Anything darker than the paper is a line: pale yellow and see-through marker count too
     lines = lines.point(lambda value: 255 if value > 8 else 0)
     return lines.filter(ImageFilter.MaxFilter(3)).convert("RGB")
 

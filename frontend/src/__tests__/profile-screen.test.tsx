@@ -1,15 +1,17 @@
 import { beforeAll, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import React from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { Alert } from 'react-native';
+import { Alert, Platform, type PlatformIOSStatic } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as SecureStore from 'expo-secure-store';
 import ProfileScreen from '@/app/(tabs)/profile';
+import { DrawingProvider } from '@/lib/drawing';
 import { PreferencesProvider } from '@/lib/preferences';
 import { session } from '@/lib/session';
-import { fakeResponse, fakeTokens, setUpNotifications, storedValue, testQueryClient } from '@/test-utils';
+import { fakeResponse, fakeTokens, setUpNotifications, store, storedValue, testQueryClient } from '@/test-utils';
+import { line } from '@/test-utils/studio';
 
 jest.mock('expo-router', () => require('@/test-utils/router').expoRouter);
 
@@ -74,7 +76,9 @@ async function renderProfile() {
   await render(
     <QueryClientProvider client={testQueryClient()}>
       <PreferencesProvider>
-        <ProfileScreen />
+        <DrawingProvider>
+          <ProfileScreen />
+        </DrawingProvider>
       </PreferencesProvider>
     </QueryClientProvider>,
   );
@@ -96,11 +100,7 @@ describe('the profile, signed in', () => {
     jest.useFakeTimers();
     await renderProfile();
     const lock = await screen.findByRole('switch', { name: 'Lock with Face ID' });
-    expect(
-      screen.getByText(
-        'Sign back in with Face ID after signing out, without your password. The lock asks for Face ID or your passcode when ArtifyMe opens.',
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText('Asks when you open the app')).toBeTruthy();
 
     auth.authenticateAsync.mockResolvedValueOnce({ success: false, error: 'user_cancel' });
     await fireEvent.press(lock);
@@ -119,7 +119,19 @@ describe('the profile, signed in', () => {
 
     const lock = await screen.findByRole('switch', { name: 'Lock with Face ID' });
     expect(lock).toBeDisabled();
-    expect(await screen.findByText("Set up Face ID in the phone's Settings to use it.")).toBeTruthy();
+    expect(await screen.findByText('Set up Face ID in Settings first')).toBeTruthy();
+  });
+
+  it('can still turn off the lock when Face ID is switched off for the app', async () => {
+    store('preferences', { appLock: true });
+    auth.isEnrolledAsync.mockResolvedValue(false);
+    await renderProfile();
+    const lock = await screen.findByRole('switch', { name: 'Lock with Face ID' });
+    await waitFor(() => expect(lock).toBeChecked());
+
+    await fireEvent.press(lock);
+
+    expect(lock).not.toBeChecked();
   });
 
   it('with Face ID sign-in on, signs out but keeps the session behind Face ID', async () => {
@@ -146,15 +158,15 @@ describe('the profile, signed in', () => {
   it("can't turn on notifications in a build that isn't set up for them", async () => {
     await renderProfile();
 
-    const notify = await screen.findByRole('switch', { name: 'When an artwork is ready' });
+    const notify = await screen.findByRole('switch', { name: 'Notifications' });
     expect(notify).toBeDisabled();
-    expect(await screen.findByText("This build isn't set up for notifications.")).toBeTruthy();
+    expect(await screen.findByText('This build isn’t set up for them')).toBeTruthy();
   });
 
   it('turns notifications on once the phone allows them, and off again', async () => {
     setUpNotifications();
     await renderProfile();
-    const notify = await screen.findByRole('switch', { name: 'When an artwork is ready' });
+    const notify = await screen.findByRole('switch', { name: 'Notifications' });
     await waitFor(() => expect(notify).toBeEnabled());
 
     await fireEvent.press(notify);
@@ -169,24 +181,43 @@ describe('the profile, signed in', () => {
     setUpNotifications({ canAsk: false });
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     await renderProfile();
-    expect(await screen.findByText('Notifications are off for ArtifyMe in Settings.')).toBeTruthy();
+    expect(await screen.findByText('Off for ArtifyMe in Settings')).toBeTruthy();
 
-    await fireEvent.press(screen.getByRole('switch', { name: 'When an artwork is ready' }));
+    await fireEvent.press(screen.getByRole('switch', { name: 'Notifications' }));
 
     await waitFor(() =>
       expect(alert).toHaveBeenCalledWith('Notifications are off for ArtifyMe', expect.any(String), expect.any(Array)),
     );
-    expect(screen.getByRole('switch', { name: 'When an artwork is ready' })).not.toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Notifications' })).not.toBeChecked();
   });
 
   it('offers to try again when the profile fails to load', async () => {
     profileFails = true;
     await renderProfile();
 
-    expect(await screen.findByText("Your name and email couldn't be loaded.")).toBeTruthy();
+    expect(await screen.findByText('Your name and email couldn’t be loaded.')).toBeTruthy();
     profileFails = false;
-    await fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByLabelText('Signed in as Ada Lovelace, ada@example.com')).toBeTruthy();
+  });
+
+  it('asks before signing out drops a drawing that was never painted', async () => {
+    store('drawing-draft', [line('#FF0000')]);
+    const ask = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    await renderProfile();
+    await act(async () => {});
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign out' }));
+
+    const [title, message, buttons] = ask.mock.calls[0];
+    expect(title).toBe('Sign out without your drawing?');
+    expect(message).toBe('The drawing you haven’t colored in yet will be gone.');
+    expect(session.get().status).toBe('signedIn');
+    expect(storedValue('drawing-draft')).toBeDefined();
+
+    await act(async () => buttons!.find((button) => button.text === 'Sign out')!.onPress!());
+    await waitFor(() => expect(session.get().status).toBe('signedOut'));
+    expect(storedValue('drawing-draft')).toBeUndefined();
   });
 
   it('signs out, here and on the server', async () => {
@@ -198,7 +229,7 @@ describe('the profile, signed in', () => {
     await waitFor(() => expect(session.get().status).toBe('signedOut'));
     expect(signedOut).toEqual([refresh]);
     expect(await session.saved()).toBeNull();
-    expect(screen.getByText('Sign in to keep your art')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Create an account' })).toBeTruthy();
   });
 });
 
@@ -216,6 +247,14 @@ describe('the profile, for everyone', () => {
     expect(router.push).toHaveBeenCalledWith('/signup');
     expect(screen.queryByRole('button', { name: 'Devices' })).toBeNull();
     expect(screen.queryByRole('switch', { name: 'Lock with Face ID' })).toBeNull();
+  });
+
+  it('has nothing to turn off on an iPad, which has no haptics', async () => {
+    jest.spyOn(Platform as PlatformIOSStatic, 'isPad', 'get').mockReturnValue(true);
+    await renderProfile();
+
+    expect(screen.getByRole('button', { name: 'Dark' })).toBeTruthy();
+    expect(screen.queryByRole('switch', { name: 'Haptics' })).toBeNull();
   });
 
   it('chooses the look, and turns haptics off', async () => {

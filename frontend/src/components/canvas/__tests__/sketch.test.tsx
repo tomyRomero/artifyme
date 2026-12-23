@@ -42,7 +42,23 @@ describe('Sketch', () => {
       stroke({ brush: 'pencil', color: '#0000FF' }),
     ]);
 
-    expect(drawn.map((line) => line.pattern)).toEqual(['grain-FF0000', 'grain-FF0000', 'grain-0000FF']);
+    const [first, second, blue] = drawn.map((line) => line.pattern);
+    expect(first).toMatch(/^grain-.+-FF0000$/);
+    expect(second).toBe(first);
+    expect(blue).toMatch(/^grain-.+-0000FF$/);
+  });
+
+  it('keeps its grain apart from the grain of another sketch on the page', async () => {
+    const pencil = [stroke({ brush: 'pencil' })];
+    await render(
+      <>
+        <Sketch strokes={pencil} width={256} height={384} />
+        <Sketch strokes={pencil} width={64} height={96} />
+      </>,
+    );
+
+    const [first, second] = screen.getAllByTestId('stroke').map(({ props }) => props.stroke.brushRef);
+    expect(first).not.toBe(second);
   });
 
   it('draws a marker see-through, so crossing strokes build up', async () => {

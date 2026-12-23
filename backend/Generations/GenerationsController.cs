@@ -1,6 +1,5 @@
 using ArtifyMe.Artworks;
 using ArtifyMe.Auth;
-using ArtifyMe.Inference;
 using Microsoft.AspNetCore.Mvc;
 
 namespace ArtifyMe.Generations;
@@ -9,13 +8,11 @@ namespace ArtifyMe.Generations;
 [Route("api/v1/generations")]
 public class GenerationsController : ControllerBase
 {
-    private readonly IGenerationService _generations;
-    private readonly ILogger<GenerationsController> _logger;
+    private readonly GenerationService _generations;
 
-    public GenerationsController(IGenerationService generations, ILogger<GenerationsController> logger)
+    public GenerationsController(GenerationService generations)
     {
         _generations = generations;
-        _logger = logger;
     }
 
     [HttpPost]
@@ -33,24 +30,14 @@ public class GenerationsController : ControllerBase
         {
             return Problem(statusCode: StatusCodes.Status400BadRequest, title: e.Message);
         }
-        catch (InferenceRejectedException e)
-        {
-            return Problem(statusCode: StatusCodes.Status400BadRequest, title: e.Message);
-        }
         catch (GenerationInProgressException e)
         {
             return Problem(statusCode: StatusCodes.Status409Conflict, title: e.Message,
                 extensions: new Dictionary<string, object?> { ["activeGenerationId"] = e.ActiveGenerationId });
         }
-        catch (InferenceBusyException e)
+        catch (DailyLimitReachedException e)
         {
-            Response.Headers.RetryAfter = ((int)Math.Ceiling(e.RetryAfter.TotalSeconds)).ToString();
-            return Problem(statusCode: StatusCodes.Status429TooManyRequests, title: "The studio is busy right now. Try again in a minute.");
-        }
-        catch (InferenceUnavailableException e)
-        {
-            _logger.LogWarning(e, "Couldn't start a generation");
-            return Problem(statusCode: StatusCodes.Status503ServiceUnavailable, title: "Image generation is unavailable right now. Try again shortly.");
+            return this.DailyLimitReached(e);
         }
     }
 

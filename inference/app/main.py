@@ -6,10 +6,11 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, status
-from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.config import Settings, load_settings
 from app.generators import ControlNetGenerator, Generator, MockGenerator
@@ -18,13 +19,14 @@ from app.jobs import Job, JobError, JobQueue, JobStatus, QueueFull
 
 log = logging.getLogger(__name__)
 
-# A sketch is a few hundred KB; anything much larger is refused before it's read
+# A sketch is a few hundred KB
 MAX_BODY_BYTES = 10 * 1024 * 1024
 
 
 class JobRequest(BaseModel):
     sketch: str = Field(min_length=1, description="Base64 PNG, JPEG or WebP, optionally as a data: URI")
     prompt: str = Field(min_length=1, max_length=1000)
+    style: str = Field(default="", max_length=200, description="Words that end the prompt, however long it is")
     seed: int | None = Field(default=None, ge=0, lt=2**32)
 
 
@@ -44,6 +46,27 @@ class JobView(BaseModel):
     device: str
 
 
+class BodyLimit:
+    """Stops reading a body once it is too large. Counts the bytes, because Content-Length can be missing or wrong."""
+
+    def __init__(self, app: ASGIApp, max_bytes: int):
+        self._app = app
+        self._max_bytes = max_bytes
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        received = 0
+
+        async def receive_within_limit() -> Message:
+            nonlocal received
+            message = await receive()
+            received += len(message.get("body", b""))
+            if received > self._max_bytes:
+                raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Request body is too large.")
+            return message
+
+        await self._app(scope, receive_within_limit, send)
+
+
 def create_app(settings: Settings | None = None, generator: Generator | None = None) -> FastAPI:
     """Settings and generator can be passed in by tests; otherwise they come from the environment."""
 
@@ -61,11 +84,7 @@ def create_app(settings: Settings | None = None, generator: Generator | None = N
 
     app = FastAPI(title="ArtifyMe inference", lifespan=lifespan)
 
-    @app.middleware("http")
-    async def limit_body_size(request: Request, call_next):
-        if int(request.headers.get("content-length") or 0) > MAX_BODY_BYTES:
-            return JSONResponse({"detail": "Request body is too large."}, status_code=413)
-        return await call_next(request)
+    app.add_middleware(BodyLimit, max_bytes=MAX_BODY_BYTES)
 
     def queue_of(request: Request) -> JobQueue:
         return request.app.state.queue
@@ -96,13 +115,13 @@ def create_app(settings: Settings | None = None, generator: Generator | None = N
             device=generator.device,
         )
 
-    def submit(queue: JobQueue, body: JobRequest) -> Job:
+    def submit(queue: JobQueue, job_id: str, body: JobRequest) -> Job:
         try:
             sketch = prepare_sketch(decode_sketch(body.sketch))
         except InvalidImage as error:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, str(error)) from error
         try:
-            return queue.submit(sketch, body.prompt, body.seed)
+            return queue.submit(job_id, sketch, body.prompt, body.style, body.seed)
         except QueueFull as error:
             raise HTTPException(
                 status.HTTP_429_TOO_MANY_REQUESTS,
@@ -120,9 +139,9 @@ def create_app(settings: Settings | None = None, generator: Generator | None = N
             "queue": queue_of(request).counts(),
         }
 
-    @app.post("/jobs", status_code=status.HTTP_202_ACCEPTED, dependencies=[Depends(require_api_key)])
-    def create_job(body: JobRequest, queue: Queue, request: Request) -> JobView:
-        return view(submit(queue, body), request)
+    @app.put("/jobs/{job_id}", status_code=status.HTTP_202_ACCEPTED, dependencies=[Depends(require_api_key)])
+    def create_job(job_id: UUID, body: JobRequest, queue: Queue, request: Request) -> JobView:
+        return view(submit(queue, str(job_id), body), request)
 
     @app.get("/jobs/{job_id}", dependencies=[Depends(require_api_key)])
     def get_job(job_id: str, queue: Queue, request: Request) -> JobView:

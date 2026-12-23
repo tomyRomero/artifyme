@@ -7,7 +7,7 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace ArtifyMe.Auth;
 
-public class TokenService : ITokenService
+public class TokenService
 {
     private readonly JwtSettings _settings;
 

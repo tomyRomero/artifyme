@@ -8,5 +8,5 @@ export const durations = {
 
 export const easeOut = Easing.bezier(0.2, 0, 0, 1);
 
-// Tests switch this off so fake timers drive animations
+// Off in tests, where fake timers drive the animations
 export const nativeDriver = true;

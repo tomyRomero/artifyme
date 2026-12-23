@@ -1,7 +1,9 @@
 using System.Text;
 using System.Threading.RateLimiting;
+using ArtifyMe.Users;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Identity;
 using Microsoft.IdentityModel.Tokens;
 
 namespace ArtifyMe.Auth;
@@ -51,14 +53,19 @@ public static class AuthServiceCollectionExtensions
                 return ValueTask.CompletedTask;
             };
             options.AddPolicy(RateLimitPolicies.Auth, httpContext => RateLimitPartition.GetFixedWindowLimiter(
-                partitionKey: httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                partitionKey: RateLimitPolicies.CallerOf(httpContext),
                 factory: _ => new FixedWindowRateLimiterOptions { PermitLimit = permitLimit, Window = TimeSpan.FromMinutes(1) }));
         });
 
-        services.AddScoped<IAuthService, AuthService>();
-        services.AddScoped<IPasswordService, PasswordService>();
-        services.AddScoped<ITokenService, TokenService>();
-        services.AddScoped<ISessionService, SessionService>();
+        // Not a policy like the one above, because that would also count refused registrations
+        var newAccountsPerDay = configuration.GetValue("RateLimiting:NewAccountsPerDay", 5);
+        services.AddSingleton(provider => new NewAccountLimit(newAccountsPerDay, provider.GetRequiredService<TimeProvider>()));
+
+        services.AddScoped<AuthService>();
+        services.AddSingleton<IPasswordHasher<User>, PasswordHasher<User>>();
+        services.AddScoped<PasswordService>();
+        services.AddScoped<TokenService>();
+        services.AddScoped<SessionService>();
         services.AddScoped<ISessionRepository, SessionRepository>();
         return services;
     }

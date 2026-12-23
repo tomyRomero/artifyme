@@ -55,6 +55,26 @@ public class SessionTests : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Two_sign_ins_on_one_phone_at_once_leave_one_session()
+    {
+        await RegisterAsync("sess.twice@example.com");
+        var now = _factory.Clock.GetUtcNow().UtcDateTime;
+        // The other sign-in is saved after this one has ended the phone's earlier session
+        using var api = _factory.With(new BeforeSaving<Session>(db => db.Database.ExecuteSqlAsync($"""
+            INSERT INTO Sessions (Id, UserId, InstallId, Platform, CreatedAt, LastSeenAt)
+            SELECT {Guid.NewGuid()}, UserId, 'install-for-tests-0001', 'ios', {now}, {now}
+            FROM Users WHERE Email = 'sess.twice@example.com'
+            """)));
+
+        var response = await api.CreateClient().SignInAsync("sess.twice@example.com");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var tokens = await response.ReadJsonAsync();
+        var sessions = await (await ClientWith(tokens).GetAsync(Sessions)).ReadJsonAsync();
+        Assert.Equal(tokens.GetProperty("sessionId").GetString(), Assert.Single(sessions.EnumerateArray()).GetProperty("id").GetString());
+    }
+
+    [Fact]
     public async Task A_refresh_token_is_exchanged_for_new_tokens_that_work()
     {
         var first = await SignInAsync("sess.refresh@example.com");
@@ -67,20 +87,6 @@ public class SessionTests : IClassFixture<ApiFactory>
         Assert.NotEqual(first.GetProperty("refreshToken").GetString(), second.GetProperty("refreshToken").GetString());
         Assert.Equal(HttpStatusCode.OK, (await ClientWith(second).GetAsync("/api/v1/users/me")).StatusCode);
         Assert.Equal(HttpStatusCode.OK, (await _client.RefreshAsync(second.GetProperty("refreshToken").GetString()!)).StatusCode);
-    }
-
-    [Fact]
-    public async Task A_refresh_token_presented_again_after_its_exchange_ends_the_session()
-    {
-        var first = await SignInAsync("sess.replay@example.com");
-        var second = await (await _client.RefreshAsync(first.GetProperty("refreshToken").GetString()!)).ReadJsonAsync();
-
-        // Someone kept a copy of the first token
-        var replay = await _client.RefreshAsync(first.GetProperty("refreshToken").GetString()!);
-
-        Assert.Equal(HttpStatusCode.Unauthorized, replay.StatusCode);
-        // The newest token is revoked too
-        Assert.Equal(HttpStatusCode.Unauthorized, (await _client.RefreshAsync(second.GetProperty("refreshToken").GetString()!)).StatusCode);
     }
 
     [Fact]
@@ -141,6 +147,31 @@ public class SessionTests : IClassFixture<ApiFactory>
         Assert.Contains(list, s => s.GetProperty("id").GetString() == otherPhone.GetProperty("sessionId").GetString());
         Assert.Equal("ios", current.GetProperty("platform").GetString());
         Assert.Equal("1.0.0", current.GetProperty("appVersion").GetString());
+    }
+
+    [Theory]
+    [InlineData("ios")]
+    [InlineData("android")]
+    [InlineData("web")]
+    public async Task The_list_says_what_each_device_runs(string platform)
+    {
+        var email = $"sess.{platform}@example.com";
+        await RegisterAsync(email);
+
+        var tokens = await (await _client.SignInAsync(email, platform: platform)).ReadJsonAsync();
+
+        var list = await (await ClientWith(tokens).GetAsync(Sessions)).ReadJsonAsync();
+        Assert.Equal(platform, Assert.Single(list.EnumerateArray()).GetProperty("platform").GetString());
+    }
+
+    [Fact]
+    public async Task An_unknown_platform_is_refused()
+    {
+        await RegisterAsync("sess.unknown@example.com");
+
+        var response = await _client.SignInAsync("sess.unknown@example.com", platform: "windows");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
     [Fact]
@@ -240,15 +271,13 @@ public class SessionTests : IClassFixture<ApiFactory>
     private sealed class ExchangedByAnotherRefreshRepository(ISessionRepository inner, IServiceScopeFactory scopes) : ISessionRepository
     {
         public Task<Session?> FindActiveAsync(Guid id, int ownerId) => inner.FindActiveAsync(id, ownerId);
-        public Task<Session?> FindActiveByInstallAsync(int ownerId, string installId) => inner.FindActiveByInstallAsync(ownerId, installId);
         public Task<List<Session>> ListActiveAsync(int ownerId) => inner.ListActiveAsync(ownerId);
-        public Task CreateAsync(Session session, RefreshToken firstToken, Session? replaces, DateTime now) =>
-            inner.CreateAsync(session, firstToken, replaces, now);
+        public Task CreateAsync(Session session, RefreshToken firstToken) => inner.CreateAsync(session, firstToken);
         public Task RevokeAsync(Session session, DateTime now) => inner.RevokeAsync(session, now);
         public Task SetPushTokenAsync(Session session, string? pushToken) => inner.SetPushTokenAsync(session, pushToken);
         public Task<List<string>> ListPushTokensAsync(int ownerId) => inner.ListPushTokensAsync(ownerId);
         public Task ForgetPushTokensAsync(IReadOnlyCollection<string> pushTokens) => inner.ForgetPushTokensAsync(pushTokens);
-        public Task<bool> TrySaveAsync() => inner.TrySaveAsync();
+        public Task<bool> TrySaveAsync(RefreshToken? newToken) => inner.TrySaveAsync(newToken);
 
         public async Task<RefreshToken?> FindTokenAsync(string tokenHash)
         {

@@ -1,4 +1,7 @@
+import base64
 import io
+import struct
+import zlib
 
 import pytest
 from PIL import Image, ImageDraw
@@ -68,3 +71,39 @@ def test_outputs_are_webp_with_a_384px_thumbnail():
 def test_unreadable_sketches_are_rejected(data):
     with pytest.raises(InvalidImage):
         decode_sketch(data)
+
+
+@pytest.mark.parametrize("image_format", ["PNG", "JPEG", "WEBP"])
+def test_a_sketch_can_be_a_png_jpeg_or_webp(image_format):
+    assert decode_sketch(blank(image_format)).size == (8, 12)
+
+
+@pytest.mark.parametrize("image_format", ["GIF", "BMP", "TIFF", "PPM"])
+def test_no_other_image_is_opened(image_format):
+    with pytest.raises(InvalidImage):
+        decode_sketch(blank(image_format))
+
+
+# The length of the header and of the pixels: Pillow raises a ValueError for one and a SyntaxError for the other
+@pytest.mark.parametrize("length_at", [8, 33])
+def test_a_damaged_png_is_rejected(length_at):
+    data = bytearray(base64.b64decode(blank("PNG")))
+    data[length_at : length_at + 4] = struct.pack(">I", 1)
+
+    with pytest.raises(InvalidImage):
+        decode_sketch(base64.b64encode(data).decode())
+
+
+def test_a_small_file_that_claims_a_huge_image_is_rejected():
+    data = bytearray(base64.b64decode(blank("PNG")))
+    header = b"IHDR" + struct.pack(">II", 30_000, 30_000) + data[24:29]
+    data[12:33] = header + struct.pack(">I", zlib.crc32(header))
+
+    with pytest.raises(InvalidImage):
+        decode_sketch(base64.b64encode(data).decode())
+
+
+def blank(image_format):
+    file = io.BytesIO()
+    Image.new("RGB", (8, 12), "white").save(file, format=image_format)
+    return base64.b64encode(file.getvalue()).decode()

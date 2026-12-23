@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import React from 'react';
-import { AccessibilityInfo, Dimensions } from 'react-native';
+import { AccessibilityInfo, Dimensions, ScrollView } from 'react-native';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import WelcomeScreen from '@/app/welcome';
@@ -39,7 +39,7 @@ async function renderWelcome() {
 }
 
 async function swipeTo(page: number) {
-  await fireEvent(screen.getByTestId('welcome-pages'), 'momentumScrollEnd', {
+  await fireEvent.scroll(screen.getByTestId('welcome-pages'), {
     nativeEvent: { contentOffset: { x: page * Dimensions.get('window').width, y: 0 } },
   });
 }
@@ -48,8 +48,13 @@ describe('the welcome', () => {
   it('goes through its pages, then starts drawing', async () => {
     await renderWelcome();
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
-    await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
+    const scrollTo = jest.spyOn(ScrollView.prototype, 'scrollTo');
+
+    for (const page of [1, 2]) {
+      await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
+      expect(scrollTo).toHaveBeenLastCalledWith({ x: page * Dimensions.get('window').width, animated: true });
+      await swipeTo(page);
+    }
     expect(router.replace).not.toHaveBeenCalled();
     await fireEvent.press(screen.getByRole('button', { name: 'Start drawing' }));
 
@@ -80,15 +85,15 @@ describe('the welcome', () => {
 
   it('types the example words once their page shows, which screen readers hear whole', async () => {
     await renderWelcome();
-    expect(screen.queryByText('A comfy gray couch')).toBeNull();
-    expect(screen.getByLabelText('What did you draw? A comfy gray couch')).toBeTruthy();
+    expect(screen.queryByText('Sunflowers in a blue vase')).toBeNull();
+    expect(screen.getByLabelText('The sketch, and the words typed for it: Sunflowers in a blue vase')).toBeTruthy();
 
     await swipeTo(1);
-    await act(async () => jest.advanceTimersByTime(1000));
-    expect(screen.queryByText('A comfy gray couch')).toBeNull();
-    await act(async () => jest.advanceTimersByTime(1000));
+    await act(async () => jest.advanceTimersByTime(1500));
+    expect(screen.queryByText('Sunflowers in a blue vase')).toBeNull();
+    await act(async () => jest.advanceTimersByTime(1500));
 
-    expect(screen.getByText('A comfy gray couch', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByText('Sunflowers in a blue vase', { includeHiddenElements: true })).toBeTruthy();
   });
 
   it('shows the example words already typed when the phone asks for less motion', async () => {
@@ -96,14 +101,14 @@ describe('the welcome', () => {
 
     await renderWelcome();
 
-    expect(screen.getByText('A comfy gray couch', { includeHiddenElements: true })).toBeTruthy();
+    expect(screen.getByText('Sunflowers in a blue vase', { includeHiddenElements: true })).toBeTruthy();
   });
 
   it('tells screen readers which page each title is on', async () => {
     await renderWelcome();
 
-    expect(screen.getByRole('header', { name: 'Sketch anything. Page 1 of 3' })).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Draw anything. Page 1 of 3' })).toBeTruthy();
     expect(screen.getByRole('header', { name: 'Say what it is. Page 2 of 3' })).toBeTruthy();
-    expect(screen.getByRole('header', { name: 'Watch it come to life. Page 3 of 3' })).toBeTruthy();
+    expect(screen.getByRole('header', { name: 'Watch it get colored in. Page 3 of 3' })).toBeTruthy();
   });
 });

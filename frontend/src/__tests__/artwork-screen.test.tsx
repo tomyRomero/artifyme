@@ -1,22 +1,25 @@
 import { beforeAll, beforeEach, describe, expect, it, jest } from '@jest/globals';
-import React from 'react';
+import React, { type ReactElement } from 'react';
 import { Alert } from 'react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import * as MediaLibrary from 'expo-media-library';
-import ArtworkScreen from '@/app/artwork/[id]';
+import * as Sharing from 'expo-sharing';
+import ArtworkScreen from '@/app/artwork/[id]/index';
+import MadeScreen from '@/app/artwork/[id]/made';
 import type { ArtworkDetails } from '@/api/types';
 import { PreferencesProvider } from '@/lib/preferences';
 import { session } from '@/lib/session';
-import { fakeResponse, fakeTokens, testQueryClient } from '@/test-utils';
-import { setOptions } from '@/test-utils/router';
+import { fakeResponse, fakeTokens, setWindow, testQueryClient } from '@/test-utils';
 import { couch, styles } from '@/test-utils/studio';
 
 jest.mock('expo-router', () => ({
   ...require('@/test-utils/router').expoRouter,
   useLocalSearchParams: () => ({ id: 'a1' }),
 }));
+
+jest.mock('expo-sharing', () => ({ shareAsync: jest.fn(async () => {}) }));
 
 const fetchMock = jest.fn<(url: string, init: RequestInit) => Promise<Response>>();
 const alertMock = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
@@ -32,6 +35,7 @@ beforeAll(() => {
 
 beforeEach(async () => {
   jest.clearAllMocks();
+  await setWindow(402, 874);
   stored = { ...couch, creationDateTime: '2026-03-12T12:00:00Z' };
   offline = false;
   deleted.length = 0;
@@ -56,62 +60,84 @@ beforeEach(async () => {
   });
 });
 
-async function renderArtwork() {
+async function renderScreen(element: ReactElement) {
   await render(
     <QueryClientProvider client={testQueryClient()}>
-      <PreferencesProvider>
-        <ArtworkScreen />
-      </PreferencesProvider>
+      <PreferencesProvider>{element}</PreferencesProvider>
     </QueryClientProvider>,
   );
 }
 
+const renderArtwork = () => renderScreen(<ArtworkScreen />);
+
+async function openMenu() {
+  await fireEvent.press(await screen.findByRole('button', { name: 'More' }));
+}
+
 describe('an artwork', () => {
-  it('shows the artwork, its words and the day it was made', async () => {
+  it('shows the painting over its sketch, with its words', async () => {
     await renderArtwork();
 
     expect(await screen.findByRole('header', { name: 'Couch' })).toBeTruthy();
-    expect(screen.getByRole('image', { name: 'Couch' })).toBeTruthy();
     expect(screen.getByText('a comfy couch')).toBeTruthy();
-    expect(screen.getByText(/Made on .*12.*March.*2026|Made on March 12, 2026/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Bring the sketch to the front' })).toBeTruthy();
   });
 
-  it('switches to the sketch, and to the two side by side', async () => {
+  it('cuts its words short, but not at a large text size', async () => {
+    await renderArtwork();
+    const words = await screen.findByText('a comfy couch');
+    expect(words.props.numberOfLines).toBe(2);
+
+    await setWindow(402, 874, 2);
+
+    expect(screen.getByText('a comfy couch').props.numberOfLines).toBeUndefined();
+  });
+
+  it('brings the sketch to the front, and back', async () => {
     await renderArtwork();
     await screen.findByRole('header', { name: 'Couch' });
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Sketch' }));
-    expect(screen.getByRole('image', { name: 'The sketch for Couch' })).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Bring the sketch to the front' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Bring the painting to the front' }));
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Compare' }));
-    expect(screen.getByRole('adjustable', { name: 'Couch: sketch and artwork' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Bring the sketch to the front' })).toBeTruthy();
   });
 
-  it("can't be swiped closed while comparing, so dragging the divide never pulls the sheet", async () => {
+  it('shares the painting', async () => {
     await renderArtwork();
-    await screen.findByRole('header', { name: 'Couch' });
-    expect(setOptions).toHaveBeenLastCalledWith({ gestureEnabled: true });
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Compare' }));
-    expect(setOptions).toHaveBeenLastCalledWith({ gestureEnabled: false });
+    await fireEvent.press(await screen.findByRole('button', { name: 'Share' }));
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Artwork' }));
-    expect(setOptions).toHaveBeenLastCalledWith({ gestureEnabled: true });
+    await waitFor(() => expect(Sharing.shareAsync).toHaveBeenCalledWith('cache/image.webp'));
+  });
+
+  it('shows that it is fetching the painting to share', async () => {
+    let close = () => {};
+    jest.mocked(Sharing.shareAsync).mockReturnValueOnce(new Promise((resolve) => (close = resolve)));
+    await renderArtwork();
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Share' }));
+    expect(screen.getByRole('button', { name: 'Share' })).toBeBusy();
+
+    await act(async () => close());
+    expect(screen.getByRole('button', { name: 'Share' })).not.toBeBusy();
   });
 
   it('says once it has been saved to Photos', async () => {
     await renderArtwork();
 
-    await fireEvent.press(await screen.findByRole('button', { name: 'Save to Photos' }));
+    await openMenu();
+    await fireEvent.press(screen.getByRole('button', { name: 'Save to Photos' }));
 
     expect(await screen.findByText('Saved to Photos')).toBeTruthy();
     expect(MediaLibrary.Asset.create).toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Save to Photos' })).toBeNull();
   });
 
-  it('opens the studio to edit it', async () => {
+  it('opens the studio to redraw it', async () => {
     await renderArtwork();
 
-    await fireEvent.press(await screen.findByRole('button', { name: 'Edit' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Redraw' }));
 
     expect(router.push).toHaveBeenCalledWith({ pathname: '/studio', params: { artwork: 'a1' } });
   });
@@ -119,7 +145,8 @@ describe('an artwork', () => {
   it('closes once deleted, after asking', async () => {
     await renderArtwork();
 
-    await fireEvent.press(await screen.findByRole('button', { name: 'Delete' }));
+    await openMenu();
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
     expect(alertMock).toHaveBeenCalledWith('Delete "Couch"?', expect.any(String), expect.any(Array));
     expect(deleted).toEqual([]);
     const buttons = alertMock.mock.calls.at(-1)![2]!;
@@ -142,29 +169,42 @@ describe('how it was made', () => {
     finishedAt: '2026-03-12T12:06:51Z',
   };
 
-  it('stays folded away until opened, then shows each stage and the details', async () => {
-    stored = { ...couch, style: 'watercolor', howItWasMade: making };
+  it('opens from the menu', async () => {
+    stored = { ...couch, howItWasMade: making };
     await renderArtwork();
 
-    const toggle = await screen.findByRole('button', { name: 'How it was made' });
-    expect(toggle).not.toBeExpanded();
-    expect(screen.queryByText('2 · The outline it followed')).toBeNull();
+    await openMenu();
+    await fireEvent.press(screen.getByRole('button', { name: 'How it was made' }));
 
-    await fireEvent.press(toggle);
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/artwork/[id]/made', params: { id: 'a1' } });
+  });
 
-    expect(toggle).toBeExpanded();
-    expect(screen.getByText('2 · The outline it followed')).toBeTruthy();
-    expect(screen.getByLabelText('Style: Watercolor')).toBeTruthy();
-    expect(screen.getByLabelText('Prompt: a comfy couch, watercolor painting, soft washes')).toBeTruthy();
+  it("isn't in the menu for an artwork made before it was recorded", async () => {
+    await renderArtwork();
+
+    await openMenu();
+
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'How it was made' })).toBeNull();
+  });
+
+  it('shows each picture, what the style added to the words, and the details', async () => {
+    stored = { ...couch, style: 'watercolor', howItWasMade: making };
+    await renderScreen(<MadeScreen />);
+
+    expect(await screen.findByRole('image', { name: 'The outline' })).toBeTruthy();
+    expect(screen.getByText(', watercolor painting, soft washes')).toBeTruthy();
+    expect(await screen.findByLabelText('Style: Watercolor')).toBeTruthy();
     expect(screen.getByLabelText('Painted in: 6 min 51 s')).toBeTruthy();
     expect(screen.getByLabelText('Ran on: Apple GPU')).toBeTruthy();
   });
 
-  it("isn't there for an artwork made before it was recorded", async () => {
-    await renderArtwork();
-    await screen.findByRole('header', { name: 'Couch' });
+  it('shows the whole prompt when the words have been changed since', async () => {
+    stored = { ...couch, description: 'a green couch', howItWasMade: making };
+    await renderScreen(<MadeScreen />);
 
-    expect(screen.queryByRole('button', { name: 'How it was made' })).toBeNull();
+    expect(await screen.findByText(making.prompt)).toBeTruthy();
+    expect(screen.queryByText('plus the style')).toBeNull();
   });
 });
 
@@ -174,18 +214,18 @@ describe('an artwork that is not there', () => {
 
     await renderArtwork();
 
-    expect(await screen.findByText("This artwork isn't here")).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Back to the gallery' }));
-    expect(router.back).toHaveBeenCalled();
+    expect(await screen.findByText('This drawing isn’t here')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Back to My drawings' }));
+    expect(router.dismissTo).toHaveBeenCalledWith('/');
   });
 
   it("says when it can't be reached, and tries again", async () => {
     offline = true;
     await renderArtwork();
-    expect(await screen.findByText("Can't load this artwork")).toBeTruthy();
+    expect(await screen.findByText('Can’t reach ArtifyMe')).toBeTruthy();
 
     offline = false;
-    await fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByRole('header', { name: 'Couch' })).toBeTruthy();
   });

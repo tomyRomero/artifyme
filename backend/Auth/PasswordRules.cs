@@ -1,6 +1,6 @@
 namespace ArtifyMe.Auth;
 
-// Not checked at login, so accounts made under older rules can still sign in
+// Not checked at sign-in: accounts made under older rules must still get in
 public static class PasswordRules
 {
     public const int MinLength = 12;

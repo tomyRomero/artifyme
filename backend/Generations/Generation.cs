@@ -24,22 +24,34 @@ public class Generation
     [StringLength(500)]
     public string Description { get; set; } = string.Empty;
 
+    // The artwork's words when its redraw started, to tell whether they were edited since
+    [StringLength(100)]
+    public string? TitleBefore { get; set; }
+
+    [StringLength(500)]
+    public string? DescriptionBefore { get; set; }
+
     [StringLength(32)]
     public string? Style { get; set; }
 
-    // What the model reads: the description and the style's words
+    // The description and the style's words, as the artwork's "how it was made" shows them
     [Required]
     [StringLength(1000)]
     public string Prompt { get; set; } = string.Empty;
 
+    // Only until it finishes; the artwork has its own copy
     public ICollection<PathData> Paths { get; set; } = new List<PathData>();
 
     [Required]
     [StringLength(255)]
     public string SketchImage { get; set; } = string.Empty;
 
-    [StringLength(64)]
-    public string? InferenceJobId { get; set; }
+    // How often it was sent to the image service, busy answers aside, and when to try next
+    public int Attempts { get; set; }
+    public DateTime? RetryAt { get; set; }
+
+    // When the service took it. Null until then, and again when the service loses it.
+    public DateTime? SentAt { get; set; }
 
     public GenerationStatus Status { get; set; } = GenerationStatus.Queued;
     public GenerationError? Error { get; set; }
@@ -63,7 +75,7 @@ public class Generation
     public DateTime? StartedAt { get; set; }
     public DateTime? CompletedAt { get; set; }
 
-    // Concurrency token, so a cancel and a result racing each other can't both win
+    // Concurrency token: when a cancel and a result race, one is refused
     public Guid Version { get; set; } = Guid.NewGuid();
 
     public bool IsActive => Status is GenerationStatus.Queued or GenerationStatus.Running;
@@ -80,6 +92,7 @@ public class Generation
         Error = error;
         Position = null;
         Preview = null;
+        Paths.Clear();
         CompletedAt = now;
         Touch(now);
     }
@@ -98,6 +111,6 @@ public enum GenerationError
 {
     Filtered,
     GenerationFailed,
-    // The inference service lost the job, or it ran past the timeout
+    // Every attempt was used up, or the job ran past the time limit
     Interrupted
 }

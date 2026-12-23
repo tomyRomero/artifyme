@@ -102,7 +102,7 @@ describe('turning notifications on', () => {
     expect(result.current.preferences.artworkNotifications).toBe(true);
   });
 
-  it("takes no for an answer, and doesn't offer again", async () => {
+  it('takes no for an answer', async () => {
     setUpNotifications();
     notifications.requestPermissionsAsync.mockResolvedValue(notificationPermission(false, false));
     const alert = jest.spyOn(Alert, 'alert');
@@ -114,7 +114,6 @@ describe('turning notifications on', () => {
 
     expect(result.current.preferences).toMatchObject({
       artworkNotifications: false,
-      artworkNotificationsOffered: true,
     });
     expect(alert).not.toHaveBeenCalled();
   });

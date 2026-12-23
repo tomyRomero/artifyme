@@ -1,4 +1,5 @@
 using ArtifyMe.Auth;
+using ArtifyMe.Generations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
@@ -9,9 +10,9 @@ namespace ArtifyMe.Users;
 [Route("api/v1/users")]
 public class UsersController : ControllerBase
 {
-    private readonly IUserService _users;
+    private readonly UserService _users;
 
-    public UsersController(IUserService users)
+    public UsersController(UserService users)
     {
         _users = users;
     }
@@ -23,12 +24,16 @@ public class UsersController : ControllerBase
     {
         try
         {
-            var profile = await _users.RegisterAsync(request);
+            var profile = await _users.RegisterAsync(request, RateLimitPolicies.CallerOf(HttpContext));
             return CreatedAtAction(nameof(GetMe), profile);
         }
         catch (EmailAlreadyRegisteredException e)
         {
             return Problem(statusCode: StatusCodes.Status409Conflict, title: e.Message);
+        }
+        catch (DailyLimitReachedException e)
+        {
+            return this.DailyLimitReached(e);
         }
     }
 

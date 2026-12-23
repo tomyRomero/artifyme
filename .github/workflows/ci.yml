@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, upgrade]
+    branches: [main]
   pull_request:
 
 permissions:
@@ -16,6 +16,7 @@ jobs:
   api:
     name: API · build and test
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
@@ -31,6 +32,7 @@ jobs:
   migrations:
     name: API · SQL Server migrations
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-dotnet@v6
@@ -61,6 +63,7 @@ jobs:
   inference:
     name: Inference · lint and test
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: inference
@@ -76,22 +79,35 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run pytest
 
-  images:
-    name: Docker images build
+  app:
+    name: Whole app in Docker · paint one drawing
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - name: Check compose.yaml, with the app's services
-        # Any password will do: the file is only checked, nothing is started
-        run: MSSQL_SA_PASSWORD="$(openssl rand -hex 12)" docker compose --profile app config --quiet
-      - name: Build the API image
-        run: docker build backend
-      - name: Build the image service (mock mode)
-        run: docker build inference
+      - name: Make .env, with a password and a secret for this run only
+        run: |
+          MSSQL_SA_PASSWORD="Ci$(openssl rand -hex 12)!"
+          JWT_SECRET="$(openssl rand -base64 48)"
+          echo "::add-mask::$MSSQL_SA_PASSWORD"
+          echo "::add-mask::$JWT_SECRET"
+          sed -e "s|^MSSQL_SA_PASSWORD=$|&$MSSQL_SA_PASSWORD|" -e "s|^JWT_SECRET=$|&$JWT_SECRET|" .env-example > .env
+      - name: Start the app (as in the README)
+        timeout-minutes: 12
+        run: docker compose --profile app up -d --build --wait
+      - name: Paint one drawing
+        timeout-minutes: 6
+        run: .github/scripts/check-app.sh
+      - name: Show the containers' logs
+        if: failure()
+        run: |
+          docker compose --profile app ps --all
+          docker compose --profile app logs --no-color --tail 300
 
   mobile:
     name: Mobile · lint, format, typecheck and test
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: frontend
@@ -99,7 +115,7 @@ jobs:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 26
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
@@ -112,10 +128,13 @@ jobs:
       - run: npm test
       - name: Build the iOS bundle (catches imports the type check can't)
         run: npx expo export --platform ios --output-dir "$RUNNER_TEMP/expo-export"
+      - name: Build the web version
+        run: npx expo export --platform web --output-dir "$RUNNER_TEMP/expo-web"
 
   secrets:
     name: Secret scan
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7
         with:

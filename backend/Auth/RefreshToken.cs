@@ -18,11 +18,11 @@ public class RefreshToken
     public DateTime CreatedAt { get; set; }
     public DateTime ExpiresAt { get; set; }
 
-    // Concurrency check, so two refreshes racing with one token can't both succeed
+    // Concurrency check: when two refreshes race with one token, one is refused
     [ConcurrencyCheck]
     public DateTime? RevokedAt { get; set; }
 
-    // Only set by a refresh. A replaced token coming back means it was copied.
+    // Set by a refresh, and set again when the phone had to repeat it
     public long? ReplacedById { get; set; }
     public RefreshToken? ReplacedBy { get; set; }
 }

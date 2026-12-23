@@ -13,7 +13,7 @@ export const queryClient = new QueryClient({
   },
 });
 
-// Refetch when the app returns to the foreground
+// React Query notices a browser tab's focus, but not an app coming to the front
 focusManager.setEventListener((setFocused) => {
   const subscription = AppState.addEventListener('change', (state) => setFocused(state === 'active'));
   return () => subscription.remove();

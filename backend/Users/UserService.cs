@@ -6,33 +6,42 @@ using Microsoft.AspNetCore.Identity;
 
 namespace ArtifyMe.Users;
 
-public class UserService : IUserService
+public class UserService
 {
-    private readonly IUserRepository _users;
-    private readonly IPasswordService _passwords;
+    private readonly UserRepository _users;
+    private readonly PasswordService _passwords;
     private readonly IArtworkRepository _artworks;
-    private readonly IGenerationService _generations;
+    private readonly GenerationService _generations;
     private readonly IImageStorage _imageStorage;
+    private readonly NewAccountLimit _newAccounts;
     private readonly TimeProvider _time;
     private readonly ILogger<UserService> _logger;
 
-    public UserService(IUserRepository users, IPasswordService passwords, IArtworkRepository artworks,
-        IGenerationService generations, IImageStorage imageStorage, TimeProvider time, ILogger<UserService> logger)
+    public UserService(UserRepository users, PasswordService passwords, IArtworkRepository artworks,
+        GenerationService generations, IImageStorage imageStorage, NewAccountLimit newAccounts,
+        TimeProvider time, ILogger<UserService> logger)
     {
         _users = users;
         _passwords = passwords;
         _artworks = artworks;
         _generations = generations;
         _imageStorage = imageStorage;
+        _newAccounts = newAccounts;
         _time = time;
         _logger = logger;
     }
 
-    public async Task<UserProfile> RegisterAsync(RegisterRequest request)
+    public async Task<UserProfile> RegisterAsync(RegisterRequest request, string caller)
     {
         var email = EmailNormalizer.Normalize(request.Email);
         if (await _users.GetUserByEmailAsync(email) is not null)
             throw new EmailAlreadyRegisteredException();
+
+        if (_newAccounts.Take(caller) is { } wait)
+        {
+            throw new DailyLimitReachedException(
+                "Too many accounts were made from your network today. Try again", wait);
+        }
 
         var user = new User
         {
@@ -42,7 +51,9 @@ public class UserService : IUserService
             PasswordHash = _passwords.HashPassword(request.Password!),
             CreatedAt = _time.GetUtcNow().UtcDateTime,
         };
-        await _users.AddUserAsync(user);
+        // Someone else can register the email after the check above
+        if (!await _users.TryAddUserAsync(user))
+            throw new EmailAlreadyRegisteredException();
         return ToProfile(user);
     }
 
@@ -65,7 +76,7 @@ public class UserService : IUserService
         if (await _generations.GetActiveAsync(userId) is { } active)
             await _generations.CancelAsync(active.Id, userId);
 
-        // Older images aren't in the user's folder, so delete each artwork's images too
+        // Older images aren't in the user's folder
         var imageKeys = await _artworks.GetImageKeysAsync(userId);
 
         // Artworks, generations and sessions cascade with the user

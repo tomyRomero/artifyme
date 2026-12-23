@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Appearance as SystemAppearance, useColorScheme } from 'react-native';
+import { onWeb } from '@/lib/device';
 import { readStored, useStoredLater } from '@/lib/stored';
 
 export type Theme = 'light' | 'dark';
@@ -15,7 +16,6 @@ interface Stored {
   biometricSignIn: boolean;
   biometricSignInOffered: boolean;
   artworkNotifications: boolean;
-  artworkNotificationsOffered: boolean;
 }
 
 const DEFAULTS: Stored = {
@@ -28,7 +28,6 @@ const DEFAULTS: Stored = {
   biometricSignIn: false,
   biometricSignInOffered: false,
   artworkNotifications: false,
-  artworkNotificationsOffered: false,
 };
 const STORED_PREFERENCES = 'preferences';
 
@@ -44,7 +43,6 @@ interface Preferences extends Stored {
   setBiometricSignIn: (on: boolean) => void;
   dismissBiometricSignInOffer: () => void;
   setArtworkNotifications: (on: boolean) => void;
-  dismissArtworkNotificationsOffer: () => void;
 }
 
 const PreferencesContext = createContext<Preferences | undefined>(undefined);
@@ -62,8 +60,11 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   }, []);
   useStoredLater(STORED_PREFERENCES, stored, loaded);
 
-  // So native alerts, menus and the keyboard follow the choice too
+  // For native alerts, menus and the keyboard
   useEffect(() => {
+    if (onWeb()) {
+      return;
+    }
     SystemAppearance.setColorScheme(stored.appearance === 'system' ? 'unspecified' : stored.appearance);
   }, [stored.appearance]);
 
@@ -84,10 +85,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       setBiometricSignIn: (on) =>
         setStored((current) => ({ ...current, biometricSignIn: on, biometricSignInOffered: true })),
       dismissBiometricSignInOffer: () => setStored((current) => ({ ...current, biometricSignInOffered: true })),
-      setArtworkNotifications: (on) =>
-        setStored((current) => ({ ...current, artworkNotifications: on, artworkNotificationsOffered: true })),
-      dismissArtworkNotificationsOffer: () =>
-        setStored((current) => ({ ...current, artworkNotificationsOffered: true })),
+      setArtworkNotifications: (on) => setStored((current) => ({ ...current, artworkNotifications: on })),
     }),
     [stored, theme, loaded],
   );
@@ -112,7 +110,6 @@ const SWITCHES = [
   'biometricSignIn',
   'biometricSignInOffered',
   'artworkNotifications',
-  'artworkNotificationsOffered',
 ] as const satisfies readonly (keyof Stored)[];
 
 function knownChoices(value: unknown): Partial<Stored> {

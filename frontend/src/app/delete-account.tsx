@@ -1,12 +1,25 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { router } from 'expo-router';
+import { Redirect, router } from 'expo-router';
 import * as yup from 'yup';
 import { deleteAccount } from '@/api/account';
-import { AppText, Banner, Button, EmptyState, Screen, ScreenHeader, TextField } from '@/components/ui';
+import { ApiError } from '@/api/client';
+import { SamplePicture } from '@/components/artwork/SamplePicture';
+import {
+  AppText,
+  Button,
+  EmptyState,
+  ErrorNote,
+  MarkSheet,
+  Screen,
+  ScreenHeader,
+  SideBySide,
+  TextField,
+} from '@/components/ui';
 import { useForm } from '@/hooks/use-form';
+import { useRoomBeside } from '@/hooks/use-room';
 import { errorMessage } from '@/lib/alerts';
-import { spacing } from '@/theme/tokens';
+import { useSession } from '@/lib/session';
 
 const rules = yup.object({
   password: yup.string().required('Enter your password'),
@@ -17,6 +30,12 @@ export default function DeleteAccountScreen() {
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [deleted, setDeleted] = useState(false);
+  const signedOut = useSession().status === 'signedOut';
+
+  // Deleting signs out too, and there is still something to say
+  if (signedOut && !busy && !deleted) {
+    return <Redirect href="/" />;
+  }
 
   const submit = async () => {
     if (!form.validate()) {
@@ -28,7 +47,11 @@ export default function DeleteAccountScreen() {
       await deleteAccount(form.values.password);
       setDeleted(true);
     } catch (error) {
-      setFailure(errorMessage(error));
+      if (error instanceof ApiError && error.status === 400) {
+        form.reject('password', error.message);
+      } else {
+        setFailure(errorMessage(error));
+      }
     } finally {
       setBusy(false);
     }
@@ -36,50 +59,90 @@ export default function DeleteAccountScreen() {
 
   if (deleted) {
     return (
-      <Screen scroll edges={['top', 'bottom']}>
+      <Screen title="Delete account" scroll footer={<Button size="lg" label="Done" onPress={() => router.back()} />}>
         <EmptyState
+          picture={<MarkSheet mark="tick" tilt={3} />}
+          top={132}
+          gap={55}
           title="Account deleted"
-          body="Your artworks and sketches are gone, and every phone was signed out. Thanks for making art with ArtifyMe."
-          action={{ label: 'Done', onPress: () => router.back() }}
+          body="Your drawings are gone, and every device was signed out. Thanks for drawing with ArtifyMe."
         />
       </Screen>
     );
   }
 
   return (
-    <Screen scroll edges={['top', 'bottom']} header={<ScreenHeader close />}>
-      <View style={styles.content}>
-        <AppText variant="title1" accessibilityRole="header">
-          Delete account
+    <Screen title="Delete account" scroll wide edges={['top', 'bottom']} header={<ScreenHeader />}>
+      <SideBySide
+        before={
+          <AppText variant="display" accessibilityRole="header" style={styles.title}>
+            Delete account
+          </AppText>
+        }
+        picture={<Goodbye />}
+      >
+        <AppText variant="row">
+          Every drawing and painting goes with it, and every device is signed out. This can’t be undone.
         </AppText>
-        <AppText>
-          This deletes your account and everything in it: every artwork, with its sketch. Every phone signed in to it is
-          signed out.
-        </AppText>
-        <AppText variant="headline">{"This can't be undone."}</AppText>
 
-        {failure && <Banner tone="error" message={failure} />}
+        <View style={styles.fields}>
+          <TextField
+            label="Password"
+            helper="To be sure it’s you"
+            {...form.field('password')}
+            secureTextEntry
+            autoComplete="current-password"
+            textContentType="password"
+            returnKeyType="go"
+            onSubmitEditing={submit}
+          />
+          {failure && <ErrorNote message={failure} />}
+        </View>
 
-        <TextField
-          label="Password"
-          helper="To be sure it's you"
-          {...form.field('password')}
-          secureTextEntry
-          autoComplete="current-password"
-          textContentType="password"
-          returnKeyType="go"
-          onSubmitEditing={submit}
+        <Button
+          size="lg"
+          variant="destructive"
+          label="Delete account"
+          onPress={submit}
+          loading={busy}
+          style={styles.submit}
         />
-
-        <Button size="lg" variant="destructive" label="Delete account" onPress={submit} loading={busy} />
-      </View>
+      </SideBySide>
     </Screen>
   );
 }
 
+// Some of what goes with the account
+function Goodbye() {
+  const room = useRoomBeside();
+  const at = (left: number, top: number) => ({ position: 'absolute' as const, left: left * room, top: top * room });
+
+  return (
+    <View
+      style={[styles.pictures, { width: 362 * room, height: 250 * room }]}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      <SamplePicture painting="sunflowers" tilt={-8} width={130 * room} style={at(26, 12)} />
+      <SamplePicture painting="rocket" tilt={9} width={130 * room} style={at(206, 10)} />
+      <SamplePicture painting="lake" tilt={1} width={134 * room} style={at(114, 28)} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  content: {
-    gap: spacing.xl,
-    paddingBottom: spacing.xl,
+  title: {
+    marginTop: 8,
+  },
+  pictures: {
+    alignSelf: 'center',
+    marginTop: 20,
+  },
+  fields: {
+    gap: 16,
+    marginTop: 20,
+  },
+  submit: {
+    marginTop: 22,
   },
 });

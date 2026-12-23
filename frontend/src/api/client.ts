@@ -7,12 +7,18 @@ const TIMEOUT_MS = 30_000;
 export class ApiError extends Error {
   readonly body?: unknown;
   readonly retryAfterSeconds?: number;
+  readonly retryAt?: Date;
   readonly sessionEnded: boolean;
   readonly timedOut: boolean;
 
   get code(): string | undefined {
     const code = (this.body as { code?: unknown } | null | undefined)?.code;
     return typeof code === 'string' ? code : undefined;
+  }
+
+  // A limit for the whole day, not one that is over in a minute
+  get dailyLimit(): boolean {
+    return this.status === 429 && (this.code === 'daily_limit' || (this.retryAfterSeconds ?? 0) > 60 * 60);
   }
 
   constructor(
@@ -24,6 +30,9 @@ export class ApiError extends Error {
     this.name = 'ApiError';
     this.body = details.body;
     this.retryAfterSeconds = details.retryAfterSeconds;
+    if (details.retryAfterSeconds !== undefined) {
+      this.retryAt = new Date(Date.now() + details.retryAfterSeconds * 1000);
+    }
     this.sessionEnded = details.sessionEnded ?? false;
     this.timedOut = details.timedOut ?? false;
   }
@@ -48,14 +57,14 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     return read<T>(response);
   }
 
-  // Access token expired or refused: renew and retry once
+  // The access token expired or was refused, so renew it and retry once
   const renewed = await renewTokens(sent.refresh);
   if (renewed) {
     const retried = await send(path, options, renewed.access);
     if (retried.status !== 401) {
       return read<T>(retried);
     }
-    // Still refused with new tokens, so the session was ended elsewhere
+    // Refused with new tokens too, so the session was ended elsewhere
     await session.expire(renewed.refresh);
   }
   return read<T>(response, true);
@@ -63,8 +72,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 
 let renewal: Promise<Tokens | null> | null = null;
 
-// Concurrent 401s share one refresh: refresh tokens are single-use, and sending one twice
-// ends the session.
+// Concurrent 401s share one refresh, since two at once with the same token can end the session.
 async function renewTokens(staleRefreshToken: string): Promise<Tokens | null> {
   const current = session.tokens();
   if (current === null || current.refresh !== staleRefreshToken) {
@@ -78,20 +86,24 @@ async function renewTokens(staleRefreshToken: string): Promise<Tokens | null> {
         { method: 'POST', body: { refreshToken: staleRefreshToken, appVersion: appVersion() } },
         null,
       );
-      await session.save(await read<SessionTokens>(response));
-      return session.tokens();
+      return await session.renew(staleRefreshToken, await read<SessionTokens>(response));
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         await session.expire(staleRefreshToken);
         return null;
       }
-      // Offline: keep the session and fail this request
+      // Being offline keeps the session and fails this request
       throw error;
     }
   })().finally(() => {
     renewal = null;
   });
   return renewal;
+}
+
+// Waits for a refresh in flight, whatever comes of it
+export async function renewalSettled(): Promise<void> {
+  await renewal?.catch(() => {});
 }
 
 async function send(path: string, options: RequestOptions, accessToken: string | null): Promise<Response> {
@@ -127,7 +139,7 @@ async function send(path: string, options: RequestOptions, accessToken: string |
     }
     throw controller.signal.aborted
       ? new ApiError('ArtifyMe is taking too long to answer. Try again.', 0, { timedOut: true })
-      : new ApiError("Couldn't reach ArtifyMe. Check your connection and try again.", 0);
+      : new ApiError('Couldn’t reach ArtifyMe. Check your connection and try again.', 0);
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener('abort', cancel);
@@ -193,9 +205,9 @@ function messageFor(status: number, body: unknown): string {
     case 401:
       return 'Your session has ended. Sign in again.';
     case 403:
-      return "You don't have access to that.";
+      return 'You don’t have access to that.';
     case 404:
-      return "That couldn't be found.";
+      return 'That couldn’t be found.';
     case 429:
       return 'Too many attempts. Wait a minute and try again.';
     default:

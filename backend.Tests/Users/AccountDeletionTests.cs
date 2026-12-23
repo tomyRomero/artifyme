@@ -104,10 +104,11 @@ public class AccountDeletionTests : IClassFixture<ApiFactory>
             paths = new[] { new { path = new[] { "M1,1 " }, color = "#171A21", size = 4 } },
         });
         started.EnsureSuccessStatusCode();
+        await _factory.ProcessGenerationsAsync();
 
         (await client.DeleteAsJsonAsync(DeleteAccount, new { password = Password })).EnsureSuccessStatusCode();
 
-        Assert.Contains(_factory.Inference.LastJobId!, _factory.Inference.CancelRequests);
+        Assert.Contains(_factory.Inference.LastJobId!.Value, _factory.Inference.CancelRequests);
     }
 
     [Fact]
@@ -117,7 +118,8 @@ public class AccountDeletionTests : IClassFixture<ApiFactory>
         var userId = await UserIdAsync(client);
         using var scope = _factory.Services.CreateScope();
         var generations = scope.ServiceProvider.GetRequiredService<IGenerationRepository>();
-        var generation = new Generation { UserId = userId, Title = "Couch", Prompt = "couch", SketchImage = "couch.png" };
+        var generation = new Generation
+        { UserId = userId, Title = "Couch", Prompt = "couch", SketchImage = "couch.png", CreatedAt = DateTime.UtcNow };
         Assert.True(await generations.TryInsertAsync(generation));
 
         (await client.DeleteAsJsonAsync(DeleteAccount, new { password = Password })).EnsureSuccessStatusCode();

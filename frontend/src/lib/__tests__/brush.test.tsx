@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import React, { type ReactNode } from 'react';
 import { act, renderHook } from '@testing-library/react-native';
 import { BrushProvider, useBrush } from '@/lib/brush';
-import { BRUSH_SIZE } from '@/lib/sketch';
 import { store, storedValue } from '@/test-utils';
 
 const wrapper = ({ children }: { children: ReactNode }) => <BrushProvider>{children}</BrushProvider>;
@@ -36,16 +35,6 @@ describe('useBrush', () => {
 
     expect(result.current.tool).toBe('ellipse');
   });
-
-  it('keeps the size whole and within the slider', async () => {
-    const { result } = await renderHook(() => useBrush(), { wrapper });
-
-    await act(async () => result.current.setSize(12.4));
-    expect(result.current.size).toBe(12);
-
-    await act(async () => result.current.setSize(500));
-    expect(result.current.size).toBe(BRUSH_SIZE.max);
-  });
 });
 
 describe('the brush between launches', () => {
@@ -67,16 +56,24 @@ describe('the brush between launches', () => {
     const first = await launch();
     await act(async () => {
       first.result.current.pickColor('#FA3741');
-      first.result.current.setSize(20);
+      first.result.current.setSize(14);
       first.result.current.setTool('eraser');
     });
     await act(async () => jest.advanceTimersByTime(1000));
-    expect(storedValue('brush')).toEqual({ color: '#FA3741', size: 20, recent: ['#FA3741'] });
+    expect(storedValue('brush')).toEqual({ color: '#FA3741', size: 14, recent: ['#FA3741'] });
     await first.unmount();
 
     const second = await launch();
 
-    expect(second.result.current).toMatchObject({ tool: 'pen', color: '#FA3741', size: 20, recent: ['#FA3741'] });
+    expect(second.result.current).toMatchObject({ tool: 'pen', color: '#FA3741', size: 14, recent: ['#FA3741'] });
+  });
+
+  it('turns a size kept from the old slider into the closest line', async () => {
+    store('brush', { color: '#FA3741', size: 48, recent: [] });
+
+    const { result } = await launch();
+
+    expect(result.current.size).toBe(14);
   });
 
   it('ignores a stored brush of the wrong shape', async () => {

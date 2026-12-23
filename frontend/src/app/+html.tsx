@@ -1,30 +1,38 @@
 import { ScrollViewStyleReset } from 'expo-router/html';
+import { paint, palettes } from '@/theme/colors';
 
-// The page around the app on the web, rendered ahead of time without a browser
+// Rendered at export, without a browser
 export default function Root({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
       <head>
         <meta charSet="utf-8" />
         <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
-        {/* Pinch-zoom stays on, for anyone who needs things bigger */}
+        {/* No maximum-scale, which would stop people zooming in */}
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-        {/* Lets the app's scroll views scroll, rather than the page */}
+        {/* The app's scroll views scroll, not the page */}
         <ScrollViewStyleReset />
-        {/* The canvas color before the app loads, so dark mode doesn't flash white */}
-        <style dangerouslySetInnerHTML={{ __html: background }} />
+        <style dangerouslySetInnerHTML={{ __html: css }} />
       </head>
       <body>{children}</body>
     </html>
   );
 }
 
-const background = `
+// The gallery's wall until the app loads, and a ring on what the keyboard has reached
+const css = `
 body {
-  background-color: #F5F3FF;
+  background-color: ${palettes.gallery.light.wall};
+}
+:focus-visible {
+  outline: 3px solid ${paint.focus};
+  outline-offset: 3px;
+}
+input:focus-visible, textarea:focus-visible {
+  outline: none;
 }
 @media (prefers-color-scheme: dark) {
   body {
-    background-color: #0D0B1E;
+    background-color: ${palettes.gallery.dark.wall};
   }
 }`;

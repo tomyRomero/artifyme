@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <g transform="translate(906 118) rotate(45) scale(8.6) translate(-21 -1)">
+    <path fill="#E23A26" d="M15.46 8Q17 1 21 1T26.54 8L33 36.5H9z" />
+    <path fill="#E23A26" d="M4 36h34v94H4z" />
+    <path fill="#FFFFFF" fill-opacity=".2" d="M4 54h34v76H4z" />
+    <path fill="#17171C" d="M4 66q8.5-7 17 0t17 0v9q-8.5 7-17 0t-17 0z" />
+    <path fill-opacity=".13" d="M22 1.1Q25.1 1.5 26.54 8L33 36h5v94h-9V36z" />
+  </g>
+</svg>

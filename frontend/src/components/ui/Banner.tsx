@@ -17,15 +17,10 @@ interface BannerProps {
   dismiss?: { label: string; onPress: () => void };
 }
 
-const icons = {
-  error: 'alert-circle',
-  offline: 'cloud-offline-outline',
-  info: 'information-circle-outline',
-} as const;
+const icons = { error: 'alert', offline: 'offline', info: 'info' } as const;
 
 export function Banner({ tone, message, action, dismiss }: BannerProps) {
   const { colors } = useTheme();
-  const accent = tone === 'error' ? colors.danger : colors.inkMuted;
   const alert = tone !== 'info';
 
   useEffect(() => {
@@ -35,33 +30,32 @@ export function Banner({ tone, message, action, dismiss }: BannerProps) {
   }, [alert, message]);
 
   return (
-    <View
-      style={[
-        styles.banner,
-        { backgroundColor: colors.surface, borderColor: tone === 'error' ? colors.danger : colors.border },
-      ]}
-    >
+    <View style={[styles.banner, { backgroundColor: colors.card }]}>
       <View style={styles.row} accessible accessibilityRole={alert ? 'alert' : 'text'} accessibilityLabel={message}>
-        <Icon name={icons[tone]} size={20} color={accent} />
-        <AppText variant="subhead" style={styles.message}>
+        <Icon name={icons[tone]} size={20} color={tone === 'error' ? colors.danger : colors.onCard} />
+        <AppText variant="subhead" color="onCard" style={styles.message}>
           {message}
         </AppText>
       </View>
-      {action && <Button label={action.label} onPress={action.onPress} variant="ghost" />}
-      {dismiss && (
-        <IconButton
-          icon="close"
-          size={20}
-          color="inkMuted"
-          accessibilityLabel={dismiss.label}
-          onPress={dismiss.onPress}
-        />
+      {(action || dismiss) && (
+        <View style={styles.buttons}>
+          {action && <Button label={action.label} onPress={action.onPress} variant="card" />}
+          {dismiss && (
+            <IconButton
+              icon="close"
+              size={20}
+              color="onCard"
+              accessibilityLabel={dismiss.label}
+              onPress={dismiss.onPress}
+            />
+          )}
+        </View>
       )}
     </View>
   );
 }
 
-// The action sits at the end of the message's line, and drops below it when there isn't room
+// The buttons sit at the end of the message's line, and drop below it when there isn't room
 const styles = StyleSheet.create({
   banner: {
     flexDirection: 'row',
@@ -69,9 +63,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'flex-end',
     columnGap: spacing.sm,
-    borderWidth: 1,
-    borderRadius: radii.md,
-    paddingHorizontal: spacing.md,
+    borderRadius: radii.card,
+    paddingHorizontal: 18,
     paddingVertical: spacing.xs,
   },
   row: {
@@ -85,5 +78,11 @@ const styles = StyleSheet.create({
   },
   message: {
     flexShrink: 1,
+  },
+  buttons: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginVertical: spacing.xs,
   },
 });
