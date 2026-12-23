@@ -181,12 +181,9 @@ describe('the artwork made', () => {
     api.artwork = couch;
     api.generation = generation({ status: 'succeeded', position: null, step: 25, artworkId: 'a1' });
 
-    await waitFor(
-      () => expect(screen.getByText("Your painting is saved, but it can't be shown yet")).toBeTruthy(),
-      nextPoll,
-    );
+    await waitFor(() => expect(screen.getByText("Can't reach ArtifyMe")).toBeTruthy(), nextPoll);
     api.artworkFailure = null;
-    await fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByText('Saved in My drawings')).toBeTruthy();
   });
@@ -269,7 +266,7 @@ describe('when something goes wrong', () => {
 
     await waitFor(() => expect(screen.getByText('The safety filter stopped this one')).toBeTruthy(), nextPoll);
     expect(screen.getByRole('button', { name: 'Try again' })).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Change the description' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Change the words' }));
 
     expect(router.dismissTo).toHaveBeenCalledWith('/studio/describe');
   });
@@ -279,7 +276,7 @@ describe('when something goes wrong', () => {
     api.generation = generation({ status: 'failed', error: 'generation_failed', position: null });
 
     await waitFor(() => expect(screen.getByText('Something went wrong')).toBeTruthy(), nextPoll);
-    await fireEvent.press(screen.getByRole('button', { name: 'Edit the sketch' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Redraw' }));
 
     expect(router.dismissAll).toHaveBeenCalled();
     expect(studio().drawing.paths).toEqual([line('#FF0000')]);

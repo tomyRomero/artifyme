@@ -1,6 +1,5 @@
 import { ApiError } from '@/api/client';
 import type { Generation, GenerationError } from '@/api/types';
-import type { IconName } from '@/components/ui';
 import { comingTime } from '@/lib/time';
 
 export type Stage =
@@ -12,7 +11,8 @@ export type Stage =
   | { kind: 'cancelled' };
 
 export interface Problem {
-  icon: IconName;
+  // A painting that broke off, only the sketch, or no connection
+  picture: 'broken' | 'sketch' | 'offline';
   title: string;
   message: string;
   action: 'retry' | 'describe' | 'sign-in';
@@ -77,7 +77,7 @@ export function startProblem(error: unknown): Problem {
   }
   if (error.status === 401 || error.sessionEnded) {
     return {
-      icon: 'lock',
+      picture: 'sketch',
       title: 'Please sign in again',
       message: 'Your session has ended. Your sketch will be waiting.',
       action: 'sign-in',
@@ -85,54 +85,54 @@ export function startProblem(error: unknown): Problem {
   }
   if (error.status === 0 && !error.timedOut) {
     return {
-      icon: 'offline',
+      picture: 'offline',
       title: "Can't reach ArtifyMe",
-      message: 'Your sketch is safe. Check your connection, then try again.',
+      message: 'Your sketch is safe.\nCheck your connection.',
       action: 'retry',
     };
   }
   if (error.code === 'image_storage_unavailable') {
     return {
-      icon: 'drawings',
-      title: "Images can't be saved right now",
-      message: "The server's image storage isn't set up yet, so artworks can't be made. Your sketch is safe.",
+      picture: 'sketch',
+      title: "Paintings can't be saved right now",
+      message: 'The server has nowhere to keep them yet. Your sketch is safe.',
       action: 'retry',
     };
   }
   if (error.status === 0 || error.status >= 500) {
     return {
-      icon: 'info',
-      title: 'That took too long on our side',
-      message: 'The studio is slow or unavailable right now. Try again in a moment.',
+      picture: 'sketch',
+      title: 'That took too long',
+      message: 'The painter is slow or away right now. Your sketch is safe. Try again in a moment.',
       action: 'retry',
     };
   }
   if (error.dailyLimit) {
     return {
-      icon: 'info',
+      picture: 'sketch',
       title: "That's all for today",
-      message: `You can paint again ${error.retryAt ? comingTime(error.retryAt) : 'tomorrow'}. Your sketch is safe.`,
+      message: `You can paint again ${error.retryAt ? comingTime(error.retryAt) : 'tomorrow'}.\nYour sketch is safe.`,
       action: 'retry',
     };
   }
   switch (error.status) {
     case 429:
       return {
-        icon: 'info',
-        title: 'The studio is busy',
-        message: 'Lots of sketches are being painted right now. Try again in a minute.',
+        picture: 'sketch',
+        title: 'The painter is busy',
+        message: 'Lots of sketches are being colored in. Yours is safe. Try again in a minute.',
         action: 'retry',
       };
     case 409:
       return {
-        icon: 'pencil',
-        title: 'Another artwork is being made',
-        message: "Artworks are made one at a time. Try again once it's in your gallery.",
+        picture: 'sketch',
+        title: 'Another one is being colored in',
+        message: "They are painted one at a time. Try again once it's in My drawings.",
         action: 'retry',
       };
     case 400:
       return {
-        icon: 'alert',
+        picture: 'sketch',
         title: "That couldn't be sent",
         message: error.message,
         action: 'describe',
@@ -146,7 +146,7 @@ export function generationProblem(error: GenerationError | null): Problem {
   switch (error) {
     case 'filtered':
       return {
-        icon: 'eyeOff',
+        picture: 'sketch',
         title: 'The safety filter stopped this one',
         message:
           'It sometimes flags harmless drawings. Trying again paints a new version, or you can change the words.',
@@ -155,9 +155,9 @@ export function generationProblem(error: GenerationError | null): Problem {
       };
     case 'interrupted':
       return {
-        icon: 'redo',
+        picture: 'broken',
         title: 'It stopped partway',
-        message: 'The studio restarted before your artwork was finished. Try again.',
+        message: 'The painter had to restart.\nYour sketch is safe.',
         action: 'retry',
       };
     default:
@@ -166,8 +166,8 @@ export function generationProblem(error: GenerationError | null): Problem {
 }
 
 const somethingWrong: Problem = {
-  icon: 'alert',
+  picture: 'broken',
   title: 'Something went wrong',
-  message: "Your artwork wasn't made. Try again, or change the sketch or the words.",
+  message: "It couldn't be painted. Your sketch is safe.",
   action: 'retry',
 };

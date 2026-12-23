@@ -52,7 +52,7 @@ describe('stageOf', () => {
   it('puts an error that stopped the start before any generation', () => {
     const stage = stageOf(generation({ status: 'running' }), new ApiError('Too many', 429));
 
-    expect(stage).toMatchObject({ kind: 'failed', problem: { title: 'The studio is busy' } });
+    expect(stage).toMatchObject({ kind: 'failed', problem: { title: 'The painter is busy' } });
   });
 });
 
@@ -62,15 +62,15 @@ describe('startProblem', () => {
 
     expect(startProblem(error)).toMatchObject({
       title: "That's all for today",
-      message: expect.stringMatching(/^You can paint again (at|tomorrow at) .+\. Your sketch is safe\.$/),
+      message: expect.stringMatching(/^You can paint again (at|tomorrow at) .+\.\nYour sketch is safe\.$/),
     });
-    expect(startProblem(new ApiError('', 429, { retryAfterSeconds: 60 })).title).toBe('The studio is busy');
+    expect(startProblem(new ApiError('', 429, { retryAfterSeconds: 60 })).title).toBe('The painter is busy');
   });
 
   it('tells no answer from a slow server', () => {
     expect(startProblem(new ApiError("Couldn't reach", 0)).title).toBe("Can't reach ArtifyMe");
-    expect(startProblem(new ApiError('Too long', 0, { timedOut: true })).title).toBe('That took too long on our side');
-    expect(startProblem(new ApiError('Unavailable', 503)).title).toBe('That took too long on our side');
+    expect(startProblem(new ApiError('Too long', 0, { timedOut: true })).title).toBe('That took too long');
+    expect(startProblem(new ApiError('Unavailable', 503)).title).toBe('That took too long');
   });
 
   it("says when the server can't store images, rather than that it's slow", () => {
@@ -81,7 +81,7 @@ describe('startProblem', () => {
       },
     });
 
-    expect(startProblem(unavailable)).toMatchObject({ title: "Images can't be saved right now", action: 'retry' });
+    expect(startProblem(unavailable)).toMatchObject({ title: "Paintings can't be saved right now", action: 'retry' });
   });
 
   it('asks to sign in again when the session has ended', () => {
@@ -95,8 +95,8 @@ describe('startProblem', () => {
     });
   });
 
-  it('explains that artworks are made one at a time', () => {
-    expect(startProblem(new ApiError('In progress', 409)).title).toBe('Another artwork is being made');
+  it('explains that drawings are painted one at a time', () => {
+    expect(startProblem(new ApiError('In progress', 409)).title).toBe('Another one is being colored in');
   });
 
   it('falls back to a general message for anything else', () => {

@@ -7,6 +7,7 @@ import type { ArtworkDetails } from '@/api/types';
 import { Scribble } from '@/components/artwork/Scribble';
 import { WaitingLine } from '@/components/artwork/WaitingLine';
 import { Sketch } from '@/components/canvas/Sketch';
+import { SnappedCrayon } from '@/components/canvas/SnappedCrayon';
 import { LoadError } from '@/components/shared/LoadError';
 import SignedImage from '@/components/shared/SignedImage';
 import {
@@ -14,13 +15,14 @@ import {
   Banner,
   Button,
   EmptyState,
-  Icon,
+  MarkSheet,
   PaperStrip,
   Screen,
   ScreenHeader,
   screenTop,
   Sheet,
 } from '@/components/ui';
+import { useRoom } from '@/hooks/use-room';
 import { POLL_INTERVAL_MS, useGenerationArtwork } from '@/hooks/use-generation-flow';
 import { useHaptics } from '@/lib/haptics';
 import { useNotificationSupport, useTurnOnNotifications } from '@/lib/notifications';
@@ -28,8 +30,7 @@ import { usePreferences } from '@/lib/preferences';
 import { stageOf, stageProgress, stageText, type Problem, type Stage } from '@/lib/generation-stage';
 import { useCloseStudio, useStudio } from '@/lib/studio';
 import { paint } from '@/theme/colors';
-import { gutter, minTouchTarget, spacing } from '@/theme/tokens';
-import { useTheme } from '@/theme/use-theme';
+import { gutter, minTouchTarget } from '@/theme/tokens';
 
 export default function GenerationScreen() {
   const studio = useStudio();
@@ -39,6 +40,7 @@ export default function GenerationScreen() {
   const [stopFailed, setStopFailed] = useState(false);
   const stage = stageOf(flow.generation, studio.startError);
   const artwork = useGenerationArtwork(flow.generation);
+  const failed = stage.kind === 'failed';
 
   const leave = useEffectEvent(() => {
     flow.reset();
@@ -59,7 +61,7 @@ export default function GenerationScreen() {
       padded={false}
       edges={['top', 'bottom']}
       header={
-        <ScreenHeader onLeave={close} leaveLabel={studio.artwork ? 'Back' : 'Back to My drawings'}>
+        <ScreenHeader close={failed} onLeave={close} leaveLabel={studio.artwork ? 'Back' : 'Back to My drawings'}>
           {flow.generation && isInProgress(flow.generation) && (
             <Button
               variant="paper"
@@ -74,6 +76,7 @@ export default function GenerationScreen() {
           )}
         </ScreenHeader>
       }
+      footer={failed && <WaysOn problem={stage.problem} />}
       over={
         stopFailed && (
           <View pointerEvents="box-none" style={[styles.strip, { top: screenTop(insets) + minTouchTarget + 8 }]}>
@@ -84,6 +87,7 @@ export default function GenerationScreen() {
     >
       {artwork.data === null ? (
         <EmptyState
+          picture={<MarkSheet mark="question" tilt={-4} />}
           title="This drawing isn't here"
           body="It was deleted after it was painted."
           action={{ label: 'Close', onPress: close }}
@@ -95,7 +99,7 @@ export default function GenerationScreen() {
           onRetry={() => artwork.refetch()}
         />
       ) : stage.kind === 'failed' ? (
-        <ProblemCard problem={stage.problem} />
+        <Failed problem={stage.problem} />
       ) : stage.kind === 'sending' || stage.kind === 'queued' ? (
         <Waiting stage={stage} />
       ) : (
@@ -230,54 +234,74 @@ function Status({ title, style, children }: { title: string; style?: object; chi
   );
 }
 
-function ProblemCard({ problem }: { problem: Problem }) {
+function Failed({ problem }: { problem: Problem }) {
+  const { drawing, sent, flow } = useStudio();
+  const { width, height } = useWindowDimensions();
+  // Smaller above three buttons
+  const paperWidth = Math.min(width * 0.62, height * 0.286) * (problem.reword ? 0.75 : 1);
+  const room = useRoom();
+  const { generation } = flow;
+  const broken = problem.picture === 'broken';
+
+  return (
+    <View style={styles.fill}>
+      {problem.picture === 'offline' ? (
+        <View style={[styles.paper, { marginTop: 88 * room }]}>
+          <MarkSheet mark="noConnection" tilt={4} />
+        </View>
+      ) : (
+        <View style={styles.paper} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <Sheet tilt={-2}>
+            <Scribble
+              sketch={<Sketch strokes={sent?.paths ?? drawing.paths} width={paperWidth} height={paperWidth * 1.5} />}
+              painting={flow.lastPreview}
+              progress={broken && generation?.totalSteps ? generation.step / generation.totalSteps : 0}
+              paceMs={0}
+              width={paperWidth}
+              color={paint.crayon}
+            />
+          </Sheet>
+          {broken && (
+            <View style={[styles.snapped, { left: paperWidth * 0.064, top: paperWidth * 1.176 }]}>
+              <SnappedCrayon width={paperWidth * 0.92} />
+            </View>
+          )}
+        </View>
+      )}
+      <Status title={problem.title} style={styles.problem}>
+        <AppText color="inkMuted" style={styles.centered}>
+          {problem.message}
+        </AppText>
+      </Status>
+    </View>
+  );
+}
+
+function WaysOn({ problem }: { problem: Problem }) {
   const studio = useStudio();
-  const { colors } = useTheme('painting');
-  const describe = {
-    label: 'Change the description',
-    onPress: () => {
-      studio.flow.reset();
-      router.dismissTo(studio.address('describe'));
-    },
+
+  const changeWords = () => {
+    studio.flow.reset();
+    router.dismissTo(studio.address('describe'));
   };
-
-  const primary = (() => {
-    switch (problem.action) {
-      case 'sign-in':
-        return { label: 'Sign in', onPress: () => router.push('/login') };
-      case 'describe':
-        return describe;
-      case 'retry':
-        return studio.sent ? { label: 'Try again', onPress: studio.sendAgain } : null;
-    }
-  })();
-
-  const editSketch = () => {
+  const redraw = () => {
     studio.flow.reset();
     router.dismissAll();
   };
 
   return (
-    <View style={styles.problem}>
-      <Icon name={problem.icon} size={48} color={colors.inkMuted} />
-      <View style={styles.problemWords}>
-        <AppText variant="title2" accessibilityRole="header" style={styles.centered}>
-          {problem.title}
-        </AppText>
-        <AppText color="inkMuted" style={styles.centered}>
-          {problem.message}
-        </AppText>
-      </View>
-      <View style={styles.problemActions}>
-        {primary && <Button size="lg" label={primary.label} onPress={primary.onPress} />}
-        {problem.reword && <Button variant="text" label={describe.label} onPress={describe.onPress} />}
+    <View style={styles.waysOn}>
+      {problem.action === 'sign-in' && <Button size="lg" label="Sign in" onPress={() => router.push('/login')} />}
+      {problem.action === 'retry' && studio.sent && <Button size="lg" label="Try again" onPress={studio.sendAgain} />}
+      {(problem.action === 'describe' || problem.reword) && (
         <Button
-          variant={primary ? 'text' : 'primary'}
-          size={primary ? 'md' : 'lg'}
-          label="Edit the sketch"
-          onPress={editSketch}
+          size="lg"
+          variant={problem.reword ? 'secondary' : 'primary'}
+          label="Change the words"
+          onPress={changeWords}
         />
-      </View>
+      )}
+      <Button size="lg" variant="secondary" label="Redraw" onPress={redraw} />
     </View>
   );
 }
@@ -360,19 +384,13 @@ const styles = StyleSheet.create({
     marginTop: 'auto',
     marginHorizontal: gutter,
   },
+  snapped: {
+    position: 'absolute',
+  },
   problem: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.xl,
-    paddingHorizontal: gutter,
+    gap: 8,
   },
-  problemWords: {
-    alignSelf: 'stretch',
-    gap: spacing.md,
-  },
-  problemActions: {
-    alignSelf: 'stretch',
-    gap: spacing.sm,
+  waysOn: {
+    gap: 12,
   },
 });

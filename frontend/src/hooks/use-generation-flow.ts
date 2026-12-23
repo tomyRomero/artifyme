@@ -20,6 +20,8 @@ export const generationKeys = {
 
 export interface GenerationFlow {
   generation: Generation | null;
+  // The painting as it was last seen, for when it fails
+  lastPreview: string | null;
   // Until it's known whether a painting is already running
   isChecking: boolean;
   pollFailed: boolean;
@@ -59,6 +61,11 @@ export function useGenerationFlow(artworkId?: string): GenerationFlow {
   });
   const generation = id === null ? null : (followed.data ?? null);
 
+  const [seen, setSeen] = useState<{ id: string; preview: string } | null>(null);
+  if (generation?.preview && (generation.id !== seen?.id || generation.preview !== seen.preview)) {
+    setSeen({ id: generation.id, preview: generation.preview });
+  }
+
   const finishedStatus = generation && !isInProgress(generation) ? generation.status : null;
   useEffect(() => {
     if (finishedStatus === null) {
@@ -88,6 +95,7 @@ export function useGenerationFlow(artworkId?: string): GenerationFlow {
 
   return {
     generation,
+    lastPreview: generation !== null && seen?.id === generation.id ? seen.preview : null,
     isChecking: status === 'loading' || (signedIn && id === null && active.isPending),
     pollFailed: followed.isError,
     start: (request, callbacks) => starting.mutate(request, { onError: (error) => callbacks?.onError?.(error) }),
