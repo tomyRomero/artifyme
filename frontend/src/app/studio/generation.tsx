@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, Platform, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Image } from 'expo-image';
 import { router } from 'expo-router';
 import { isInProgress } from '@/api/generations';
@@ -278,7 +278,7 @@ function Result({ artwork }: { artwork: ArtworkDetails }) {
             onPress={studio.sendAgain}
           />
         )}
-        <Button variant="secondary" icon="share-outline" label="Share" onPress={share} />
+        {Platform.OS !== 'web' && <Button variant="secondary" icon="share-outline" label="Share" onPress={share} />}
       </View>
       <Button size="lg" label="Done" onPress={done} />
     </View>

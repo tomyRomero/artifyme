@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import React from 'react';
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, Platform } from 'react-native';
 import { focusManager } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
@@ -198,6 +198,15 @@ describe('the artwork made', () => {
     await finish();
 
     expect(studio().drawing.paths).toEqual([]);
+  });
+
+  it('has no Share in a browser, which has no share sheet to open', async () => {
+    jest.replaceProperty(Platform, 'OS', 'web');
+    await send();
+    await finish();
+
+    expect(screen.getByRole('button', { name: 'Done' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Share' })).toBeNull();
   });
 
   it('stays on screen while it is fetched again', async () => {
