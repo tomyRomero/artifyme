@@ -17,6 +17,7 @@ export const artworkKeys = {
   all: ['artworks'] as const,
   gallery: ['artworks', 'gallery'] as const,
   filteredGallery: (filters: GalleryFilters) => ['artworks', 'gallery', filters] as const,
+  details: ['artworks', 'detail'] as const,
   detail: (id: string) => ['artworks', 'detail', id] as const,
 };
 

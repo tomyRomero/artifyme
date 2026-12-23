@@ -17,6 +17,7 @@ import { CrayonBox } from '@/components/canvas/CrayonBox';
 import { LoadError } from '@/components/shared/LoadError';
 import {
   AppText,
+  Banner,
   Button,
   Chip,
   EmptyState,
@@ -33,6 +34,8 @@ import { useDebounced } from '@/hooks/use-debounced';
 import { useActiveGeneration } from '@/hooks/use-generation-flow';
 import { useGutter } from '@/hooks/use-room';
 import { useStyles } from '@/hooks/use-styles';
+import { useUnpainted } from '@/lib/drawing';
+import { unpaintedText } from '@/lib/generation-stage';
 import { COLUMN_GAP, gridFor, isFlipped } from '@/lib/grid';
 import { SAVED_MESSAGE } from '@/lib/images';
 import { useSession } from '@/lib/session';
@@ -92,6 +95,7 @@ function Gallery() {
     JSON.stringify(filters),
   );
   const painting = useActiveGeneration();
+  const unpainted = useUnpainted();
   const [refreshing, setRefreshing] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -178,8 +182,22 @@ function Gallery() {
   // It leads the drawings, or stands above what is said when there are none
   const leads = busy !== null && (gallery.isSuccess || outdated);
   // An empty header would still get a gap below it
-  const above = ((searching && outdated) || (busy && !leads)) && (
+  const above = ((searching && outdated) || (unpainted && !searching) || (busy && !leads)) && (
     <View style={styles.above}>
+      {unpainted && !searching && (
+        <Banner
+          tone="error"
+          message={unpaintedText(unpainted.title, unpainted.error)}
+          action={{
+            label: 'Open it',
+            onPress: () =>
+              router.push(
+                unpainted.artworkId ? { pathname: '/studio', params: { artwork: unpainted.artworkId } } : '/studio',
+              ),
+          }}
+          dismiss={{ label: 'Close', onPress: unpainted.dismiss }}
+        />
+      )}
       {searching && tryAgain}
       {busy && <BusyPair generation={busy} width={pairWidth} />}
     </View>

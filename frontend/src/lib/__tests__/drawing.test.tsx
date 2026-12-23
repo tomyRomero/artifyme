@@ -1,19 +1,27 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import React, { type ReactNode } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
-import { act, renderHook } from '@testing-library/react-native';
+import { act, renderHook, waitFor } from '@testing-library/react-native';
+import { QueryClientProvider } from '@tanstack/react-query';
 import type { Stroke } from '@/api/types';
-import { DrawingProvider, useDrawing } from '@/lib/drawing';
+import { DrawingProvider, useDrawing, type Drawing, type Words } from '@/lib/drawing';
 import { session } from '@/lib/session';
-import { fakeTokens, store, storedValue } from '@/test-utils';
+import { fakeResponse, fakeTokens, store, storedValue, testQueryClient } from '@/test-utils';
+import { generation } from '@/test-utils/studio';
+
+const WORDS: Words = { description: 'a comfy couch', title: 'Couch', style: null };
 
 function stroke(color: string): Stroke {
   return { path: ['M1,1 ', '2,2 '], color, size: 4 };
 }
 
-const wrapper = ({ children }: { children: ReactNode }) => <DrawingProvider>{children}</DrawingProvider>;
-
 function renderDrawings() {
+  const queryClient = testQueryClient();
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={queryClient}>
+      <DrawingProvider>{children}</DrawingProvider>
+    </QueryClientProvider>
+  );
   return renderHook(() => ({ fresh: useDrawing(), edit: useDrawing('a1') }), { wrapper });
 }
 
@@ -125,7 +133,7 @@ describe('useDrawing', () => {
 
     await act(async () => result.current.edit.start([stroke('#000000')]));
     await act(async () => result.current.edit.clear());
-    await act(async () => result.current.edit.discard());
+    await act(async () => result.current.edit.leave());
 
     expect(result.current.fresh.paths.map((s) => s.color)).toEqual(['#00FF00']);
     expect(result.current.edit.paths).toEqual([]);
@@ -134,13 +142,33 @@ describe('useDrawing', () => {
 });
 
 describe('a drawing that is being painted', () => {
+  let paintings = 0;
+
+  beforeEach(async () => {
+    process.env.EXPO_PUBLIC_DOTNET_API_URL = 'https://api.test';
+    global.fetch = (async (url: string) =>
+      fakeResponse(200, generation({ id: url.split('/').at(-1), status: 'succeeded' }))) as typeof fetch;
+    await session.save(fakeTokens());
+  });
+
+  afterEach(async () => {
+    await session.signOut();
+  });
+
+  // The server has it, and says that it's done
+  async function paint(drawing: () => Drawing) {
+    paintings += 1;
+    await act(async () => drawing().started(`g${paintings}`));
+    await waitFor(() => expect(drawing().sent).toBeNull());
+  }
+
   it('starts a new drawing over once it is painted', async () => {
     const { result } = await renderDrawings();
     await act(async () => result.current.fresh.draw(stroke('#000000')));
 
-    await act(async () => result.current.fresh.send(result.current.fresh.paths));
+    await act(async () => result.current.fresh.send(result.current.fresh.paths, WORDS));
     expect(result.current.fresh.paths).toHaveLength(1);
-    await act(async () => result.current.fresh.painted());
+    await paint(() => result.current.fresh);
 
     expect(result.current.fresh.paths).toEqual([]);
   });
@@ -148,8 +176,8 @@ describe('a drawing that is being painted', () => {
   it('brings the painted sketch back with undo, beneath a line that was being drawn as it finished', async () => {
     const { result } = await renderDrawings();
     await act(async () => result.current.fresh.draw(stroke('#000000')));
-    await act(async () => result.current.fresh.send(result.current.fresh.paths));
-    await act(async () => result.current.fresh.painted());
+    await act(async () => result.current.fresh.send(result.current.fresh.paths, WORDS));
+    await paint(() => result.current.fresh);
     await act(async () => result.current.fresh.draw(stroke('#FF0000')));
 
     await act(async () => {
@@ -163,10 +191,10 @@ describe('a drawing that is being painted', () => {
   it('keeps everything when more was drawn in the meantime, with its undo steps', async () => {
     const { result } = await renderDrawings();
     await act(async () => result.current.fresh.draw(stroke('#000000')));
-    await act(async () => result.current.fresh.send(result.current.fresh.paths));
+    await act(async () => result.current.fresh.send(result.current.fresh.paths, WORDS));
 
     await act(async () => result.current.fresh.draw(stroke('#FF0000')));
-    await act(async () => result.current.fresh.painted());
+    await paint(() => result.current.fresh);
 
     expect(result.current.fresh.paths.map((s) => s.color)).toEqual(['#000000', '#FF0000']);
     await act(async () => result.current.fresh.undo());
@@ -177,7 +205,7 @@ describe('a drawing that is being painted', () => {
     const { result } = await renderDrawings();
     await act(async () => result.current.fresh.draw(stroke('#000000')));
 
-    await act(async () => result.current.fresh.painted());
+    await paint(() => result.current.fresh);
 
     expect(result.current.fresh.paths).toHaveLength(1);
   });
@@ -186,15 +214,15 @@ describe('a drawing that is being painted', () => {
     const { result } = await renderDrawings();
     await act(async () => result.current.edit.start([stroke('#000000')]));
     await act(async () => result.current.edit.draw(stroke('#FF0000')));
-    await act(async () => result.current.edit.send(result.current.edit.paths));
+    await act(async () => result.current.edit.send(result.current.edit.paths, WORDS));
 
-    await act(async () => result.current.edit.painted());
+    await paint(() => result.current.edit);
     expect(result.current.edit.paths).toHaveLength(2);
     expect(result.current.edit.changed).toBe(false);
 
-    await act(async () => result.current.edit.send(result.current.edit.paths));
+    await act(async () => result.current.edit.send(result.current.edit.paths, WORDS));
     await act(async () => result.current.edit.draw(stroke('#0000FF')));
-    await act(async () => result.current.edit.painted());
+    await paint(() => result.current.edit);
     expect(result.current.edit.paths).toHaveLength(3);
     expect(result.current.edit.changed).toBe(true);
     await act(async () => result.current.edit.undo());

@@ -165,6 +165,13 @@ export function generationProblem(error: GenerationError | null): Problem {
   }
 }
 
+// For the gallery, once the studio is closed
+export function unpaintedText(title: string, error: GenerationError): string {
+  return error === 'filtered'
+    ? `The safety filter stopped “${title}”. Your sketch is safe.`
+    : `“${title}” couldn’t be painted. Your sketch is safe.`;
+}
+
 const somethingWrong: Problem = {
   picture: 'broken',
   title: 'Something went wrong',

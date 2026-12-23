@@ -1,7 +1,9 @@
 import { jest } from '@jest/globals';
 import React, { type ReactElement } from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { render } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { State } from 'react-native-gesture-handler';
+import { fireGestureHandler, getByGestureTestId } from 'react-native-gesture-handler/jest-utils';
 import type { ArtworkDetails, Generation, GenerationRequest, Stroke, Style } from '@/api/types';
 import { BrushProvider } from '@/lib/brush';
 import { DrawingProvider } from '@/lib/drawing';
@@ -53,6 +55,8 @@ export function fakeStudioApi() {
     started: [] as GenerationRequest[],
     edits: [] as unknown[],
     refuseStart: null as Response | Error | null,
+    // Holds the answer to a sketch that was sent
+    startHeld: null as Promise<void> | null,
     pollFailure: null as Error | null,
     artworkFailure: null as Error | null,
     // Holds the artwork back until it resolves
@@ -68,7 +72,11 @@ export function fakeStudioApi() {
     if (pathname === '/api/v1/styles') {
       return fakeResponse(200, styles);
     }
+    if (pathname === '/api/v1/artworks') {
+      return fakeResponse(200, { items: [], hasMore: false });
+    }
     if (pathname === '/api/v1/generations' && method === 'POST') {
+      await api.startHeld;
       const refusal = api.refuseStart;
       if (refusal) {
         api.refuseStart = null;
@@ -112,6 +120,25 @@ export function fakeStudioApi() {
   });
 
   return api;
+}
+
+// Half the artboard's size, so one point is two units
+export async function layOutCanvas() {
+  await fireEvent(screen.getByTestId('artboard-space'), 'layout', {
+    nativeEvent: { layout: { x: 0, y: 0, width: 256, height: 384 } },
+  });
+}
+
+export async function drag(...points: [number, number][]) {
+  const [[x, y], ...moves] = points;
+  await act(async () =>
+    fireGestureHandler(getByGestureTestId('draw'), [
+      { state: State.BEGAN, x, y },
+      { state: State.ACTIVE, x, y },
+      ...moves.map(([moveX, moveY]) => ({ x: moveX, y: moveY })),
+      { state: State.END },
+    ]),
+  );
 }
 
 export async function renderInStudio(screen: ReactElement, artworkId?: string, queryClient = testQueryClient()) {

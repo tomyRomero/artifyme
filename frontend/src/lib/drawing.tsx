@@ -9,43 +9,72 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import type { Stroke } from '@/api/types';
+import { isInProgress } from '@/api/generations';
+import type { GenerationError, Stroke } from '@/api/types';
+import { useGeneration } from '@/hooks/use-generation-flow';
 import { useSession } from '@/lib/session';
 import { readStored, useStoredLater, writeStored } from '@/lib/stored';
 
 export const NEW_DRAWING = 'new';
 
+export interface Words {
+  description: string;
+  title: string;
+  style: string | null;
+}
+
+const NO_WORDS: Words = { description: '', title: '', style: null };
+
 type Operation = { type: 'stroke'; stroke: Stroke } | { type: 'clear'; cleared: Stroke[] };
+
+interface Sent {
+  paths: Stroke[];
+  words: Words;
+  // Once the server has it
+  generationId: string | null;
+}
 
 interface Entry {
   paths: Stroke[];
+  words: Words;
   original: Stroke[];
   done: Operation[];
   undone: Operation[];
-  // The strokes being painted
-  sent: Stroke[] | null;
+  // What is being painted
+  sent: Sent | null;
+  // The studio was closed before the painting ended
+  left: boolean;
+  // Why it wasn't painted after it was left, until it's opened again
+  failed: GenerationError | null;
 }
 
 type Action =
-  | { type: 'start'; id: string; paths: Stroke[] }
+  | { type: 'start'; id: string; paths: Stroke[]; words: Words }
   | { type: 'restore'; id: string; paths: Stroke[] }
   | { type: 'draw'; id: string; stroke: Stroke }
   | { type: 'undo'; id: string }
   | { type: 'redo'; id: string }
   | { type: 'clear'; id: string }
-  | { type: 'send'; id: string; paths: Stroke[] }
+  | { type: 'describe'; id: string; words: Words }
+  | { type: 'send'; id: string; paths: Stroke[]; words: Words }
+  | { type: 'started'; id: string; generationId: string }
   | { type: 'painted'; id: string }
-  | { type: 'discard'; id: string }
+  | { type: 'failed'; id: string; error: GenerationError | null }
+  | { type: 'dismiss'; id: string }
+  | { type: 'leave'; id: string }
   | { type: 'reset' };
 
 const NO_STROKES: Stroke[] = [];
 const NO_OPERATIONS: Operation[] = [];
 const BLANK: Entry = {
   paths: NO_STROKES,
+  words: NO_WORDS,
   original: NO_STROKES,
   done: NO_OPERATIONS,
   undone: NO_OPERATIONS,
   sent: null,
+  left: false,
+  failed: null,
 };
 
 function apply(paths: Stroke[], operation: Operation): Stroke[] {
@@ -62,6 +91,10 @@ function drawingsReducer(drawings: Record<string, Entry>, action: Action): Recor
   }
   const entry = drawings[action.id] ?? BLANK;
   const update = (changes: Partial<Entry>) => ({ ...drawings, [action.id]: { ...entry, ...changes } });
+  const remove = () => {
+    const { [action.id]: _removed, ...rest } = drawings;
+    return rest;
+  };
   const perform = (operation: Operation, changes: Partial<Entry> = {}) =>
     update({
       ...changes,
@@ -72,7 +105,13 @@ function drawingsReducer(drawings: Record<string, Entry>, action: Action): Recor
 
   switch (action.type) {
     case 'start':
-      return { ...drawings, [action.id]: { ...BLANK, paths: action.paths, original: action.paths } };
+      // What was sent and left is still here, unless it has been painted
+      return entry.left || action.id === NEW_DRAWING
+        ? update({ left: false, failed: null })
+        : {
+            ...drawings,
+            [action.id]: { ...BLANK, paths: action.paths, words: action.words, original: action.paths },
+          };
     case 'restore':
       return entry.paths.length > 0 ? drawings : { ...drawings, [action.id]: { ...BLANK, paths: action.paths } };
     case 'draw':
@@ -99,26 +138,47 @@ function drawingsReducer(drawings: Record<string, Entry>, action: Action): Recor
           })
         : drawings;
     }
+    case 'describe':
+      return update({ words: action.words });
     case 'send':
-      return update({ sent: action.paths });
+      return update({ sent: { paths: action.paths, words: action.words, generationId: null } });
+    case 'started':
+      return entry.sent ? update({ sent: { ...entry.sent, generationId: action.generationId } }) : drawings;
     case 'painted': {
-      const { paths, sent } = entry;
+      const { paths, sent, words } = entry;
       if (sent === null) {
         return drawings;
       }
-      if (!sameStrokes(paths, sent)) {
-        return update({ original: sent, sent: null });
+      if (action.id !== NEW_DRAWING && entry.left) {
+        return remove();
+      }
+      if (!sameStrokes(paths, sent.paths)) {
+        return update({ original: sent.paths, sent: null });
       }
       // A new drawing starts over, and an edit continues from what was painted
       if (action.id === NEW_DRAWING) {
-        return perform({ type: 'clear', cleared: sent }, { original: NO_STROKES, sent: null });
+        return perform({ type: 'clear', cleared: sent.paths }, { words: NO_WORDS, original: NO_STROKES, sent: null });
       }
-      return { ...drawings, [action.id]: { ...BLANK, paths: sent, original: sent } };
+      return { ...drawings, [action.id]: { ...BLANK, paths: sent.paths, words, original: sent.paths } };
     }
-    case 'discard': {
-      const { [action.id]: _discarded, ...rest } = drawings;
-      return rest;
-    }
+    case 'failed':
+      return entry.sent ? update({ sent: null, failed: entry.left ? action.error : null }) : drawings;
+    case 'dismiss':
+      return update({ failed: null });
+    case 'leave':
+      if (action.id === NEW_DRAWING) {
+        return update({ left: true, words: entry.paths.length > 0 ? entry.words : NO_WORDS });
+      }
+      // An edit is over, but what was sent has to come back if it can't be painted
+      return entry.sent
+        ? update({
+            paths: entry.sent.paths,
+            words: entry.sent.words,
+            done: NO_OPERATIONS,
+            undone: NO_OPERATIONS,
+            left: true,
+          })
+        : remove();
   }
 }
 
@@ -166,6 +226,8 @@ export function DrawingProvider({ children }: { children: ReactNode }) {
     });
   }, []);
 
+  useSentDrawing(drawings, dispatch);
+
   const newPaths = drawings[NEW_DRAWING]?.paths ?? NO_STROKES;
   useStoredLater(DRAFT, newPaths.length > 0 ? newPaths : null, loaded);
 
@@ -187,8 +249,22 @@ export function DrawingProvider({ children }: { children: ReactNode }) {
   return <DrawingContext value={value}>{children}</DrawingContext>;
 }
 
+// Here and not in the studio, which can be closed long before the painting ends
+function useSentDrawing(drawings: Record<string, Entry>, dispatch: Dispatch<Action>) {
+  const [id, entry] = Object.entries(drawings).find(([, { sent }]) => sent?.generationId) ?? [];
+  const generation = useGeneration(entry?.sent?.generationId ?? null);
+  const ended = generation && !isInProgress(generation) ? generation : null;
+
+  useEffect(() => {
+    if (id && ended) {
+      dispatch(ended.status === 'succeeded' ? { type: 'painted', id } : { type: 'failed', id, error: ended.error });
+    }
+  }, [id, ended, dispatch]);
+}
+
 export interface Drawing {
   paths: Stroke[];
+  words: Words;
   // The strokes being painted, which stay when more is drawn
   sent: Stroke[] | null;
   // Once the draft has been read
@@ -201,18 +277,24 @@ export interface Drawing {
   undo: () => void;
   redo: () => void;
   clear: () => void;
-  start: (paths?: Stroke[]) => void;
-  send: (paths: Stroke[]) => void;
-  painted: () => void;
-  discard: () => void;
+  describe: (words: Words) => void;
+  start: (paths?: Stroke[], words?: Words) => void;
+  send: (paths: Stroke[], words: Words) => void;
+  started: (generationId: string) => void;
+  failed: (error: GenerationError) => void;
+  leave: () => void;
 }
 
-export function useDrawing(id: string = NEW_DRAWING): Drawing {
+function useDrawings(): Drawings {
   const context = useContext(DrawingContext);
   if (!context) {
     throw new Error('useDrawing must be used within a DrawingProvider');
   }
-  const { drawings, loaded, dispatch } = context;
+  return context;
+}
+
+export function useDrawing(id: string = NEW_DRAWING): Drawing {
+  const { drawings, loaded, dispatch } = useDrawings();
 
   const actions = useMemo(
     () => ({
@@ -220,10 +302,12 @@ export function useDrawing(id: string = NEW_DRAWING): Drawing {
       undo: () => dispatch({ type: 'undo', id }),
       redo: () => dispatch({ type: 'redo', id }),
       clear: () => dispatch({ type: 'clear', id }),
-      start: (paths: Stroke[] = NO_STROKES) => dispatch({ type: 'start', id, paths }),
-      send: (paths: Stroke[]) => dispatch({ type: 'send', id, paths }),
-      painted: () => dispatch({ type: 'painted', id }),
-      discard: () => dispatch({ type: 'discard', id }),
+      describe: (words: Words) => dispatch({ type: 'describe', id, words }),
+      start: (paths: Stroke[] = NO_STROKES, words: Words = NO_WORDS) => dispatch({ type: 'start', id, paths, words }),
+      send: (paths: Stroke[], words: Words) => dispatch({ type: 'send', id, paths, words }),
+      started: (generationId: string) => dispatch({ type: 'started', id, generationId }),
+      failed: (error: GenerationError) => dispatch({ type: 'failed', id, error }),
+      leave: () => dispatch({ type: 'leave', id }),
     }),
     [dispatch, id],
   );
@@ -231,12 +315,36 @@ export function useDrawing(id: string = NEW_DRAWING): Drawing {
   const entry = drawings[id] ?? BLANK;
   return {
     paths: entry.paths,
-    sent: entry.sent,
+    words: entry.words,
+    sent: entry.sent?.paths ?? null,
     loaded,
     changed: !sameStrokes(entry.paths, entry.original),
-    changedSinceSent: !sameStrokes(entry.paths, entry.sent ?? entry.original),
+    changedSinceSent: !sameStrokes(entry.paths, entry.sent?.paths ?? entry.original),
     canUndo: entry.done.length > 0,
     canRedo: entry.undone.length > 0,
     ...actions,
   };
+}
+
+export interface Unpainted {
+  artworkId: string | null;
+  title: string;
+  error: GenerationError;
+  dismiss: () => void;
+}
+
+// A drawing that failed to be painted after the studio was closed
+export function useUnpainted(): Unpainted | null {
+  const { drawings, dispatch } = useDrawings();
+  for (const [id, { words, failed }] of Object.entries(drawings)) {
+    if (failed) {
+      return {
+        artworkId: id === NEW_DRAWING ? null : id,
+        title: words.title,
+        error: failed,
+        dismiss: () => dispatch({ type: 'dismiss', id }),
+      };
+    }
+  }
+  return null;
 }

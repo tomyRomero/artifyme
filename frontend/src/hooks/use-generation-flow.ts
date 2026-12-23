@@ -18,6 +18,11 @@ export const generationKeys = {
   artwork: (id: string) => ['generations', 'artwork', id] as const,
 };
 
+interface StartCallbacks {
+  onStarted?: (generation: Generation) => void;
+  onError?: (error: unknown) => void;
+}
+
 export interface GenerationFlow {
   generation: Generation | null;
   // The painting as it was last seen, for when it fails
@@ -25,7 +30,7 @@ export interface GenerationFlow {
   // Until it's known whether a painting is already running
   isChecking: boolean;
   pollFailed: boolean;
-  start: (request: GenerationRequest, callbacks?: { onError?: (error: unknown) => void }) => void;
+  start: (request: GenerationRequest, callbacks?: StartCallbacks) => void;
   isStarting: boolean;
   cancel: (callbacks?: { onError?: (error: unknown) => void }) => void;
   isCancelling: boolean;
@@ -52,11 +57,9 @@ export function useGenerationFlow(artworkId?: string): GenerationFlow {
   }
 
   const followed = useQuery({
-    queryKey: generationKeys.detail(id ?? ''),
-    queryFn: async ({ signal }) => (await getGeneration(id!, signal)) ?? lostGeneration(queryClient, id!),
+    ...generationQuery(queryClient, id),
     initialData: found?.id === id ? found : undefined,
     enabled: signedIn && id !== null,
-    ...EVEN_OFFLINE,
     refetchInterval: (query) => (query.state.data && !isInProgress(query.state.data) ? false : POLL_INTERVAL_MS),
   });
   const generation = id === null ? null : (followed.data ?? null);
@@ -79,11 +82,14 @@ export function useGenerationFlow(artworkId?: string): GenerationFlow {
 
   const starting = useMutation({
     ...EVEN_OFFLINE,
-    mutationFn: startGeneration,
-    onSuccess: (started) => {
+    // Callbacks given to `mutate` are lost when the studio is closed first
+    mutationFn: ({ request }: { request: GenerationRequest } & StartCallbacks) => startGeneration(request),
+    onError: (error, { onError }) => onError?.(error),
+    onSuccess: (started, { onStarted }) => {
       queryClient.setQueryData(generationKeys.detail(started.id), started);
       queryClient.setQueryData(generationKeys.active, started);
       setId(started.id);
+      onStarted?.(started);
     },
   });
 
@@ -98,7 +104,7 @@ export function useGenerationFlow(artworkId?: string): GenerationFlow {
     lastPreview: generation !== null && seen?.id === generation.id ? seen.preview : null,
     isChecking: status === 'loading' || (signedIn && id === null && active.isPending),
     pollFailed: followed.isError,
-    start: (request, callbacks) => starting.mutate(request, { onError: (error) => callbacks?.onError?.(error) }),
+    start: (request, callbacks) => starting.mutate({ request, ...callbacks }),
     isStarting: starting.isPending,
     cancel: (callbacks) => {
       if (id !== null) {
@@ -114,10 +120,31 @@ export function useGenerationFlow(artworkId?: string): GenerationFlow {
   };
 }
 
+function generationQuery(queryClient: QueryClient, id: string | null) {
+  return {
+    queryKey: generationKeys.detail(id ?? ''),
+    queryFn: async ({ signal }: { signal: AbortSignal }) =>
+      (await getGeneration(id!, signal)) ?? lostGeneration(queryClient, id!),
+    ...EVEN_OFFLINE,
+  };
+}
+
 // The server no longer has it, and it will never finish
 function lostGeneration(queryClient: QueryClient, id: string): Generation {
   const known = queryClient.getQueryData<Generation>(generationKeys.detail(id))!;
-  return { ...known, status: 'failed', error: 'generation_failed', position: null };
+  return { ...known, id, status: 'failed', error: 'generation_failed', position: null };
+}
+
+// One painting until it ends, whatever screen is open
+export function useGeneration(id: string | null): Generation | null {
+  const queryClient = useQueryClient();
+  const signedIn = useSession().status === 'signedIn';
+  const { data } = useQuery({
+    ...generationQuery(queryClient, id),
+    enabled: signedIn && id !== null,
+    refetchInterval: (query) => (query.state.data && !isInProgress(query.state.data) ? false : ACTIVE_POLL_INTERVAL_MS),
+  });
+  return id === null ? null : (data ?? null);
 }
 
 // Keyed by the generation, since a redrawn artwork's own cache still has the old image
@@ -148,6 +175,8 @@ export function useActiveGeneration(): Generation | null {
       wasActive.current = true;
     } else if (wasActive.current) {
       wasActive.current = false;
+      // Opened again, a redrawn artwork would start from the strokes it had before
+      queryClient.removeQueries({ queryKey: artworkKeys.details, type: 'inactive' });
       queryClient.invalidateQueries({ queryKey: artworkKeys.all });
     }
   }, [current, queryClient]);

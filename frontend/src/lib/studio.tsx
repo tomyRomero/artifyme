@@ -5,16 +5,8 @@ import type { ArtworkDetails, GenerationRequest } from '@/api/types';
 import { useArtwork } from '@/hooks/use-artworks';
 import { useGenerationFlow, type GenerationFlow } from '@/hooks/use-generation-flow';
 import { showAlert } from '@/lib/alerts';
-import { useDrawing, type Drawing } from '@/lib/drawing';
+import { NEW_DRAWING, useDrawing, type Drawing, type Words } from '@/lib/drawing';
 import { useSession } from '@/lib/session';
-
-export interface Words {
-  description: string;
-  title: string;
-  style: string | null;
-}
-
-const NO_WORDS: Words = { description: '', title: '', style: null };
 
 type StudioScreen = 'describe' | 'generation';
 type StudioAddress = `/studio/${StudioScreen}` | `/studio/${StudioScreen}?artwork=${string}`;
@@ -57,43 +49,43 @@ export function StudioProvider({ artworkId, children }: StudioProviderProps) {
 
   const drawing = useDrawing(artworkId);
   const flow = useGenerationFlow(artworkId);
-  const [words, setWords] = useState<Words>(NO_WORDS);
+  const { words, leave } = drawing;
   const [sent, setSent] = useState<GenerationRequest | null>(null);
   const [startError, setStartError] = useState<unknown>(null);
 
-  // Only once per artwork, or a refetch would overwrite the edits
-  const [wordsFor, setWordsFor] = useState<string | null>(null);
-  if (artwork && wordsFor !== artwork.id) {
-    setWordsFor(artwork.id);
-    setWords({ description: artwork.description ?? '', title: artwork.title, style: artwork.style });
-  }
-  const startEditing = useEffectEvent(() => {
+  const start = useEffectEvent(() => {
     if (artwork) {
-      drawing.start(artwork.paths);
+      const { description, title, style, paths } = artwork;
+      drawing.start(paths, { description: description ?? '', title, style });
+    } else {
+      drawing.start();
     }
-    return drawing.discard;
   });
-  const loadedId = artwork?.id;
+  // Only once per artwork, or a refetch would overwrite the edits
+  const loadedId = artworkId ? artwork?.id : NEW_DRAWING;
   useEffect(() => {
     if (loadedId) {
-      return startEditing();
+      start();
+      return leave;
     }
-  }, [loadedId]);
-
-  const { painted } = drawing;
-  const succeeded = flow.generation?.status === 'succeeded' ? flow.generation.id : null;
-  useEffect(() => {
-    if (succeeded) {
-      painted();
-    }
-  }, [succeeded, painted]);
+  }, [loadedId, leave]);
 
   const send = (request: GenerationRequest) => {
     setSent(request);
-    drawing.send(request.paths);
+    drawing.send(request.paths, {
+      description: request.description,
+      title: request.title,
+      style: request.style ?? null,
+    });
     setStartError(null);
     flow.reset();
-    flow.start(request, { onError: setStartError });
+    flow.start(request, {
+      onStarted: ({ id }) => drawing.started(id),
+      onError: (error) => {
+        drawing.failed('generation_failed');
+        setStartError(error);
+      },
+    });
   };
 
   const painting = flow.isStarting || (flow.generation !== null && isInProgress(flow.generation));
@@ -102,7 +94,7 @@ export function StudioProvider({ artworkId, children }: StudioProviderProps) {
     status,
     drawing,
     words,
-    setWords,
+    setWords: drawing.describe,
     flow,
     startError,
     sent,

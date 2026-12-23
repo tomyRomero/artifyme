@@ -15,7 +15,7 @@ import { SUNFLOWERS } from '@/lib/samples';
 import { session } from '@/lib/session';
 import { fakeTokens, store, testQueryClient } from '@/test-utils';
 import { goBack, navigate } from '@/test-utils/router';
-import { couch, fakeStudioApi, generation, renderInStudio } from '@/test-utils/studio';
+import { couch, drag, fakeStudioApi, generation, layOutCanvas, renderInStudio } from '@/test-utils/studio';
 
 // Screen tests live outside src/app/, where every file is a route
 
@@ -38,28 +38,13 @@ beforeEach(async () => {
 
 const drawn = (): Stroke[] => studio().drawing.paths;
 
-// Half the artboard's size, so one point is two units
 async function renderCanvas(artworkId?: string) {
   queryClient = testQueryClient();
   studio = await renderInStudio(<CanvasScreen />, artworkId, queryClient);
   if (artworkId) {
     await waitFor(() => expect(studio().status).toBe('ready'));
   }
-  await fireEvent(screen.getByTestId('artboard-space'), 'layout', {
-    nativeEvent: { layout: { x: 0, y: 0, width: 256, height: 384 } },
-  });
-}
-
-async function drag(...points: [number, number][]) {
-  const [[x, y], ...moves] = points;
-  await act(async () =>
-    fireGestureHandler(getByGestureTestId('draw'), [
-      { state: State.BEGAN, x, y },
-      { state: State.ACTIVE, x, y },
-      ...moves.map(([moveX, moveY]) => ({ x: moveX, y: moveY })),
-      { state: State.END },
-    ]),
-  );
+  await layOutCanvas();
 }
 
 // The gesture's own callbacks, for moments the test helper can't stop at

@@ -5,23 +5,28 @@ import { router, Stack } from 'expo-router';
 import { renderRouter, screen } from 'expo-router/testing-library';
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, waitFor } from '@testing-library/react-native';
+import GalleryScreen from '@/app/(tabs)/index';
 import StudioLayout, { unstable_settings } from '@/app/studio/_layout';
 import CanvasScreen from '@/app/studio';
 import DescribeScreen from '@/app/studio/describe';
 import GenerationScreen from '@/app/studio/generation';
+import type { Generation } from '@/api/types';
 import { generationKeys } from '@/hooks/use-generation-flow';
 import { BrushProvider } from '@/lib/brush';
 import { DrawingProvider } from '@/lib/drawing';
 import { PreferencesProvider } from '@/lib/preferences';
 import { session } from '@/lib/session';
-import { fakeTokens, store, testQueryClient } from '@/test-utils';
-import { couch, fakeStudioApi, generation, line } from '@/test-utils/studio';
+import { fakeResponse, fakeTokens, store, testQueryClient } from '@/test-utils';
+import { couch, drag, fakeStudioApi, generation, layOutCanvas, line } from '@/test-utils/studio';
 
 // The studio's screens with the real router
 
 jest.mock('react-native-view-shot', () => ({
   captureRef: jest.fn(async () => 'data:image/png;base64,AAAA'),
 }));
+
+// Polls are up to two seconds apart, longer than the default timeout
+const nextPoll = { timeout: 4000 };
 
 let api: ReturnType<typeof fakeStudioApi>;
 let queryClient: QueryClient;
@@ -59,7 +64,7 @@ async function open(initialUrl: string) {
   const app = renderRouter(
     {
       _layout: Root,
-      index: () => <Text>Gallery</Text>,
+      index: GalleryScreen,
       palette: () => <Text>Color</Text>,
       'studio/_layout': { default: StudioLayout, unstable_settings },
       'studio/index': CanvasScreen,
@@ -120,6 +125,127 @@ describe('a painting still running from before', () => {
     expect(path()).toBe('/studio/generation');
     await act(async () => router.back());
     expect(path()).toBe('/studio');
+  });
+});
+
+describe('a studio left while the sketch is painted', () => {
+  const kept = 'Your sketch is safe.';
+
+  beforeEach(() => {
+    api.artwork = couch;
+  });
+
+  async function sendAndLeave(url: '/studio' | '/studio?artwork=a1') {
+    const { path } = await open('/');
+    await act(async () => router.push(url));
+    await screen.findByRole('button', { name: 'Next' });
+    await layOutCanvas();
+    await drag([5, 5], [50, 5]);
+    await fireEvent.press(screen.getByRole('button', { name: 'Next' }));
+    await fireEvent.changeText(await screen.findByLabelText('What did you draw?'), 'a cat on a couch');
+    await fireEvent.changeText(screen.getByLabelText('Title'), 'Cat');
+    await fireEvent.press(screen.getByRole('button', { name: 'Color it in' }));
+    await fireEvent.press(await screen.findByRole('button', { name: /^Back/ }));
+    expect(path()).toBe('/');
+    return path;
+  }
+
+  function fail(error: Generation['error'], artworkId: string | null = null) {
+    api.generation = generation({ status: 'failed', error, position: null, artworkId });
+  }
+
+  async function nextPolls() {
+    for (let second = 0; second < 3; second++) {
+      await act(async () => jest.advanceTimersByTime(1000));
+    }
+  }
+
+  async function seeOnCanvas(text: string) {
+    await screen.findByTestId('artboard-space');
+    await layOutCanvas();
+    await waitFor(() => expect(screen.getByLabelText('Drawing canvas').props.accessibilityValue).toEqual({ text }));
+  }
+
+  async function openDescribe() {
+    await fireEvent.press(await screen.findByRole('button', { name: 'Next' }));
+    await screen.findByLabelText('What did you draw?');
+  }
+
+  it('says in the gallery that a redraw failed, and opens it with its lines and words', async () => {
+    const path = await sendAndLeave('/studio?artwork=a1');
+
+    fail('interrupted', 'a1');
+    expect(await screen.findByText(`“Cat” couldn’t be painted. ${kept}`, {}, nextPoll)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Open it' }));
+
+    expect(path()).toBe('/studio?artwork=a1');
+    await seeOnCanvas('2 strokes');
+    await openDescribe();
+    expect(screen.getByDisplayValue('a cat on a couch')).toBeTruthy();
+    expect(screen.getByText('The sketch has changed, so it gets a new painting.')).toBeTruthy();
+    await act(async () => router.dismissTo('/'));
+    expect(screen.queryByText(kept, { exact: false })).toBeNull();
+  });
+
+  it('says in the gallery that a new sketch failed, until that is closed, and keeps the draft', async () => {
+    await sendAndLeave('/studio');
+
+    fail('filtered');
+    expect(await screen.findByText(`The safety filter stopped “Cat”. ${kept}`, {}, nextPoll)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+
+    expect(screen.queryByText(kept, { exact: false })).toBeNull();
+    await act(async () => router.push('/studio'));
+    await seeOnCanvas('1 stroke');
+    await openDescribe();
+    expect(screen.getByDisplayValue('a cat on a couch')).toBeTruthy();
+  });
+
+  it('says in the gallery that a redraw never got there', async () => {
+    let answer = () => {};
+    api.startHeld = new Promise<void>((resolve) => (answer = resolve));
+    api.refuseStart = fakeResponse(503);
+    await sendAndLeave('/studio?artwork=a1');
+
+    await act(async () => answer());
+
+    expect(await screen.findByText(`“Cat” couldn’t be painted. ${kept}`)).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Open it' }));
+    await seeOnCanvas('2 strokes');
+  });
+
+  it('keeps a redraw that fails once the studio is open again', async () => {
+    await sendAndLeave('/studio?artwork=a1');
+    api.active = api.generation;
+    await act(async () => router.push('/studio?artwork=a1'));
+    expect(await screen.findByText('2 ahead of you')).toBeTruthy();
+
+    api.active = null;
+    fail('interrupted', 'a1');
+    await fireEvent.press(await screen.findByRole('button', { name: 'Redraw' }, nextPoll));
+
+    await seeOnCanvas('2 strokes');
+  });
+
+  it('starts over with an empty paper once the sketch is painted', async () => {
+    await sendAndLeave('/studio');
+
+    api.generation = generation({ status: 'succeeded', position: null, artworkId: 'a1' });
+    await nextPolls();
+    await act(async () => router.push('/studio'));
+
+    await seeOnCanvas('Empty');
+  });
+
+  it("opens an artwork as it is once it's redrawn", async () => {
+    await sendAndLeave('/studio?artwork=a1');
+
+    api.generation = generation({ status: 'succeeded', position: null, artworkId: 'a1' });
+    api.artwork = { ...couch, paths: [line('#0000FF'), line('#00FF00'), line('#FF0000')] };
+    await nextPolls();
+    await act(async () => router.push('/studio?artwork=a1'));
+
+    await seeOnCanvas('3 strokes');
   });
 });
 
