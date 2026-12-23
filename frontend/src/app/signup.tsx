@@ -56,7 +56,7 @@ export default function CreateAccountScreen() {
   };
 
   return (
-    <Screen sheet scroll edges={['top', 'bottom']} header={<ScreenHeader close />}>
+    <Screen title="Create your account" sheet scroll edges={['top', 'bottom']} header={<ScreenHeader close />}>
       <View style={styles.intro}>
         <AppText variant="display" accessibilityRole="header">
           Create your account

@@ -57,6 +57,7 @@ export default function ArtworkScreen() {
 
   return (
     <Screen
+      title={artwork?.title}
       wall="artwork"
       scroll
       edges={['top', 'bottom']}

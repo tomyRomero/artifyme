@@ -97,7 +97,7 @@ export default function SignInScreen() {
   };
 
   return (
-    <Screen sheet scroll header={<ScreenHeader close />}>
+    <Screen title="Sign in" sheet scroll header={<ScreenHeader close />}>
       <AppText variant="display" accessibilityRole="header" style={styles.title}>
         Welcome back
       </AppText>

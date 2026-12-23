@@ -24,7 +24,7 @@ const LINKS: { label: string; icon: IconName; url: string }[] = [
 
 export default function ContactScreen() {
   return (
-    <Screen scroll edges={['top', 'bottom']} header={<ScreenHeader />}>
+    <Screen title="Contact" scroll edges={['top', 'bottom']} header={<ScreenHeader />}>
       <View style={styles.profile}>
         <Sheet tilt={-3} margin={7} style={{ paddingBottom: 25, ...styles.polaroid }}>
           <Image

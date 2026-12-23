@@ -49,7 +49,7 @@ export default function DeleteAccountScreen() {
 
   if (deleted) {
     return (
-      <Screen scroll footer={<Button size="lg" label="Done" onPress={() => router.back()} />}>
+      <Screen title="Delete account" scroll footer={<Button size="lg" label="Done" onPress={() => router.back()} />}>
         <EmptyState
           picture={<MarkSheet mark="tick" tilt={3} />}
           top={132}
@@ -62,7 +62,7 @@ export default function DeleteAccountScreen() {
   }
 
   return (
-    <Screen scroll edges={['top', 'bottom']} header={<ScreenHeader />}>
+    <Screen title="Delete account" scroll edges={['top', 'bottom']} header={<ScreenHeader />}>
       <AppText variant="display" accessibilityRole="header" style={styles.title}>
         Delete account
       </AppText>

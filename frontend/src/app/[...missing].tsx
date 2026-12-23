@@ -3,7 +3,7 @@ import { EmptyState, MarkSheet, Screen } from '@/components/ui';
 
 export default function NotFoundScreen() {
   return (
-    <Screen scroll edges={['top', 'bottom']}>
+    <Screen title="Nothing here" scroll edges={['top', 'bottom']}>
       <EmptyState
         picture={<MarkSheet mark="question" tilt={-4} />}
         title="Nothing here"

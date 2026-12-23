@@ -19,6 +19,7 @@ const STEPS = [
 export default function AboutScreen() {
   return (
     <Screen
+      title="About"
       scroll
       header={<ScreenHeader />}
       footer={

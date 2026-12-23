@@ -95,6 +95,7 @@ export default function DescribeScreen() {
 
   return (
     <Screen
+      title="Describe"
       wall="describe"
       scroll
       header={<ScreenHeader leaveLabel="Back to the sketch" />}

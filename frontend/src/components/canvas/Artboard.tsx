@@ -17,6 +17,7 @@ import {
   type Size,
   type Trail,
 } from '@/lib/sketch';
+import { onWeb } from '@/lib/device';
 import { paint } from '@/theme/colors';
 import { GuideGrid, Sketch, StrokeLayer } from './Sketch';
 
@@ -207,7 +208,7 @@ export function Artboard({ strokes, pen, grid = false, onStroke, onUndo }: Artbo
             style={board}
             accessible
             accessibilityLabel="Drawing canvas"
-            accessibilityHint={`${pen.shape ? DRAG_TO_DRAW[pen.shape] : 'Draw with one finger'}. Tap with two fingers to undo.`}
+            accessibilityHint={hintFor(pen.shape)}
             accessibilityValue={{ text: describe(strokes.length) }}
           >
             <Sketch strokes={strokes} width={board.width} height={board.height} />
@@ -219,6 +220,13 @@ export function Artboard({ strokes, pen, grid = false, onStroke, onUndo }: Artbo
       )}
     </View>
   );
+}
+
+function hintFor(shape: Pen['shape']): string {
+  if (onWeb()) {
+    return shape ? `${DRAG_TO_DRAW[shape]}.` : 'Drag to draw.';
+  }
+  return `${shape ? DRAG_TO_DRAW[shape] : 'Draw with one finger'}. Tap with two fingers to undo.`;
 }
 
 function describe(strokeCount: number): string {

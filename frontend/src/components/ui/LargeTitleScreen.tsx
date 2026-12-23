@@ -5,6 +5,7 @@ import { nativeDriver } from '@/theme/motion';
 import { gutter } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 import { AppText } from './AppText';
+import { PageTitle } from './PageTitle';
 import { screenTop } from './Screen';
 import { useTabBarSpace } from './TabBar';
 
@@ -26,6 +27,7 @@ export function LargeTitleScreen({ title, children }: { title: string; children:
 
   return (
     <View style={[styles.fill, { backgroundColor: colors.wall }]}>
+      <PageTitle title={title} />
       <Animated.ScrollView
         testID="large-title-scroll"
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {

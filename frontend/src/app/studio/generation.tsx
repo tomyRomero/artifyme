@@ -58,6 +58,7 @@ export default function GenerationScreen() {
 
   return (
     <Screen
+      title={stageText(stage)}
       wall="painting"
       scroll
       padded={false}

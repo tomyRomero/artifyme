@@ -54,7 +54,7 @@ function Guest() {
   const bottom = useTabBarSpace();
 
   return (
-    <Screen wall="gallery" scroll>
+    <Screen title="ArtifyMe" wall="gallery" scroll>
       <View style={[styles.guest, { paddingBottom: bottom }]}>
         <EmptyState
           large
@@ -207,6 +207,7 @@ function Gallery() {
 
   return (
     <Screen
+      title="My drawings"
       wall="gallery"
       padded={false}
       header={<View style={[styles.header, { width: contentWidth - gutter * 2 }]}>{header}</View>}

@@ -14,9 +14,12 @@ import { useKeyboardOpen } from '@/hooks/use-keyboard-open';
 import { type Wall } from '@/theme/colors';
 import { gutter } from '@/theme/tokens';
 import { useTheme, WallProvider } from '@/theme/use-theme';
+import { PageTitle } from './PageTitle';
 
 interface ScreenProps {
   children: ReactNode;
+  // Of the browser tab
+  title?: string;
   wall?: Wall;
   // Stays in place while the content scrolls under it
   header?: ReactNode;
@@ -46,6 +49,7 @@ export function screenBottom(insets: EdgeInsets): number {
 // Android draws edge to edge too
 export function Screen({
   children,
+  title,
   wall = 'me',
   header,
   footer,
@@ -75,6 +79,7 @@ export function Screen({
   return (
     <WallProvider wall={wall}>
       <StatusBar style={statusBar} />
+      {title && <PageTitle title={title} />}
       <KeyboardAvoidingView
         testID="screen"
         behavior="padding"

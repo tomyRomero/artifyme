@@ -20,7 +20,13 @@ export default function MadeScreen() {
   const leave = () => router.dismissTo({ pathname: '/artwork/[id]', params: { id } });
 
   return (
-    <Screen wall="artwork" scroll edges={['top', 'bottom']} header={<ScreenHeader onLeave={leave} />}>
+    <Screen
+      title="How it was made"
+      wall="artwork"
+      scroll
+      edges={['top', 'bottom']}
+      header={<ScreenHeader onLeave={leave} />}
+    >
       <View style={styles.content}>
         <AppText variant="display" accessibilityRole="header" style={styles.title}>
           How it was made

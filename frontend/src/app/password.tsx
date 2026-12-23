@@ -43,7 +43,7 @@ export default function ChangePasswordScreen() {
 
   if (changed) {
     return (
-      <Screen scroll footer={<Button size="lg" label="Done" onPress={() => router.back()} />}>
+      <Screen title="Change password" scroll footer={<Button size="lg" label="Done" onPress={() => router.back()} />}>
         <EmptyState
           picture={<MarkSheet mark="tick" tilt={3} />}
           top={132}
@@ -56,7 +56,7 @@ export default function ChangePasswordScreen() {
   }
 
   return (
-    <Screen scroll edges={['top', 'bottom']} header={<ScreenHeader />}>
+    <Screen title="Change password" scroll edges={['top', 'bottom']} header={<ScreenHeader />}>
       <View style={styles.intro}>
         <AppText variant="display" accessibilityRole="header">
           Change password

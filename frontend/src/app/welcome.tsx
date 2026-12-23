@@ -12,9 +12,10 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Scribble } from '@/components/artwork/Scribble';
 import { Sketch } from '@/components/canvas/Sketch';
-import { AppText, Button, screenBottom, screenTop, Sheet } from '@/components/ui';
+import { AppText, Button, PageTitle, screenBottom, screenTop, Sheet } from '@/components/ui';
 import { DrawingSunflowers } from '@/components/welcome/DrawingSunflowers';
 import { useReduceMotion } from '@/hooks/use-accessibility';
+import { onWeb } from '@/lib/device';
 import { usePreferences } from '@/lib/preferences';
 import { SUNFLOWERS, SUNFLOWERS_WORDS } from '@/lib/samples';
 import { paint, palettes, type Wall } from '@/theme/colors';
@@ -40,7 +41,7 @@ const PAGES: { wall: Wall; title: string; body: string; picture: (page: PageProp
   {
     wall: 'draw',
     title: 'Draw anything',
-    body: 'A few simple lines with your finger are enough.',
+    body: onWeb() ? 'A few simple lines are enough.' : 'A few simple lines with your finger are enough.',
     picture: ({ width, showing }) => (
       <Sheet tilt={-3}>
         <DrawingSunflowers width={width} active={showing} />
@@ -118,6 +119,7 @@ export default function WelcomeScreen() {
 
   return (
     <WallProvider wall={wall}>
+      <PageTitle title="Welcome" />
       <StatusBar style={statusBar} />
       <Animated.View style={[styles.fill, background]}>
         <View style={[styles.header, { paddingTop: screenTop(insets) }]}>
