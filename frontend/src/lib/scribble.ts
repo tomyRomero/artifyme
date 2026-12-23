@@ -7,6 +7,7 @@ export const SCRIBBLE_THICKNESS = 40;
 const ROWS = 15;
 const ROW_HEIGHT = 34;
 const PAST_THE_EDGE = 22;
+const TIP_WIDTH = 10;
 const START: Point = { x: -20, y: 20 };
 
 interface Curve {
@@ -69,6 +70,16 @@ export function trackAlong(points: Point[], parts: number): Point[] {
 export const SCRIBBLE_LENGTH = distancesAlong(drawn).at(-1)!;
 export const scribbleTrack = trackAlong(drawn, 600);
 
+// Between two steps the crayon rests partway along a row, not at the turn between two
+export function restingAt(progress: number): number {
+  if (progress <= 0 || progress >= 1) {
+    return progress;
+  }
+  const rowsDone = Math.max(0, progress * ROWS - 0.6);
+  const whole = Math.floor(rowsDone);
+  return (whole + 0.3 + 0.4 * (rowsDone - whole)) / ROWS;
+}
+
 export function tipAt(track: Point[], progress: number): Point {
   'worklet';
   const at = Math.min(1, Math.max(0, progress)) * (track.length - 1);
@@ -76,6 +87,12 @@ export function tipAt(track: Point[], progress: number): Point {
   const to = track[Math.ceil(at)];
   const between = at - Math.floor(at);
   return { x: from.x + (to.x - from.x) * between, y: from.y + (to.y - from.y) * between };
+}
+
+// The line goes past the edges, but the crayon turns on the paper
+export function onPaper(x: number): number {
+  'worklet';
+  return Math.min(SHEET.width - TIP_WIDTH, Math.max(TIP_WIDTH, x));
 }
 
 // Upside down, it leans toward the middle of the paper from either edge, in degrees

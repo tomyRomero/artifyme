@@ -10,7 +10,17 @@ import Animated, {
 import { Defs, Image, Path, Pattern, Svg } from 'react-native-svg';
 import { Crayon, CRAYON_WIDTH } from '@/components/canvas/Crayon';
 import { useReduceMotion } from '@/hooks/use-accessibility';
-import { leanAt, SCRIBBLE_LENGTH, SCRIBBLE_THICKNESS, scribblePath, scribbleTrack, SHEET, tipAt } from '@/lib/scribble';
+import {
+  leanAt,
+  onPaper,
+  restingAt,
+  SCRIBBLE_LENGTH,
+  SCRIBBLE_THICKNESS,
+  scribblePath,
+  scribbleTrack,
+  SHEET,
+  tipAt,
+} from '@/lib/scribble';
 
 interface ScribbleProps {
   sketch: ReactNode;
@@ -35,13 +45,14 @@ const CLOSING = 0.9;
 export function Scribble({ sketch, painting, progress, paceMs, width, color, crayon = false }: ScribbleProps) {
   const id = useId();
   const reduceMotion = useReduceMotion();
-  const done = useSharedValue(progress);
+  const target = restingAt(progress);
+  const done = useSharedValue(target);
   const height = (width * SHEET.height) / SHEET.width;
   const scale = width / SHEET.width;
 
   useEffect(() => {
-    done.value = reduceMotion ? progress : withTiming(progress, { duration: paceMs, easing: Easing.linear });
-  }, [done, progress, paceMs, reduceMotion]);
+    done.value = reduceMotion ? target : withTiming(target, { duration: paceMs, easing: Easing.linear });
+  }, [done, target, paceMs, reduceMotion]);
 
   // A dash as long as the line, pulled along it
   const line = useAnimatedProps(() => ({ strokeDashoffset: SCRIBBLE_LENGTH * (1 - done.value) + 0.01 }));
@@ -50,7 +61,7 @@ export function Scribble({ sketch, painting, progress, paceMs, width, color, cra
     const { x, y } = tipAt(scribbleTrack, done.value);
     return {
       opacity: done.value > 0 && done.value < 1 ? 1 : 0,
-      transform: [{ translateX: x * scale }, { translateY: y * scale }, { rotate: `${leanAt(x)}deg` }],
+      transform: [{ translateX: onPaper(x) * scale }, { translateY: y * scale }, { rotate: `${leanAt(x)}deg` }],
     };
   });
 
