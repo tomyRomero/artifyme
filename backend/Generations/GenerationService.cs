@@ -123,11 +123,11 @@ public class GenerationService
         }
     }
 
-    // A limit is reached while the generation that many places back is less than a day old
+    // A limit is reached while the generation that many places back is still in the window
     private async Task<TimeSpan?> WaitForDailyLimitAsync(int limit, int? ownerId = null)
     {
         var oldest = await _generations.FindStartOfNthNewestAsync(limit, ownerId);
-        var wait = oldest + TimeSpan.FromDays(1) - Now();
+        var wait = oldest + GenerationSettings.DailyLimitWindow - Now();
         return wait > TimeSpan.Zero ? wait : null;
     }
 

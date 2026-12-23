@@ -4,7 +4,10 @@ namespace ArtifyMe.Generations;
 
 public class GenerationSettings
 {
-    // How many may be started in any 24 hours, whether or not they finish
+    // What both daily limits look back on
+    public static readonly TimeSpan DailyLimitWindow = TimeSpan.FromHours(24);
+
+    // How many may be started in that time, whether or not they finish
     [Range(1, int.MaxValue)]
     public int DailyLimitPerPerson { get; set; } = 30;
 
