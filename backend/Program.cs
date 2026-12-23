@@ -107,7 +107,7 @@ else if (imageStorage.Store == ImageStore.Unavailable)
 if (hasKnownProxies)
     app.UseForwardedHeaders();
 app.UseExceptionHandler();
-// Gives an error without a body one the app can show
+// An error without a body gets one with a message the app can show
 app.UseStatusCodePages();
 
 if (app.Environment.IsDevelopment())

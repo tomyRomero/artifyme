@@ -154,7 +154,7 @@ public class ArtworkTests : IClassFixture<ApiFactory>
 
         public Task<List<ArtworkSummary>> ListAsync(int ownerId, ArtworkQuery query, int skip, int take) =>
             inner.ListAsync(ownerId, query, skip, take);
-        public Task UpdateArtworkAsync(Artwork artwork) => inner.UpdateArtworkAsync(artwork);
+        public Task SaveAsync() => inner.SaveAsync();
         public Task<bool> TryDeleteAsync(Artwork artwork) => inner.TryDeleteAsync(artwork);
         public Task<List<string>> GetImageKeysAsync(int ownerId) => inner.GetImageKeysAsync(ownerId);
     }

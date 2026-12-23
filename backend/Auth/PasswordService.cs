@@ -8,7 +8,7 @@ namespace ArtifyMe.Auth;
 public class PasswordService
 {
     // Checked when there is no PBKDF2 hash to check: a quicker answer would tell that an email has no account
-    private static readonly string NoOnesHash = new PasswordHasher<User>().HashPassword(null!, Guid.NewGuid().ToString());
+    private static readonly string DecoyHash = new PasswordHasher<User>().HashPassword(null!, Guid.NewGuid().ToString());
 
     private readonly IPasswordHasher<User> _hasher;
 
@@ -29,7 +29,7 @@ public class PasswordService
         if (user is { Salt: { } salt } && VerifyLegacyPassword(password, user.PasswordHash!, salt))
             return PasswordVerificationResult.SuccessRehashNeeded;
 
-        _hasher.VerifyHashedPassword(null!, NoOnesHash, password);
+        _hasher.VerifyHashedPassword(null!, DecoyHash, password);
         return PasswordVerificationResult.Failed;
     }
 

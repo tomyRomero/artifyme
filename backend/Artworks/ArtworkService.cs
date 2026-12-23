@@ -76,7 +76,7 @@ public class ArtworkService
         artwork.Title = request.Title?.Trim() ?? artwork.Title;
         artwork.Description = request.Description?.Trim() ?? artwork.Description;
 
-        await _artworkRepository.UpdateArtworkAsync(artwork);
+        await _artworkRepository.SaveAsync();
         return true;
     }
 
