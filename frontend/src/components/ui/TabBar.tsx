@@ -3,17 +3,17 @@ import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { router, type Tabs } from 'expo-router';
 import { useSafeAreaInsets, type EdgeInsets } from 'react-native-safe-area-context';
 import { useKeyboardOpen } from '@/hooks/use-keyboard-open';
-import { paint } from '@/theme/colors';
-import { useTheme } from '@/theme/use-theme';
+import { paint, type Wall } from '@/theme/colors';
+import { useTheme, WallProvider } from '@/theme/use-theme';
 import { AppText } from './AppText';
 import { Glass } from './Glass';
 import { Icon, type IconName } from './Icon';
 
 type TabBarProps = Parameters<NonNullable<ComponentProps<typeof Tabs>['tabBar']>>[0];
 
-const TABS: Record<string, { label: string; icon: IconName }> = {
-  index: { label: 'Drawings', icon: 'drawings' },
-  profile: { label: 'Me', icon: 'me' },
+const TABS: Record<string, { label: string; icon: IconName; wall: Wall }> = {
+  index: { label: 'Drawings', icon: 'drawings', wall: 'gallery' },
+  profile: { label: 'Me', icon: 'me', wall: 'me' },
 };
 
 const HEIGHT = 62;
@@ -28,7 +28,8 @@ export function useTabBarSpace(): number {
 }
 
 export function TabBar({ state, navigation }: TabBarProps) {
-  const { colors } = useTheme();
+  const { wall } = TABS[state.routes[state.index].name];
+  const { colors } = useTheme(wall);
   const insets = useSafeAreaInsets();
   const typing = useKeyboardOpen();
 
@@ -38,35 +39,37 @@ export function TabBar({ state, navigation }: TabBarProps) {
   }
   return (
     <View style={[styles.place, { bottom: bottomGap(insets) }]} pointerEvents="box-none">
-      <Glass style={styles.bar}>
-        <View role="tablist" style={styles.tabs}>
-          {state.routes.map((route, index) => {
-            const tab = TABS[route.name];
-            const selected = index === state.index;
-            return (
-              <Pressable
-                key={route.key}
-                role="tab"
-                aria-selected={selected}
-                accessibilityLabel={tab.label}
-                onPress={() => {
-                  const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-                  if (!selected && !event.defaultPrevented) {
-                    navigation.navigate(route.name);
-                  }
-                }}
-                style={[styles.tab, selected && { backgroundColor: colors.glassSelected }]}
-              >
-                <Icon name={tab.icon} color={colors.ink} />
-                {/* Capped, because the bar's height is fixed */}
-                <AppText variant="tab" maxFontSizeMultiplier={1.4}>
-                  {tab.label}
-                </AppText>
-              </Pressable>
-            );
-          })}
-        </View>
-      </Glass>
+      <WallProvider wall={wall}>
+        <Glass style={styles.bar}>
+          <View role="tablist" style={styles.tabs}>
+            {state.routes.map((route, index) => {
+              const tab = TABS[route.name];
+              const selected = index === state.index;
+              return (
+                <Pressable
+                  key={route.key}
+                  role="tab"
+                  aria-selected={selected}
+                  accessibilityLabel={tab.label}
+                  onPress={() => {
+                    const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+                    if (!selected && !event.defaultPrevented) {
+                      navigation.navigate(route.name);
+                    }
+                  }}
+                  style={[styles.tab, selected && { backgroundColor: colors.glassSelected }]}
+                >
+                  <Icon name={tab.icon} color={colors.ink} />
+                  {/* Capped, because the bar's height is fixed */}
+                  <AppText variant="tab" maxFontSizeMultiplier={1.4}>
+                    {tab.label}
+                  </AppText>
+                </Pressable>
+              );
+            })}
+          </View>
+        </Glass>
+      </WallProvider>
       <Pressable
         onPress={() => router.push('/studio')}
         accessibilityRole="button"

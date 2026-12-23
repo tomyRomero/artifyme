@@ -74,14 +74,36 @@ const walls: Record<Scheme, Record<Wall, string>> = {
   },
 };
 
-const light: Omit<Palette, 'wall'> = {
+// Frosted glass over the bare wall, as solid colors. White paper passes under the tab bar,
+// and see-through glass would vanish on it.
+const glass: Record<Scheme, Record<Wall, string>> = {
+  light: {
+    gallery: '#FFEEB8',
+    draw: '#BED5E7',
+    painting: '#FFE1F1',
+    artwork: '#B8DFC5',
+    describe: '#B8F8F1',
+    me: '#EDE4FF',
+  },
+  dark: {
+    gallery: '#31274C',
+    draw: '#1F3249',
+    painting: '#49233A',
+    artwork: '#1F372E',
+    describe: '#1F3E49',
+    me: '#312F67',
+  },
+};
+
+type OnEveryWall = Omit<Palette, 'wall' | 'glass'>;
+
+const light: OnEveryWall = {
   ink: '#17171C',
   inkMuted: 'rgba(23, 23, 28, 0.78)',
   line: 'rgba(23, 23, 28, 0.16)',
   button: '#17171C',
   onButton: '#FFFFFF',
   buttonQuiet: 'rgba(255, 255, 255, 0.5)',
-  glass: 'rgba(255, 255, 255, 0.72)',
   glassEdge: 'rgba(255, 255, 255, 0.75)',
   glassSelected: 'rgba(23, 23, 28, 0.12)',
   card: '#FFFFFF',
@@ -106,7 +128,7 @@ const light: Omit<Palette, 'wall'> = {
 // These carry white words in light mode too
 export const deepWalls: ReadonlySet<Wall> = new Set(['draw', 'artwork']);
 
-const deep: Omit<Palette, 'wall'> = {
+const deep: OnEveryWall = {
   ...light,
   ink: '#FFFFFF',
   inkMuted: 'rgba(255, 255, 255, 0.93)',
@@ -116,14 +138,13 @@ const deep: Omit<Palette, 'wall'> = {
   buttonQuiet: 'rgba(255, 255, 255, 0.08)',
 };
 
-const dark: Omit<Palette, 'wall'> = {
+const dark: OnEveryWall = {
   ink: '#F6F4EF',
   inkMuted: 'rgba(246, 244, 239, 0.82)',
   line: 'rgba(255, 255, 255, 0.24)',
   button: '#FFFFFF',
   onButton: '#17171C',
   buttonQuiet: 'rgba(255, 255, 255, 0.14)',
-  glass: 'rgba(44, 44, 52, 0.7)',
   glassEdge: 'rgba(255, 255, 255, 0.16)',
   glassSelected: 'rgba(255, 255, 255, 0.16)',
   card: 'rgba(0, 0, 0, 0.26)',
@@ -147,8 +168,8 @@ const dark: Omit<Palette, 'wall'> = {
 
 function palettesFor(wall: Wall): Record<Scheme, Palette> {
   return {
-    light: { ...(deepWalls.has(wall) ? deep : light), wall: walls.light[wall] },
-    dark: { ...dark, wall: walls.dark[wall] },
+    light: { ...(deepWalls.has(wall) ? deep : light), wall: walls.light[wall], glass: glass.light[wall] },
+    dark: { ...dark, wall: walls.dark[wall], glass: glass.dark[wall] },
   };
 }
 
