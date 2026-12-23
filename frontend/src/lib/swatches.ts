@@ -1,5 +1,3 @@
-import { contrast } from '@/theme/contrast';
-
 export interface Swatch {
   name: string;
   color: string;
@@ -34,6 +32,19 @@ export function colorName(color: string): string {
   return swatches.find((swatch) => swatch.color.toLowerCase() === color.toLowerCase())?.name ?? color;
 }
 
-export function markOn(color: string): string {
-  return contrast('#000000', color) >= contrast('#FFFFFF', color) ? '#000000' : '#FFFFFF';
+const TRAY = ['#171A21', '#33658A', '#6874E7', '#B8304F', '#F26419', '#F6AE2D', '#758E4F', '#8B4513'];
+
+// The eight kept at hand. A color from the box takes the last place.
+export function trayColors(color: string): string[] {
+  return TRAY.includes(color) ? TRAY : [...TRAY.slice(0, -1), color];
+}
+
+// Too close to what is behind it to be seen. Contrast alone would count a red on a blue as faint.
+export function isFaintOn(color: string, background: string): boolean {
+  const [from, to] = [channels(color), channels(background)];
+  return Math.hypot(...from.map((channel, index) => channel - to[index])) < 70;
+}
+
+function channels(color: string): number[] {
+  return [1, 3, 5].map((start) => parseInt(color.slice(start, start + 2), 16));
 }

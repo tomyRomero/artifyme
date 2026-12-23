@@ -9,6 +9,7 @@ import * as Haptics from 'expo-haptics';
 import CanvasScreen from '@/app/studio';
 import type { Stroke } from '@/api/types';
 import type { Studio } from '@/lib/studio';
+import { STRIP_DURATION_MS } from '@/components/ui/PaperStrip';
 import { session } from '@/lib/session';
 import { fakeTokens, store } from '@/test-utils';
 import { goBack, navigate } from '@/test-utils/router';
@@ -66,6 +67,12 @@ function drawCallbacks() {
     >;
   };
   return handlers;
+}
+
+async function press(...names: string[]) {
+  for (const name of names) {
+    await fireEvent.press(screen.getByRole('button', { name }));
+  }
 }
 
 const touch = (id: number, x: number, y: number) => ({ id, x, y });
@@ -298,7 +305,7 @@ describe('the canvas tools', () => {
 
   it('draws a shape from corner to corner, showing it while it is dragged', async () => {
     await renderCanvas();
-    await fireEvent.press(screen.getByRole('button', { name: 'Rectangle' }));
+    await press('Shapes', 'Rectangle');
     const { onBegin, onUpdate, onFinalize } = drawCallbacks();
 
     await act(async () => onBegin({ x: 10, y: 10 }));
@@ -313,12 +320,12 @@ describe('the canvas tools', () => {
       'accessibilityHint',
       'Drag to draw a rectangle. Tap with two fingers to undo.',
     );
-    expect(screen.getByLabelText('Line width')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Shapes' })).toBeSelected();
   });
 
   it("doesn't draw a shape from a tap", async () => {
     await renderCanvas();
-    await fireEvent.press(screen.getByRole('button', { name: 'Ellipse' }));
+    await press('Shapes', 'Ellipse');
 
     await drag([20, 20], [21, 21]);
 
@@ -329,18 +336,18 @@ describe('the canvas tools', () => {
     await renderCanvas();
     expect(screen.queryByTestId('guide-grid')).toBeNull();
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Guide grid' }));
+    await press('Shapes', 'Guide grid');
 
     // Only the canvas has it, not the sketch sent to the model
     expect(screen.getAllByTestId('guide-grid', { includeHiddenElements: true })).toHaveLength(1);
+    await press('Shapes');
     expect(screen.getByRole('button', { name: 'Guide grid' })).toBeSelected();
     expect(studio().drawing.paths).toEqual([]);
   });
 
   it('keeps the guide grid over a stroke while it is drawn, so erasing never hides it', async () => {
     await renderCanvas();
-    await fireEvent.press(screen.getByRole('button', { name: 'Guide grid' }));
-    await fireEvent.press(screen.getByRole('button', { name: 'Eraser' }));
+    await press('Shapes', 'Guide grid', 'Eraser');
 
     await act(async () => drawCallbacks().onBegin({ x: 10, y: 10 }));
 
@@ -351,22 +358,24 @@ describe('the canvas tools', () => {
     expect(layers.indexOf('live-stroke')).toBeGreaterThan(-1);
   });
 
-  it('draws with the size set on the slider', async () => {
+  it('draws with the line and the color picked', async () => {
     await renderCanvas();
+    expect(screen.getByRole('button', { name: 'Medium line' })).toBeSelected();
 
-    await fireEvent(screen.getByLabelText('Brush size'), 'valueChange', 20);
+    await press('Thick line', 'Crimson');
     await drag([5, 5], [50, 5]);
 
-    expect(drawn()[0].size).toBe(20);
+    expect(drawn()[0]).toMatchObject({ size: 14, color: '#B8304F' });
+    expect(screen.getByRole('button', { name: 'Thick line' })).toBeSelected();
+    expect(screen.getByRole('button', { name: 'Crimson' })).toBeSelected();
   });
 
-  it('shows the brush at the size it draws on this board', async () => {
+  it('opens every color from the crayon in use', async () => {
     await renderCanvas();
 
-    await fireEvent(screen.getByLabelText('Brush size'), 'valueChange', 20);
+    await press('All colors');
 
-    // The board is half size, so 20 units is 10 points
-    expect(screen.getByTestId('brush-preview', { includeHiddenElements: true })).toHaveStyle({ width: 10, height: 10 });
+    expect(router.push).toHaveBeenCalledWith('/palette');
   });
 
   it('undoes and redoes with the buttons, which are off when there is nothing to undo or redo', async () => {
@@ -384,20 +393,19 @@ describe('the canvas tools', () => {
     expect(screen.getByRole('button', { name: 'Redo' })).toBeDisabled();
   });
 
-  it('clears without asking, and offers to undo it', async () => {
+  it('clears from the eraser without asking, and offers to undo it', async () => {
     await renderCanvas();
-    expect(screen.getByRole('button', { name: 'Clear canvas' })).toBeDisabled();
     await drag([5, 5], [50, 5]);
     await drag([5, 50], [50, 50]);
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Clear canvas' }));
+    await press('Eraser', 'Eraser', 'Clear the paper');
     expect(drawn()).toEqual([]);
     const note = screen.getByTestId('paper-strip');
-    expect(within(note).getByText('Canvas cleared')).toBeTruthy();
+    expect(within(note).getByText('Paper cleared')).toBeTruthy();
 
     await fireEvent.press(within(note).getByRole('button', { name: 'Undo' }));
     expect(drawn()).toHaveLength(2);
-    expect(screen.queryByText('Canvas cleared')).toBeNull();
+    expect(screen.queryByText('Paper cleared')).toBeNull();
   });
 
   it('is felt when the tool changes, not when the one in use is tapped', async () => {
@@ -413,11 +421,11 @@ describe('the canvas tools', () => {
   it('drops the note about clearing once something new is drawn', async () => {
     await renderCanvas();
     await drag([5, 5], [50, 5]);
-    await fireEvent.press(screen.getByRole('button', { name: 'Clear canvas' }));
+    await press('Eraser', 'Eraser', 'Clear the paper');
 
     await drag([5, 50], [50, 50]);
 
-    expect(screen.queryByText('Canvas cleared')).toBeNull();
+    expect(screen.queryByText('Paper cleared')).toBeNull();
   });
 
   it('moves on to describing the sketch, once there is one', async () => {
@@ -432,16 +440,21 @@ describe('the canvas tools', () => {
 });
 
 describe('the tip about undoing', () => {
+  const TIP = 'Tap with two fingers to undo';
   const loadPreferences = () => act(async () => {});
 
-  it('shows until it is dismissed', async () => {
+  it('shows after the first stroke, for a moment', async () => {
     await renderCanvas();
     await loadPreferences();
-    expect(screen.getByLabelText('Tip: tap with two fingers to undo.')).toBeTruthy();
+    expect(screen.queryByText(TIP)).toBeNull();
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Got it' }));
+    jest.useFakeTimers();
+    await drag([5, 5], [50, 5]);
+    expect(screen.getByText(TIP)).toBeTruthy();
 
-    expect(screen.queryByLabelText('Tip: tap with two fingers to undo.')).toBeNull();
+    await act(async () => jest.advanceTimersByTime(STRIP_DURATION_MS));
+    expect(screen.queryByText(TIP)).toBeNull();
+    jest.useRealTimers();
   });
 
   it('goes once two fingers have undone something', async () => {
@@ -456,8 +469,9 @@ describe('the tip about undoing', () => {
         { state: State.END },
       ]),
     );
+    await drag([5, 5], [50, 5]);
 
-    expect(screen.queryByLabelText('Tip: tap with two fingers to undo.')).toBeNull();
+    expect(screen.queryByText(TIP)).toBeNull();
   });
 
   it('stays gone on later launches', async () => {
@@ -465,8 +479,9 @@ describe('the tip about undoing', () => {
 
     await renderCanvas();
     await loadPreferences();
+    await drag([5, 5], [50, 5]);
 
-    expect(screen.queryByLabelText('Tip: tap with two fingers to undo.')).toBeNull();
+    expect(screen.queryByText(TIP)).toBeNull();
   });
 });
 

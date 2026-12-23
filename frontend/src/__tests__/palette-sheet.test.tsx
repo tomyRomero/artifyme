@@ -40,7 +40,7 @@ describe('the color sheet', () => {
     expect(screen.queryByText('Recent')).toBeNull();
   });
 
-  it('draws with the color picked, closes, and offers it again next time', async () => {
+  it('draws with the color picked, closes, and offers the one before it next time', async () => {
     await renderSheet();
 
     await fireEvent.press(screen.getByRole('button', { name: 'Tomato' }));
@@ -48,7 +48,10 @@ describe('the color sheet', () => {
     expect(screen.getByTestId('brush-color')).toHaveTextContent('#FA3741');
     expect(Haptics.selectionAsync).toHaveBeenCalledTimes(1);
     expect(router.back).toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Olive' }));
+
     expect(screen.getByText('Recent')).toBeTruthy();
-    expect(screen.getAllByRole('button', { name: 'Tomato' })).toHaveLength(2);
+    expect(screen.getByRole('button', { name: 'Tomato, used before' })).toBeTruthy();
   });
 });

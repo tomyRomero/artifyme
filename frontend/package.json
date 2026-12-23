@@ -31,7 +31,6 @@
   },
   "dependencies": {
     "@expo-google-fonts/nunito": "^0.4.2",
-    "@react-native-community/slider": "5.2.0",
     "@tanstack/react-query": "^5.104.0",
     "expo": "~57.0.34",
     "expo-constants": "~57.0.20",

@@ -154,13 +154,11 @@ function AppStack() {
       <Stack.Screen name="welcome" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
       <Stack.Screen
         name="palette"
-        options={{
-          presentation: 'formSheet',
-          sheetAllowedDetents: [0.5, 1],
-          sheetGrabberVisible: true,
-          sheetCornerRadius: 28,
-          contentStyle: { backgroundColor: colors.card },
-        }}
+        options={
+          Platform.OS === 'web'
+            ? { presentation: 'transparentModal', animation: 'fade', contentStyle: { backgroundColor: 'transparent' } }
+            : { presentation: 'formSheet', sheetAllowedDetents: 'fitToContents', sheetCornerRadius: 47 }
+        }
       />
       <Stack.Screen name="devices" />
       <Stack.Screen name="contact" options={{ presentation: 'modal' }} />

@@ -1,5 +1,7 @@
 import { beforeEach, expect, jest } from '@jest/globals';
 
+jest.mock('react-native-worklets', () => require('react-native-worklets/src/mock'));
+
 // expo-secure-store, in memory
 jest.mock('expo-secure-store', () => {
   const items = new Map<string, string>();

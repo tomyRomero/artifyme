@@ -1,17 +1,19 @@
 import { useState } from 'react';
-import { AccessibilityInfo, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { router } from 'expo-router';
 import type { Stroke } from '@/api/types';
 import { Artboard } from '@/components/canvas/Artboard';
-import { Toolbar } from '@/components/canvas/Toolbar';
-import { Banner, Button, IconButton, Screen, PaperStrip } from '@/components/ui';
-import { isShape, useBrush } from '@/lib/brush';
+import { ToolRow, type ToolMenu } from '@/components/canvas/ToolRow';
+import { Tray } from '@/components/canvas/Tray';
+import { Button, IconButton, Menu, MenuDivider, MenuItem, PaperStrip, Screen } from '@/components/ui';
+import { isShape, SHAPES, useBrush } from '@/lib/brush';
 import { useHaptics } from '@/lib/haptics';
 import { usePreferences } from '@/lib/preferences';
-import { ARTBOARD } from '@/lib/sketch';
 import { useCloseStudio, useOpenPainting, useStudio } from '@/lib/studio';
 import { paint } from '@/theme/colors';
-import { spacing } from '@/theme/tokens';
+
+// Rubbing out takes a wider stroke than drawing
+const ERASER_SCALE = 3;
 
 export default function CanvasScreen() {
   const studio = useStudio();
@@ -20,14 +22,17 @@ export default function CanvasScreen() {
   const brush = useBrush();
   const preferences = usePreferences();
   const haptic = useHaptics();
-  const [scale, setScale] = useState(0);
-  const [cleared, setCleared] = useState<number | null>(null);
+  const { height } = useWindowDimensions();
+  const [cleared, setCleared] = useState(false);
+  const [menu, setMenu] = useState<ToolMenu | null>(null);
+  const erasing = brush.tool === 'eraser';
+  const trayHeight = Math.round(Math.min(224, Math.max(170, height * 0.256)));
 
   useOpenPainting();
 
   const draw = (stroke: Stroke) => {
     drawing.draw(stroke);
-    setCleared(null);
+    setCleared(false);
   };
 
   const undo = () => {
@@ -35,7 +40,7 @@ export default function CanvasScreen() {
       return;
     }
     drawing.undo();
-    setCleared(null);
+    setCleared(false);
     haptic('undo');
     AccessibilityInfo.announceForAccessibility('Undone');
   };
@@ -47,82 +52,102 @@ export default function CanvasScreen() {
 
   const redo = () => {
     drawing.redo();
-    setCleared(null);
+    setCleared(false);
     haptic('undo');
     AccessibilityInfo.announceForAccessibility('Redone');
   };
 
   const clear = () => {
     drawing.clear();
-    setCleared(Date.now());
+    setCleared(true);
     haptic('clear');
   };
 
+  const pickFromMenu = (action: () => void) => () => {
+    setMenu(null);
+    action();
+  };
+
+  const showUndoTip =
+    Platform.OS !== 'web' && preferences.loaded && !preferences.undoTipSeen && drawing.canUndo && !cleared;
+
   return (
-    <Screen wall="draw" edges={['top', 'bottom']}>
+    <Screen wall="draw" padded={false}>
       <View style={styles.header}>
         <IconButton icon="close" accessibilityLabel="Close" onPress={close} />
-        <IconButton
-          icon="bin"
-          accessibilityLabel="Clear canvas"
-          onPress={clear}
-          disabled={drawing.paths.length === 0}
-        />
+        <View style={styles.space} />
         <IconButton icon="undo" accessibilityLabel="Undo" onPress={undo} disabled={!drawing.canUndo} />
         <IconButton icon="redo" accessibilityLabel="Redo" onPress={redo} disabled={!drawing.canRedo} />
-        <IconButton
-          icon={preferences.grid ? 'grid' : 'grid'}
-          accessibilityLabel="Guide grid"
-          selected={preferences.grid}
-          onPress={() => preferences.setGrid(!preferences.grid)}
-        />
-        <View style={styles.spacer} />
+        <View style={styles.space} />
         {/* Capped so it fits beside the icons */}
         <Button
           label="Next"
           onPress={() => router.push(studio.address('describe'))}
           disabled={drawing.paths.length === 0}
           maxFontSizeMultiplier={2}
+          style={styles.next}
         />
       </View>
-
-      {preferences.loaded && !preferences.undoTipSeen && (
-        <View style={styles.tip}>
-          <Banner
-            tone="info"
-            message="Tip: tap with two fingers to undo."
-            action={{ label: 'Got it', onPress: preferences.dismissUndoTip }}
-          />
-        </View>
-      )}
 
       <View style={styles.board}>
         <Artboard
           strokes={drawing.paths}
           pen={{
-            color: brush.tool === 'eraser' ? paint.paper : brush.color,
-            size: brush.size,
+            color: erasing ? paint.paper : brush.color,
+            size: erasing ? brush.size * ERASER_SCALE : brush.size,
             brush: brush.tool === 'pencil' || brush.tool === 'marker' ? brush.tool : 'pen',
             shape: isShape(brush.tool) ? brush.tool : null,
           }}
           grid={preferences.grid}
           onStroke={draw}
           onUndo={undoWithTwoFingers}
-          onResize={(board) => setScale(board.width / ARTBOARD.width)}
         />
-        {cleared !== null && (
-          <View style={styles.toast}>
+        <View style={styles.strip} pointerEvents="box-none">
+          {cleared && (
             <PaperStrip
-              key={cleared}
-              message="Canvas cleared"
+              message="Paper cleared"
               action={{ label: 'Undo', onPress: undo }}
-              onHide={() => setCleared(null)}
+              onHide={() => setCleared(false)}
             />
-          </View>
-        )}
+          )}
+          {showUndoTip && <PaperStrip message="Tap with two fingers to undo" onHide={preferences.dismissUndoTip} />}
+        </View>
       </View>
 
-      <Toolbar scale={scale} onOpenColors={() => router.push('/palette')} />
+      <ToolRow menu={menu} onOpenMenu={setMenu} />
+      <View style={{ height: trayHeight }}>
+        <Tray color={brush.color} onPick={brush.pickColor} onOpenColors={() => router.push('/palette')} />
+      </View>
+
+      {menu !== null && (
+        <Menu onClose={() => setMenu(null)} style={[styles.menu, { bottom: trayHeight + 52 }]}>
+          {menu === 'eraser' ? (
+            <MenuItem icon="bin" label="Clear the paper" destructive onPress={pickFromMenu(clear)} />
+          ) : (
+            <>
+              {SHAPES.map(({ tool, label }) => (
+                <MenuItem
+                  key={tool}
+                  icon={tool}
+                  label={label}
+                  selected={brush.tool === tool}
+                  onPress={pickFromMenu(() => {
+                    haptic('pick');
+                    brush.setTool(tool);
+                  })}
+                />
+              ))}
+              <MenuDivider />
+              <MenuItem
+                icon="grid"
+                label="Guide grid"
+                selected={preferences.grid}
+                onPress={pickFromMenu(() => preferences.setGrid(!preferences.grid))}
+              />
+            </>
+          )}
+        </Menu>
+      )}
     </Screen>
   );
 }
@@ -131,23 +156,28 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xxs,
-    paddingVertical: spacing.sm,
+    gap: 2,
+    paddingLeft: 12,
+    paddingRight: 16,
   },
-  spacer: {
+  space: {
     flex: 1,
   },
-  tip: {
-    marginBottom: spacing.md,
+  next: {
+    marginLeft: 8,
   },
   board: {
     flex: 1,
-    marginBottom: spacing.md,
+    marginVertical: 12,
+    marginHorizontal: 16,
   },
-  toast: {
+  strip: {
     position: 'absolute',
     left: 0,
     right: 0,
-    bottom: spacing.md,
+    bottom: 12,
+  },
+  menu: {
+    alignSelf: 'center',
   },
 });

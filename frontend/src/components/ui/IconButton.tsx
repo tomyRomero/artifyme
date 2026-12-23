@@ -9,6 +9,7 @@ import { selectedState } from './selected';
 interface IconButtonProps {
   icon: IconName;
   accessibilityLabel: string;
+  accessibilityHint?: string;
   onPress: () => void;
   variant?: 'bare' | 'glass';
   color?: ColorToken;
@@ -24,6 +25,7 @@ interface IconButtonProps {
 export function IconButton({
   icon,
   accessibilityLabel,
+  accessibilityHint,
   onPress,
   variant = 'bare',
   color = 'ink',
@@ -41,6 +43,7 @@ export function IconButton({
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
+      accessibilityHint={accessibilityHint}
       aria-disabled={disabled}
       aria-expanded={expanded}
       {...selectedState(selected)}

@@ -1,5 +1,15 @@
 import { describe, expect, it } from '@jest/globals';
-import { endStroke, fitArtboard, shapePath, smoothPoint, strokePath, toPath } from '@/lib/sketch';
+import {
+  endTrail,
+  extendTrail,
+  fitArtboard,
+  shapePath,
+  smoothPoint,
+  startTrail,
+  strokePath,
+  toPath,
+  trailPath,
+} from '@/lib/sketch';
 
 describe('fitArtboard', () => {
   it('fills the width of a tall space, keeping the 2:3 shape', () => {
@@ -16,10 +26,6 @@ describe('fitArtboard', () => {
 });
 
 describe('smoothPoint', () => {
-  it('keeps the first point where the finger is', () => {
-    expect(smoothPoint(undefined, { x: 10, y: 20 })).toEqual({ x: 10, y: 20 });
-  });
-
   it('drops a point too close to the last one', () => {
     expect(smoothPoint({ x: 10, y: 10 }, { x: 11, y: 11 })).toBeNull();
   });
@@ -32,34 +38,29 @@ describe('smoothPoint', () => {
   });
 });
 
-describe('endStroke', () => {
-  it('ends the stroke where the finger lifted', () => {
-    expect(
-      endStroke(
-        [
-          { x: 0, y: 0 },
-          { x: 70, y: 0 },
-        ],
-        { x: 100, y: 0 },
-      ),
-    ).toEqual([
-      { x: 0, y: 0 },
-      { x: 70, y: 0 },
-      { x: 100, y: 0 },
+describe('a trail', () => {
+  const trail = (...points: [number, number][]) => {
+    const [first, ...rest] = points.map(([x, y]) => ({ x, y }));
+    return rest.reduce(extendTrail, startTrail(first));
+  };
+
+  it('grows into the path of all its points', () => {
+    expect(trailPath(trail([0, 0], [10, 0], [20, 10], [30, 0]))).toEqual([
+      'M0,0',
+      'Q10,0 15,5',
+      'Q20,10 25,5',
+      'L30,0',
     ]);
   });
 
-  it("doesn't add a point where the stroke already ends", () => {
-    const points = [
-      { x: 0, y: 0 },
-      { x: 50, y: 50 },
-    ];
-
-    expect(endStroke(points, { x: 50.4, y: 50 })).toBe(points);
+  it('ends where the finger lifted', () => {
+    expect(trailPath(endTrail(trail([0, 0], [70, 0]), { x: 100, y: 0 }))).toEqual(['M0,0', 'Q70,0 85,0', 'L100,0']);
   });
 
-  it('ends a tap where it started', () => {
-    expect(endStroke([{ x: 5, y: 5 }], { x: 5, y: 5 })).toEqual([{ x: 5, y: 5 }]);
+  it("doesn't add a point where it already ends", () => {
+    const drawn = trail([0, 0], [50, 50]);
+
+    expect(endTrail(drawn, { x: 50.4, y: 50 })).toBe(drawn);
   });
 });
 

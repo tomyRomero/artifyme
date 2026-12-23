@@ -2,19 +2,22 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import type { BrushType, Stroke } from '@/api/types';
+import { Sheet } from '@/components/ui';
 import {
   ARTBOARD,
-  endStroke,
+  endTrail,
+  extendTrail,
   fitArtboard,
   shapePath,
   smoothPoint,
-  toPath,
+  startTrail,
+  trailPath,
   type Point,
   type Shape,
   type Size,
+  type Trail,
 } from '@/lib/sketch';
 import { paint } from '@/theme/colors';
-import { useTheme } from '@/theme/use-theme';
 import { GuideGrid, Sketch, StrokeLayer } from './Sketch';
 
 interface Pen {
@@ -31,11 +34,11 @@ interface ArtboardProps {
   grid?: boolean;
   onStroke: (stroke: Stroke) => void;
   onUndo: () => void;
-  onResize?: (board: Size) => void;
 }
 
 interface Recording extends Pen {
-  points: Point[];
+  start: Point;
+  trail: Trail;
   finger: Point;
   // Past the wobble of a finger held still
   moved: boolean;
@@ -50,21 +53,15 @@ const DRAG_TO_DRAW: Record<Shape, string> = {
   ellipse: 'Drag to draw an ellipse',
 };
 
-function recorded(current: Recording, finger: Point): Stroke {
-  const path = current.shape ? shapePath(current.shape, current.points[0], finger) : toPath(current.points);
+function recorded({ shape, color, size, brush, start, trail, finger }: Recording): Stroke {
+  const path = shape ? shapePath(shape, start, finger) : trailPath(trail);
   // A pen is the default, so it isn't written down
-  return { path, color: current.color, size: current.size, ...(current.brush !== 'pen' && { brush: current.brush }) };
+  return { path, color, size, ...(brush !== 'pen' && { brush }) };
 }
 
-export function Artboard({ strokes, pen, grid = false, onStroke, onUndo, onResize }: ArtboardProps) {
-  const { colors } = useTheme();
+export function Artboard({ strokes, pen, grid = false, onStroke, onUndo }: ArtboardProps) {
   const [space, setSpace] = useState<Size>({ width: 0, height: 0 });
   const board = fitArtboard(space);
-
-  const layout = (next: Size) => {
-    setSpace(next);
-    onResize?.(fitArtboard(next));
-  };
 
   // A ref, so no points are lost when touches arrive faster than renders
   const recording = useRef<Recording | null>(null);
@@ -82,11 +79,11 @@ export function Artboard({ strokes, pen, grid = false, onStroke, onUndo, onResiz
   /* eslint-disable react-hooks/refs -- the handlers read the refs on touches, never during render */
   const [gesture] = useState(() => {
     const toArtboard = ({ x, y }: Point): Point => ({ x: x * latest.current.scale, y: y * latest.current.scale });
-    const show = (current: Recording | null) => setLive(current && recorded(current, current.finger));
+    const show = (current: Recording | null) => setLive(current && recorded(current));
 
     const start = (position: Point) => {
       const finger = toArtboard(position);
-      recording.current = { ...latest.current.pen, points: [finger], finger, moved: false };
+      recording.current = { ...latest.current.pen, start: finger, trail: startTrail(finger), finger, moved: false };
       show(recording.current);
     };
 
@@ -96,15 +93,15 @@ export function Artboard({ strokes, pen, grid = false, onStroke, onUndo, onResiz
         return;
       }
       current.finger = toArtboard(position);
-      const [start] = current.points;
+      const { start } = current;
       current.moved ||= Math.hypot(current.finger.x - start.x, current.finger.y - start.y) > WOBBLE;
       if (current.shape) {
         show(current);
         return;
       }
-      const next = smoothPoint(current.points.at(-1), current.finger);
+      const next = smoothPoint(current.trail.last, current.finger);
       if (next) {
-        current.points.push(next);
+        current.trail = extendTrail(current.trail, next);
         show(current);
       }
     };
@@ -114,8 +111,7 @@ export function Artboard({ strokes, pen, grid = false, onStroke, onUndo, onResiz
       recording.current = null;
       show(null);
       if (current) {
-        const points = current.shape ? current.points : endStroke(current.points, current.finger);
-        latest.current.onStroke(recorded({ ...current, points }, current.finger));
+        latest.current.onStroke(recorded({ ...current, trail: endTrail(current.trail, current.finger) }));
       }
     };
 
@@ -188,10 +184,10 @@ export function Artboard({ strokes, pen, grid = false, onStroke, onUndo, onResiz
   /* eslint-enable react-hooks/refs */
 
   return (
-    <View testID="artboard-space" style={styles.space} onLayout={(event) => layout(event.nativeEvent.layout)}>
+    <View testID="artboard-space" style={styles.space} onLayout={(event) => setSpace(event.nativeEvent.layout)}>
       {board.width > 0 && (
         <GestureDetector gesture={gesture}>
-          <View
+          <Sheet
             testID="artboard"
             style={board}
             accessible
@@ -203,9 +199,7 @@ export function Artboard({ strokes, pen, grid = false, onStroke, onUndo, onResiz
             {live && <StrokeLayer stroke={live} width={board.width} height={board.height} />}
             {/* Over the stroke being drawn too, so erasing never hides it */}
             {grid && <GuideGrid width={board.width} height={board.height} color={paint.guide} />}
-            {/* Thin ring so the white board doesn't glare in dark mode */}
-            <View pointerEvents="none" style={[styles.ring, { borderColor: colors.cardLine }]} />
-          </View>
+          </Sheet>
         </GestureDetector>
       )}
     </View>
@@ -224,9 +218,5 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
-  },
-  ring: {
-    ...StyleSheet.absoluteFill,
-    borderWidth: 1,
   },
 });

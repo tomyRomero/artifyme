@@ -1,66 +1,57 @@
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { ColorSwatch } from '@/components/canvas/ColorSwatch';
-import { AppText } from '@/components/ui';
+import { ColorBox } from '@/components/canvas/ColorBox';
 import { useBrush } from '@/lib/brush';
 import { useHaptics } from '@/lib/haptics';
-import { colorName, swatches } from '@/lib/swatches';
-import { spacing } from '@/theme/tokens';
+import { paint } from '@/theme/colors';
 
 export default function PaletteSheet() {
   const brush = useBrush();
   const haptic = useHaptics();
+  const close = () => router.back();
 
-  const pick = (color: string) => {
-    haptic('pick');
-    brush.pickColor(color);
-    router.back();
-  };
-
-  const swatchFor = (color: string) => (
-    <ColorSwatch
-      key={color}
-      color={color}
-      selected={color === brush.color}
-      onPress={() => pick(color)}
-      accessibilityLabel={colorName(color)}
+  const box = (
+    <ColorBox
+      color={brush.color}
+      recent={brush.recent}
+      onPick={(color) => {
+        haptic('pick');
+        brush.pickColor(color);
+        close();
+      }}
+      onClose={close}
     />
   );
 
+  // A phone puts the box in a sheet of its own (see the root layout). A browser has none.
+  if (Platform.OS !== 'web') {
+    return box;
+  }
   return (
-    <ScrollView contentContainerStyle={styles.content}>
-      <AppText variant="title2" accessibilityRole="header">
-        Color
-      </AppText>
-      {brush.recent.length > 0 && (
-        <View style={styles.section}>
-          <AppText variant="footnote" color="inkMuted">
-            Recent
-          </AppText>
-          <View style={styles.swatches}>{brush.recent.map(swatchFor)}</View>
-        </View>
-      )}
-      <View style={styles.section}>
-        <AppText variant="footnote" color="inkMuted">
-          All colors
-        </AppText>
-        <View style={styles.swatches}>{swatches.map((swatch) => swatchFor(swatch.color))}</View>
+    <View style={styles.page}>
+      <Pressable aria-hidden focusable={false} onPress={close} style={styles.dim} />
+      <View role="dialog" aria-label="Colors" style={styles.sheet}>
+        {box}
       </View>
-    </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  content: {
-    padding: spacing.xl,
-    gap: spacing.xl,
+  page: {
+    flex: 1,
+    justifyContent: 'flex-end',
+    alignItems: 'center',
+    padding: 8,
   },
-  section: {
-    gap: spacing.sm,
+  dim: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: paint.dim,
   },
-  swatches: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
+  sheet: {
+    width: '100%',
+    maxWidth: 480,
+    borderRadius: 47,
+    overflow: 'hidden',
   },
 });
