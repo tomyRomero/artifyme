@@ -16,7 +16,7 @@ namespace ArtifyMe.Migrations
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
-            // Nothing to bring back: the artworks have the strokes
+            // The strokes are gone, and nothing reads them once a generation has finished
         }
     }
 }

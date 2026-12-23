@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Applies every EF Core migration to a real SQL Server and checks that moving strokes to JSON
-# keeps existing drawings, both when migrating forward and when rolling back.
+# Applies every EF Core migration to a real SQL Server and checks that existing drawings and
+# generations are kept, both when migrating forward and when rolling back.
 #
 # In CI, SQL Server runs as the "mssql" container on port 1433. To run it locally against the
 # compose database, after `dotnet build backend`:
@@ -13,14 +13,22 @@ MSSQL_CONTAINER="${MSSQL_CONTAINER:-mssql}"
 MSSQL_PORT="${MSSQL_PORT:-1433}"
 export ConnectionStrings__DefaultConnection="Server=localhost,${MSSQL_PORT};Database=artifyme_ci;User ID=sa;Password=${SA_PASSWORD};TrustServerCertificate=True"
 BEFORE_JSON=20240906161010_artworkadditon
+BEFORE_WORKER=20261002131112_AddSessionPushTokens
 
 sqlcmd() {
   docker exec "$MSSQL_CONTAINER" /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa -P "$SA_PASSWORD" "$@"
 }
+# -I: SQL Server needs quoted identifiers on to write to a table with a filtered index
 sql() {
-  sqlcmd -d artifyme_ci -h -1 -W -b -Q "SET NOCOUNT ON; $1" | tr -d '\r' | sed 's/[[:space:]]*$//'
+  sqlcmd -I -d artifyme_ci -h -1 -W -b -Q "SET NOCOUNT ON; $1" | tr -d '\r' | sed 's/[[:space:]]*$//'
 }
 ef() { dotnet ef "$@" --project backend --no-build; }
+expect() {
+  if [ "$3" != "$2" ]; then
+    echo "$1. Expected: $2 Actual: $3"
+    exit 1
+  fi
+}
 
 echo "Starting from an empty artifyme_ci database"
 sqlcmd -b -Q "DROP DATABASE IF EXISTS artifyme_ci;"
@@ -36,34 +44,38 @@ sql "INSERT INTO Users (FirstName, LastName, Email, PasswordHash, Salt, CreatedA
      INSERT INTO PathData (ArtworkId, Color, Paths, Size)
      VALUES ('ci-art', '#000', '[\"M1,1 \",\"2,2 \"]', 2), ('ci-art', '#f00', '[\"M5,5 \"]', 6);"
 
+echo "Adding a generation in progress and a finished one, from before the worker sent them"
+ef database update "$BEFORE_WORKER"
+strokes='[{"Brush":"pen","Color":"#000","Path":["M1,1 "],"Size":2}]'
+sql "INSERT INTO Generations (Id, UserId, Title, Description, Prompt, SketchImage, InferenceJobId, Status, Step, TotalSteps, CreatedAt, UpdatedAt, Version, Paths)
+     SELECT NEWID(), UserId, 'Active', 'CI', 'CI', 'ci.png', 'job-1', 'Running', 3, 21, SYSUTCDATETIME(), SYSUTCDATETIME(), NEWID(), '$strokes' FROM Users
+     UNION ALL
+     SELECT NEWID(), UserId, 'Finished', 'CI', 'CI', 'ci.png', 'job-2', 'Succeeded', 21, 21, SYSUTCDATETIME(), SYSUTCDATETIME(), NEWID(), '$strokes' FROM Users;"
+
 echo "Applying the remaining migrations"
 ef database update
 expected='[{"Color":"#000","Path":["M1,1 ","2,2 "],"Size":2},{"Color":"#f00","Path":["M5,5 "],"Size":6}]'
-actual=$(sql "SELECT Paths FROM Artworks WHERE Id = 'ci-art';")
-if [ "$actual" != "$expected" ]; then
-  echo "Strokes were not copied correctly. Expected: $expected Actual: $actual"
-  exit 1
-fi
+expect "The strokes should be copied" "$expected" "$(sql "SELECT Paths FROM Artworks WHERE Id = 'ci-art';")"
+expect "The artwork should be linked to its owner, with the email in lower case" "ci@example.com" \
+  "$(sql "SELECT u.Email FROM Artworks a JOIN Users u ON u.UserId = a.UserId WHERE a.Id = 'ci-art';")"
 
-owner=$(sql "SELECT u.Email FROM Artworks a JOIN Users u ON u.UserId = a.UserId WHERE a.Id = 'ci-art';")
-if [ "$owner" != "ci@example.com" ]; then
-  echo "Expected the artwork to be linked to ci@example.com (emails lowercased), got: $owner"
-  exit 1
-fi
+generation() { sql "SELECT CONCAT(Status, ' ', $1, ' ', Paths) FROM Generations WHERE Title = '$2';"; }
+expect "The generation in progress should be sent again, with its strokes" \
+  "Running 0 not sent $strokes" "$(generation "Attempts, ' ', IIF(SentAt IS NULL, 'not sent', 'sent')" Active)"
+expect "The finished generation should keep no strokes" "Succeeded 0 []" "$(generation Attempts Finished)"
+
+echo "Rolling back to before the worker sent generations"
+ef database update "$BEFORE_WORKER"
+expect "The generation in progress should be kept without a job" \
+  "Running no job $strokes" "$(generation "ISNULL(InferenceJobId, 'no job')" Active)"
+expect "The finished generation should be kept" "Succeeded no job []" "$(generation "ISNULL(InferenceJobId, 'no job')" Finished)"
 
 echo "Rolling back and checking the owner email and strokes return in order"
 ef database update "$BEFORE_JSON"
-colors=$(sql "SELECT STRING_AGG(Color, ',') WITHIN GROUP (ORDER BY Id) FROM PathData WHERE ArtworkId = 'ci-art';")
-if [ "$colors" != "#000,#f00" ]; then
-  echo "Expected strokes #000,#f00 after rollback, got: $colors"
-  exit 1
-fi
-
-restored_owner=$(sql "SELECT UserEmail FROM Artworks WHERE Id = 'ci-art';")
-if [ "$restored_owner" != "ci@example.com" ]; then
-  echo "Expected UserEmail ci@example.com after rollback, got: $restored_owner"
-  exit 1
-fi
+expect "The strokes should return in order" "#000,#f00" \
+  "$(sql "SELECT STRING_AGG(Color, ',') WITHIN GROUP (ORDER BY Id) FROM PathData WHERE ArtworkId = 'ci-art';")"
+expect "The owner's email should return" "ci@example.com" \
+  "$(sql "SELECT UserEmail FROM Artworks WHERE Id = 'ci-art';")"
 
 sqlcmd -b -Q "ALTER DATABASE artifyme_ci SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE artifyme_ci;"
 echo "Migrations OK"
