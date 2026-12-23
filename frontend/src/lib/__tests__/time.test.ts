@@ -30,10 +30,11 @@ describe('timeAgo', () => {
 
 describe('duration', () => {
   it.each([
-    [48, '48 s'],
+    [48, '48 seconds'],
+    [1.2, '1 second'],
     [60, '1 min 0 s'],
     [411.4, '6 min 51 s'],
-    [-3, '0 s'],
+    [-3, '0 seconds'],
   ])('says %d seconds as "%s"', (seconds, text) => {
     expect(duration(seconds)).toBe(text);
   });
