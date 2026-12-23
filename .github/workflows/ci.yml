@@ -79,19 +79,30 @@ jobs:
       - run: uv run ruff format --check .
       - run: uv run pytest
 
-  images:
-    name: Docker images build
+  app:
+    name: Whole app in Docker · paint one drawing
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
-      - name: Check compose.yaml, with the app's services
-        # Any password will do: the file is only checked, nothing is started
-        run: MSSQL_SA_PASSWORD="$(openssl rand -hex 12)" docker compose --profile app config --quiet
-      - name: Build the API image
-        run: docker build backend
-      - name: Build the image service (mock mode)
-        run: docker build inference
+      - name: Make .env, with a password and a secret for this run only
+        run: |
+          MSSQL_SA_PASSWORD="Ci$(openssl rand -hex 12)!"
+          JWT_SECRET="$(openssl rand -base64 48)"
+          echo "::add-mask::$MSSQL_SA_PASSWORD"
+          echo "::add-mask::$JWT_SECRET"
+          sed -e "s|^MSSQL_SA_PASSWORD=$|&$MSSQL_SA_PASSWORD|" -e "s|^JWT_SECRET=$|&$JWT_SECRET|" .env-example > .env
+      - name: Start the app (as in the README)
+        timeout-minutes: 12
+        run: docker compose --profile app up -d --build --wait
+      - name: Paint one drawing
+        timeout-minutes: 6
+        run: .github/scripts/check-app.sh
+      - name: Show the containers' logs
+        if: failure()
+        run: |
+          docker compose --profile app ps --all
+          docker compose --profile app logs --no-color --tail 300
 
   mobile:
     name: Mobile · lint, format, typecheck and test
