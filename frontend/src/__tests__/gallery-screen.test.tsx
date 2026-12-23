@@ -35,6 +35,7 @@ function summary(id: string, changes: Partial<ArtworkSummary> = {}): ArtworkSumm
     description: null,
     creationDateTime: new Date().toISOString(),
     imageUrl: null,
+    sketchImageUrl: null,
     ...changes,
   };
 }
@@ -128,6 +129,16 @@ describe('the gallery', () => {
 
     expect(await screen.findByText('Couch')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Couch. a comfy couch. Made just now.' })).toBeTruthy();
+  });
+
+  it('shows the sketches with the links in the list, asking for no artwork on its own', async () => {
+    artworks = [summary('a1', { sketchImageUrl: couch.sketchImageUrl })];
+
+    await renderGallery();
+    await screen.findByText('Artwork a1');
+    await act(async () => jest.runOnlyPendingTimers());
+
+    expect(fetchMock.mock.calls.filter(([url]) => new URL(url).pathname.startsWith('/api/v1/artworks/'))).toEqual([]);
   });
 
   it('shows the grid taking shape while the first page loads', async () => {

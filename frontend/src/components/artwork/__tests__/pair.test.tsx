@@ -36,6 +36,7 @@ function Row() {
                 description: null,
                 creationDateTime: '2026-09-30T12:00:00Z',
                 imageUrl: null,
+                sketchImageUrl: null,
               }}
             />
           ))}

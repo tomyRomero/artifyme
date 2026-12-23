@@ -39,8 +39,6 @@ const MARGIN = 7;
 export const Pair = memo(function Pair({ artwork, width, flipped, onSaved }: PairProps) {
   const actions = useArtworkActions();
   const screenReader = useScreenReader();
-  // The gallery's own answer has no link to the sketch
-  const sketchUrl = useArtwork(artwork.id).data?.sketchImageUrl;
 
   const run: Record<string, () => void> = {
     share: () => actions.share(artwork.id),
@@ -72,7 +70,7 @@ export const Pair = memo(function Pair({ artwork, width, flipped, onSaved }: Pai
           flipped={flipped}
           pressed={pressed}
           title={artwork.title}
-          sketch={sketchUrl ? <SignedImage url={sketchUrl} style={styles.image} /> : null}
+          sketch={artwork.sketchImageUrl ? <SignedImage url={artwork.sketchImageUrl} style={styles.image} /> : null}
           painting={<SignedImage url={artwork.imageUrl} style={styles.image} />}
           margin={MARGIN}
         />
