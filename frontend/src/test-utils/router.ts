@@ -23,6 +23,7 @@ export const expoRouter = {
   router: {
     back: jest.fn(),
     push: jest.fn(),
+    navigate: jest.fn(),
     replace: jest.fn(),
     dismissAll: jest.fn(),
     dismissTo: jest.fn(),

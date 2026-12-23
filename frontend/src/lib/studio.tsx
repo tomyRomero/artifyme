@@ -23,6 +23,7 @@ export interface Studio {
   flow: GenerationFlow;
   startError: unknown;
   sent: GenerationRequest | null;
+  painting: boolean;
   resumed: boolean;
   generate: (sketch: string) => void;
   sendAgain: () => void;
@@ -82,6 +83,7 @@ export function StudioProvider({ artworkId, children }: StudioProviderProps) {
     flow.start(request, { onError: setStartError });
   };
 
+  const painting = flow.isStarting || (flow.generation !== null && isInProgress(flow.generation));
   const value: Studio = {
     artwork,
     status,
@@ -91,7 +93,8 @@ export function StudioProvider({ artworkId, children }: StudioProviderProps) {
     flow,
     startError,
     sent,
-    resumed: sent === null && flow.generation !== null && isInProgress(flow.generation),
+    painting,
+    resumed: sent === null && painting,
     generate: (sketch) =>
       send({
         sketch,

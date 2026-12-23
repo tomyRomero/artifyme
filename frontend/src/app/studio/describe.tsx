@@ -31,6 +31,7 @@ export default function DescribeScreen() {
   const fields = useFieldErrors<Words>(artworkWords);
   const [failure, setFailure] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const submitting = useRef(false);
   const sketch = useRef<SketchCapture>(null);
 
   const styleOptions = useStyles().data ?? [];
@@ -51,7 +52,7 @@ export default function DescribeScreen() {
   const changeTitle = (title: string) => change({ ...words, title });
 
   const submit = async () => {
-    if (!fields.validate(words)) {
+    if (submitting.current || !fields.validate(words)) {
       return;
     }
     if (!signedIn) {
@@ -59,7 +60,14 @@ export default function DescribeScreen() {
       return;
     }
 
+    if (!wordsOnly && studio.painting) {
+      // Paintings are made one at a time
+      router.navigate('/studio/generation');
+      return;
+    }
+
     setFailure(null);
+    submitting.current = true;
     if (wordsOnly) {
       setSaving(true);
       try {
@@ -70,6 +78,7 @@ export default function DescribeScreen() {
         setFailure(errorMessage(error));
       } finally {
         setSaving(false);
+        submitting.current = false;
       }
       return;
     }
@@ -79,6 +88,8 @@ export default function DescribeScreen() {
       router.push('/studio/generation');
     } catch {
       setFailure("Couldn't read your sketch. Try again.");
+    } finally {
+      submitting.current = false;
     }
   };
 

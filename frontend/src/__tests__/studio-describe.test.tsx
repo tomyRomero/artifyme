@@ -131,6 +131,32 @@ describe('describing a new sketch', () => {
     expect(screen.getByText('Use at least 3 characters')).toBeTruthy();
   });
 
+  it('sends one sketch when asked twice in a row', async () => {
+    await type('Description', 'a comfy couch');
+    const { onSubmitEditing } = screen.getByLabelText('Title').props;
+
+    await act(async () => {
+      onSubmitEditing();
+      onSubmitEditing();
+    });
+
+    await waitFor(() => expect(api.started).toHaveLength(1));
+    expect(captureRef).toHaveBeenCalledTimes(1);
+    expect(router.push).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows the painting already on its way instead of sending another', async () => {
+    await type('Description', 'a comfy couch');
+    await fireEvent.press(screen.getByRole('button', { name: 'Generate' }));
+    await waitFor(() => expect(studio().flow.generation).not.toBeNull());
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Generate' }));
+
+    expect(router.navigate).toHaveBeenCalledWith('/studio/generation');
+    expect(api.started).toHaveLength(1);
+    expect(studio().flow.generation).not.toBeNull();
+  });
+
   it('says so when the sketch could not be read, and sends nothing', async () => {
     jest.mocked(captureRef).mockRejectedValueOnce(new Error('No view'));
     await type('Description', 'a comfy couch');
