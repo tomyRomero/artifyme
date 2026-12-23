@@ -112,6 +112,8 @@ jobs:
       - run: npm test
       - name: Build the iOS bundle (catches imports the type check can't)
         run: npx expo export --platform ios --output-dir "$RUNNER_TEMP/expo-export"
+      - name: Build the web version
+        run: npx expo export --platform web --output-dir "$RUNNER_TEMP/expo-web"
 
   secrets:
     name: Secret scan
