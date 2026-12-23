@@ -1,5 +1,5 @@
 import { useImperativeHandle, useRef, type Ref } from 'react';
-import { PixelRatio, StyleSheet, View } from 'react-native';
+import { PixelRatio, Platform, StyleSheet, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 import type { Stroke } from '@/api/types';
 import { ARTBOARD } from '@/lib/sketch';
@@ -14,11 +14,14 @@ interface SketchExportProps {
   ref: Ref<SketchCapture>;
 }
 
+// A browser rounds the view up to whole pixels
+const EXACT_SIZE = Platform.OS === 'web' ? ARTBOARD : undefined;
+
 // Rendered offscreen at the model's pixel size and captured as the generation's input
 export function SketchExport({ strokes, ref }: SketchExportProps) {
   const view = useRef<View>(null);
   useImperativeHandle(ref, () => ({
-    capture: () => captureRef(view, { format: 'png', result: 'data-uri' }),
+    capture: () => captureRef(view, { format: 'png', result: 'data-uri', ...EXACT_SIZE }),
   }));
 
   const density = PixelRatio.get();
