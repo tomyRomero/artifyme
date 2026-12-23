@@ -167,7 +167,7 @@ There are two ways to run the server side: everything in Docker, or each part on
 ### What you need
 
 - [Docker](https://www.docker.com/). SQL Server needs about 2 GB of Docker's memory. Microsoft publishes SQL Server for Intel only, so on Apple silicon first turn on "Use Rosetta for x86_64/amd64 emulation on Apple Silicon" in Docker Desktop's settings; without it, SQL Server crashes on startup.
-- [Node.js](https://nodejs.org/) 22, and [Expo Go](https://expo.dev/go) on a phone.
+- [Node.js](https://nodejs.org/) 26, and [Expo Go](https://expo.dev/go) on a phone.
 - For development only: the [.NET 10 SDK](https://dotnet.microsoft.com/download) and [uv](https://docs.astral.sh/uv/).
 
 Then clone the repository: `git clone https://github.com/tomyRomero/artifyme`
