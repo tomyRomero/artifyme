@@ -141,6 +141,7 @@ function LockableApp() {
 
 function AppStack() {
   const { colors } = useTheme();
+  const { status } = useSession();
   useWelcome();
   useNotificationTaps();
 
@@ -162,11 +163,14 @@ function AppStack() {
       <Stack.Screen name="contact" options={{ presentation: 'modal' }} />
       <Stack.Screen name="login" options={{ presentation: 'modal' }} />
       <Stack.Screen name="signup" options={{ presentation: 'modal' }} />
-      <Stack.Screen name="artwork/[id]/index" />
-      <Stack.Screen name="artwork/[id]/made" />
-      <Stack.Screen name="devices" />
-      <Stack.Screen name="password" options={{ presentation: 'modal' }} />
-      <Stack.Screen name="delete-account" options={{ presentation: 'modal' }} />
+      {/* Not while the session is still being read, which would lose the page a browser reloads */}
+      <Stack.Protected guard={status !== 'signedOut'}>
+        <Stack.Screen name="artwork/[id]/index" />
+        <Stack.Screen name="artwork/[id]/made" />
+        <Stack.Screen name="devices" />
+        <Stack.Screen name="password" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="delete-account" options={{ presentation: 'modal' }} />
+      </Stack.Protected>
     </Stack>
   );
 }

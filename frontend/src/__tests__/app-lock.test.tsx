@@ -94,3 +94,32 @@ it('opens straight away with the lock off, on the welcome the first time', async
 
   expect(await screen.findByText('Welcome')).toBeTruthy();
 });
+
+describe('a link to an artwork', () => {
+  beforeEach(() => store('preferences', { welcomed: true }));
+
+  it('opens it', async () => {
+    await launch('/artwork/a1');
+
+    expect(await screen.findByText('A private artwork')).toBeTruthy();
+  });
+
+  it('opens the gallery instead when signed out', async () => {
+    await session.signOut();
+
+    await launch('/artwork/a1');
+
+    expect(await screen.findByText('Gallery')).toBeTruthy();
+    expect(screen.queryByText('A private artwork', { includeHiddenElements: true })).toBeNull();
+  });
+
+  it('closes when the session ends', async () => {
+    await launch('/artwork/a1');
+    await screen.findByText('A private artwork');
+
+    await act(async () => session.signOut());
+
+    expect(await screen.findByText('Gallery')).toBeTruthy();
+    expect(screen.queryByText('A private artwork')).toBeNull();
+  });
+});
