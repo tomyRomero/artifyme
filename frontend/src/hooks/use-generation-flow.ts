@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { getArtwork } from '@/api/artworks';
 import { cancelGeneration, getActiveGeneration, getGeneration, isInProgress, startGeneration } from '@/api/generations';
 import type { Generation, GenerationRequest } from '@/api/types';
@@ -8,6 +8,9 @@ import { artworkKeys } from './use-artworks';
 
 const POLL_INTERVAL_MS = 1000;
 const ACTIVE_POLL_INTERVAL_MS = 2000;
+
+// In a browser that is offline, React Query would wait without a word; a failed request can be shown
+const EVEN_OFFLINE = { networkMode: 'always' } as const;
 
 export const generationKeys = {
   active: ['generations', 'active'] as const,
@@ -44,9 +47,10 @@ export function useGenerationFlow(artworkId?: string): GenerationFlow {
 
   const followed = useQuery({
     queryKey: generationKeys.detail(id ?? ''),
-    queryFn: ({ signal }) => getGeneration(id!, signal),
+    queryFn: async ({ signal }) => (await getGeneration(id!, signal)) ?? lostGeneration(queryClient, id!),
     initialData: found?.id === id ? found : undefined,
     enabled: signedIn && id !== null,
+    ...EVEN_OFFLINE,
     refetchInterval: (query) => (query.state.data && !isInProgress(query.state.data) ? false : POLL_INTERVAL_MS),
   });
   const generation = id === null ? null : (followed.data ?? null);
@@ -63,6 +67,7 @@ export function useGenerationFlow(artworkId?: string): GenerationFlow {
   }, [finishedStatus, queryClient]);
 
   const starting = useMutation({
+    ...EVEN_OFFLINE,
     mutationFn: startGeneration,
     onSuccess: (started) => {
       queryClient.setQueryData(generationKeys.detail(started.id), started);
@@ -72,6 +77,7 @@ export function useGenerationFlow(artworkId?: string): GenerationFlow {
   });
 
   const cancelling = useMutation({
+    ...EVEN_OFFLINE,
     mutationFn: cancelGeneration,
     onSuccess: (ended) => queryClient.setQueryData(generationKeys.detail(ended.id), ended),
   });
@@ -93,6 +99,12 @@ export function useGenerationFlow(artworkId?: string): GenerationFlow {
       cancelling.reset();
     },
   };
+}
+
+// The server no longer has it, and it will never finish
+function lostGeneration(queryClient: QueryClient, id: string): Generation {
+  const known = queryClient.getQueryData<Generation>(generationKeys.detail(id))!;
+  return { ...known, status: 'failed', error: 'generation_failed', position: null };
 }
 
 // Keyed by the generation: a redrawn artwork's own cache still has the old image
