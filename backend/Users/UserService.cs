@@ -42,7 +42,9 @@ public class UserService : IUserService
             PasswordHash = _passwords.HashPassword(request.Password!),
             CreatedAt = _time.GetUtcNow().UtcDateTime,
         };
-        await _users.AddUserAsync(user);
+        // Someone else can register the email after the check above
+        if (!await _users.TryAddUserAsync(user))
+            throw new EmailAlreadyRegisteredException();
         return ToProfile(user);
     }
 

@@ -23,10 +23,21 @@ public class UserRepository : IUserRepository
             .FirstOrDefaultAsync(u => u.Email == email);
     }
 
-    public async Task AddUserAsync(User user)
+    public async Task<bool> TryAddUserAsync(User user)
     {
         _context.Users.Add(user);
-        await _context.SaveChangesAsync();
+        try
+        {
+            await _context.SaveChangesAsync();
+            return true;
+        }
+        catch (DbUpdateException)
+        {
+            _context.ChangeTracker.Clear();
+            if (await GetUserByEmailAsync(user.Email!) is null)
+                throw;
+            return false;
+        }
     }
 
     public async Task UpdateUserAsync(User user)
