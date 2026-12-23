@@ -229,12 +229,12 @@ public sealed class GenerationSendingTests : IDisposable
         await WorkAsync();
         Inference.Succeed(Guid.Parse(id));
 
-        // The other worker does the whole job while this one uploads its first image
+        // The first image takes so long that the other worker does the whole job meanwhile
         using var other = _factory.WithWebHostBuilder(_ => { });
         _factory.R2.FailUpload = _ =>
         {
             _factory.R2.FailUpload = null;
-            Task.Run(() => WorkAsync(other)).GetAwaiter().GetResult();
+            Task.Run(() => WorkAsync(other, after: TimeSpan.FromMinutes(2))).GetAwaiter().GetResult();
             return false;
         };
         await WorkAsync();
@@ -242,6 +242,49 @@ public sealed class GenerationSendingTests : IDisposable
         await AssertPaintedOnceAsync(client, id);
         // The sketch, the image, its thumbnail and its outline
         Assert.Equal(4, _factory.R2.Keys.Count);
+    }
+
+    [Fact]
+    public async Task Two_workers_upload_a_painting_once()
+    {
+        var client = await SignedInAsync();
+        var id = await client.StartGenerationAsync();
+        await WorkAsync();
+        Inference.Succeed(Guid.Parse(id));
+
+        var uploads = 0;
+        using var other = _factory.WithWebHostBuilder(_ => { });
+        _factory.R2.FailUpload = _ =>
+        {
+            if (++uploads == 1)
+                Task.Run(() => WorkAsync(other)).GetAwaiter().GetResult();
+            return false;
+        };
+        await WorkAsync();
+
+        // The image, its thumbnail and its outline
+        Assert.Equal(3, uploads);
+        await AssertPaintedOnceAsync(client, id);
+    }
+
+    [Fact]
+    public async Task A_painting_is_not_uploaded_while_the_database_takes_no_writes()
+    {
+        var client = await SignedInAsync();
+        var id = await client.StartGenerationAsync();
+        await WorkAsync();
+        Inference.Succeed(Guid.Parse(id));
+        var uploads = 0;
+        _factory.R2.FailUpload = _ => { uploads++; return false; };
+        using var readOnly = _factory.With(
+            new CommandFault("UPDATE \"Generations\"", new InvalidOperationException("Read only."), times: int.MaxValue));
+
+        await WorkAsync(readOnly);
+        await WorkAsync(readOnly, after: TimeSpan.FromMinutes(2));
+        Assert.Equal(0, uploads);
+
+        await WorkAsync();
+        await AssertPaintedOnceAsync(client, id);
     }
 
     [Fact]

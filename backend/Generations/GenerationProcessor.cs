@@ -11,8 +11,8 @@ namespace ArtifyMe.Generations;
 // harmless: the service keeps one job per generation id.
 public class GenerationProcessor
 {
-    // How long a worker has to send a generation before another may try
-    private static readonly TimeSpan SendLimit = TimeSpan.FromMinutes(1);
+    // How long a worker has to send a generation, or to store its images, before another may try
+    private static readonly TimeSpan ClaimLimit = TimeSpan.FromMinutes(1);
 
     private static readonly TimeSpan LongestWait = TimeSpan.FromMinutes(1);
 
@@ -44,7 +44,7 @@ public class GenerationProcessor
     public async Task ProcessAsync(Guid id, CancellationToken cancellationToken = default)
     {
         var generation = await _generations.FindByIdAsync(id);
-        if (generation is null || !generation.IsActive)
+        if (generation is null || !generation.IsActive || generation.RetryAt > Now())
             return;
 
         if (generation.SentAt is null)
@@ -55,14 +55,8 @@ public class GenerationProcessor
 
     private async Task SendAsync(Generation generation, CancellationToken cancellationToken)
     {
-        if (generation.RetryAt > Now())
-            return;
-
-        // Saved before sending: it keeps other workers away, and after a crash RetryAt still comes
         generation.Attempts++;
-        generation.RetryAt = Now() + SendLimit;
-        generation.Touch(Now());
-        if (!await _generations.TrySaveAsync(generation))
+        if (!await TryClaimAsync(generation))
             return;
 
         try
@@ -101,6 +95,14 @@ public class GenerationProcessor
         generation.SentAt = Now();
         generation.RetryAt = null;
         await SaveOrStopAsync(generation);
+    }
+
+    // Saved before the work: it keeps other workers away, and after a crash RetryAt still comes
+    private Task<bool> TryClaimAsync(Generation generation)
+    {
+        generation.RetryAt = Now() + ClaimLimit;
+        generation.Touch(Now());
+        return _generations.TrySaveAsync(generation);
     }
 
     private async Task FollowAsync(Generation generation, CancellationToken cancellationToken)
@@ -200,6 +202,9 @@ public class GenerationProcessor
             await FinishAsync(generation, GenerationStatus.Failed, GenerationError.GenerationFailed);
             return;
         }
+
+        if (!await TryClaimAsync(generation))
+            return;
 
         string?[] uploaded;
         try
