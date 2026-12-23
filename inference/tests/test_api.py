@@ -96,6 +96,18 @@ def test_bad_requests_are_rejected(body, expected):
         assert submit(client, body).status_code == expected
 
 
+def test_a_body_over_the_limit_is_refused_even_when_it_does_not_say_its_size():
+    def body():
+        for _ in range(11):
+            yield b" " * 1024 * 1024
+
+    with client_for() as client:
+        response = client.put(f"/jobs/{uuid.uuid4()}", content=body(), headers=HEADERS)
+
+    assert "content-length" not in response.request.headers
+    assert (response.status_code, response.json()) == (413, {"detail": "Request body is too large."})
+
+
 def test_a_full_queue_answers_429_with_retry_after():
     generator = GatedGenerator()
     with client_for(generator, max_waiting=0) as client:

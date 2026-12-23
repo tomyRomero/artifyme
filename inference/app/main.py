@@ -9,8 +9,8 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, status
-from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.config import Settings, load_settings
 from app.generators import ControlNetGenerator, Generator, MockGenerator
@@ -19,7 +19,7 @@ from app.jobs import Job, JobError, JobQueue, JobStatus, QueueFull
 
 log = logging.getLogger(__name__)
 
-# A sketch is a few hundred KB; anything much larger is refused before it's read
+# A sketch is a few hundred KB
 MAX_BODY_BYTES = 10 * 1024 * 1024
 
 
@@ -46,6 +46,27 @@ class JobView(BaseModel):
     device: str
 
 
+class BodyLimit:
+    """Stops reading a body once it is too large. Content-Length can be missing or wrong, so the bytes are counted."""
+
+    def __init__(self, app: ASGIApp, max_bytes: int):
+        self._app = app
+        self._max_bytes = max_bytes
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        received = 0
+
+        async def receive_within_limit() -> Message:
+            nonlocal received
+            message = await receive()
+            received += len(message.get("body", b""))
+            if received > self._max_bytes:
+                raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Request body is too large.")
+            return message
+
+        await self._app(scope, receive_within_limit, send)
+
+
 def create_app(settings: Settings | None = None, generator: Generator | None = None) -> FastAPI:
     """Settings and generator can be passed in by tests; otherwise they come from the environment."""
 
@@ -63,11 +84,7 @@ def create_app(settings: Settings | None = None, generator: Generator | None = N
 
     app = FastAPI(title="ArtifyMe inference", lifespan=lifespan)
 
-    @app.middleware("http")
-    async def limit_body_size(request: Request, call_next):
-        if int(request.headers.get("content-length") or 0) > MAX_BODY_BYTES:
-            return JSONResponse({"detail": "Request body is too large."}, status_code=413)
-        return await call_next(request)
+    app.add_middleware(BodyLimit, max_bytes=MAX_BODY_BYTES)
 
     def queue_of(request: Request) -> JobQueue:
         return request.app.state.queue
