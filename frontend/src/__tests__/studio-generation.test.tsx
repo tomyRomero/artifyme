@@ -131,7 +131,10 @@ describe('the artwork made', () => {
     expect(screen.getByRole('image', { name: 'The finished painting' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Stop' })).toBeNull();
     await fireEvent.press(screen.getByRole('button', { name: 'Open it' }));
-    expect(router.dismissTo).toHaveBeenCalledWith({ pathname: '/artwork/[id]', params: { id: 'a1' } });
+    expect(router.dismissTo).toHaveBeenCalledWith({
+      pathname: '/artwork/[id]',
+      params: { id: 'a1', from: 'painting' },
+    });
   });
 
   it('is felt when it is ready', async () => {

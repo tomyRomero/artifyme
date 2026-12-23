@@ -161,7 +161,10 @@ function AppStack() {
       <Stack.Screen name="(tabs)" options={wall('gallery')} />
       <Stack.Screen name="about" options={{ presentation: 'modal' }} />
       {/* A stray swipe would lose the sketch */}
-      <Stack.Screen name="studio" options={{ presentation: 'fullScreenModal', gestureEnabled: false, ...wall('draw') }} />
+      <Stack.Screen
+        name="studio"
+        options={{ presentation: 'fullScreenModal', gestureEnabled: false, ...wall('draw') }}
+      />
       <Stack.Screen
         name="welcome"
         options={{ presentation: 'fullScreenModal', gestureEnabled: false, ...wall('draw') }}
@@ -179,7 +182,14 @@ function AppStack() {
       <Stack.Screen name="signup" options={{ presentation: 'modal' }} />
       {/* Not while the session is still being read, which would lose the page a browser reloads */}
       <Stack.Protected guard={status !== 'signedOut'}>
-        <Stack.Screen name="artwork/[id]/index" options={wall('artwork')} />
+        <Stack.Screen
+          name="artwork/[id]/index"
+          // Already in place when the painting it comes from slides away
+          options={({ route }) => ({
+            ...wall('artwork'),
+            animation: (route.params as { from?: string } | undefined)?.from === 'painting' ? 'none' : 'default',
+          })}
+        />
         <Stack.Screen name="artwork/[id]/made" options={wall('artwork')} />
         <Stack.Screen name="devices" />
         <Stack.Screen name="password" options={{ presentation: 'modal' }} />

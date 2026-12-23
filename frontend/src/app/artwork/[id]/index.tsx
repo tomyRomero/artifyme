@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -25,9 +25,10 @@ import { canShareImages, SAVE_LABEL, SAVED_MESSAGE } from '@/lib/images';
 // A longer name takes two lines, in a smaller size
 const SHORT_NAME = 20;
 const TEXT_WIDTH = 480;
+const ARRIVED_MS = 1000;
 
 export default function ArtworkScreen() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, from } = useLocalSearchParams<{ id: string; from?: 'painting' }>();
   const insets = useSafeAreaInsets();
   const { width, height } = useWindowDimensions();
   const query = useArtwork(id);
@@ -37,6 +38,14 @@ export default function ArtworkScreen() {
   const artwork = query.data;
   const loading = query.isPending && query.fetchStatus === 'fetching';
   const scale = Math.min(1.4, width / 402, Math.max(0.7, height / 874));
+
+  // Only its arrival goes without a slide, not its way back
+  useEffect(() => {
+    if (from) {
+      const timer = setTimeout(() => router.setParams({ from: undefined }), ARRIVED_MS);
+      return () => clearTimeout(timer);
+    }
+  }, [from]);
 
   const save = async () => {
     setMenuOpen(false);

@@ -141,7 +141,7 @@ function Painting({ stage, artwork }: { stage: Stage; artwork: ArtworkDetails | 
   const { drawing, sent, flow } = useStudio();
   const openArtwork = useCloseStudio(() => {
     if (artwork) {
-      router.dismissTo({ pathname: '/artwork/[id]', params: { id: artwork.id } });
+      router.dismissTo({ pathname: '/artwork/[id]', params: { id: artwork.id, from: 'painting' } });
     }
   });
   const { width, height } = useWindowDimensions();
