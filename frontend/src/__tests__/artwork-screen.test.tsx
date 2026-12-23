@@ -100,6 +100,18 @@ describe('an artwork', () => {
     await waitFor(() => expect(Sharing.shareAsync).toHaveBeenCalledWith('cache/image.webp'));
   });
 
+  it('shows that it is fetching the painting to share', async () => {
+    let close = () => {};
+    jest.mocked(Sharing.shareAsync).mockReturnValueOnce(new Promise((resolve) => (close = resolve)));
+    await renderArtwork();
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Share' }));
+    expect(screen.getByRole('button', { name: 'Share' })).toBeBusy();
+
+    await act(async () => close());
+    expect(screen.getByRole('button', { name: 'Share' })).not.toBeBusy();
+  });
+
   it('says once it has been saved to Photos', async () => {
     await renderArtwork();
 

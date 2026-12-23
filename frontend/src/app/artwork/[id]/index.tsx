@@ -126,8 +126,15 @@ export default function ArtworkScreen() {
   );
 }
 
-function Words({ artwork, onSave }: { artwork: ArtworkDetails; onSave: () => void }) {
+function Words({ artwork, onSave }: { artwork: ArtworkDetails; onSave: () => Promise<void> }) {
   const actions = useArtworkActions();
+  const [fetching, setFetching] = useState(false);
+
+  // The painting is downloaded first, which can take a while
+  const send = (action: () => Promise<void>) => {
+    setFetching(true);
+    action().finally(() => setFetching(false));
+  };
 
   return (
     <View style={styles.words}>
@@ -150,11 +157,20 @@ function Words({ artwork, onSave }: { artwork: ArtworkDetails; onSave: () => voi
             variant="yellow"
             icon="share"
             label="Share"
-            onPress={() => actions.share(artwork.id)}
+            onPress={() => send(() => actions.share(artwork.id))}
+            loading={fetching}
             style={styles.button}
           />
         ) : (
-          <Button size="lg" variant="yellow" icon="save" label="Save" onPress={onSave} style={styles.button} />
+          <Button
+            size="lg"
+            variant="yellow"
+            icon="save"
+            label="Save"
+            onPress={() => send(onSave)}
+            loading={fetching}
+            style={styles.button}
+          />
         )}
         <Button
           size="lg"
