@@ -122,7 +122,7 @@ export const session = {
     if (ended()) {
       return null;
     }
-    // Stored first, and used even when that fails: sending the old refresh token again would end the session
+    // Stored first, and used even when that fails: the API takes the old refresh token a minute longer at most
     await inTurn(() => store(next)).catch(() => {});
     if (ended()) {
       return null;

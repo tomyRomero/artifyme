@@ -72,8 +72,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 
 let renewal: Promise<Tokens | null> | null = null;
 
-// Concurrent 401s share one refresh, since refresh tokens are single-use and sending one twice
-// ends the session.
+// Concurrent 401s share one refresh, since two at once with the same token can end the session.
 async function renewTokens(staleRefreshToken: string): Promise<Tokens | null> {
   const current = session.tokens();
   if (current === null || current.refresh !== staleRefreshToken) {

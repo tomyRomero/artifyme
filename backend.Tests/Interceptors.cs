@@ -25,8 +25,8 @@ public sealed class BeforeSaving<T>(Func<DbContext, Task> action) : SaveChangesI
     }
 }
 
-// Fails the first commands that contain the given SQL, either before they run, or the first one once
-// it has and the rest before
+// Fails as many commands with this SQL as `times` says, before they run. With `onceItHasRun`, the
+// first of them runs and then fails, as when the connection drops before the answer.
 public sealed class CommandFault(string sql, Exception error, bool onceItHasRun = false, int times = 1) : DbCommandInterceptor
 {
     private int _failures;
