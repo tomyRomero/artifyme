@@ -67,6 +67,19 @@ describe('signing in and out', () => {
     expect(await SecureStore.getItemAsync('artifyme.accessToken')).toBeNull();
   });
 
+  it("goes on with the renewed tokens when they can't be stored", async () => {
+    const old = fakeTokens();
+    const next = fakeTokens();
+    await session.save(old);
+    const writing = jest.spyOn(SecureStore, 'setItemAsync').mockRejectedValue(new Error('Keychain unavailable'));
+
+    const renewed = await session.renew(old.refreshToken, next).catch(() => null);
+    writing.mockRestore();
+
+    expect(renewed).toEqual({ access: next.accessToken, refresh: next.refreshToken });
+    expect(session.tokens()?.refresh).toBe(next.refreshToken);
+  });
+
   it('tells subscribers when the session starts or ends, not when its tokens are renewed', async () => {
     const listener = jest.fn();
     const unsubscribe = session.subscribe(listener);
