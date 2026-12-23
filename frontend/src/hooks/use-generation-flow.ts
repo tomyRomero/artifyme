@@ -73,16 +73,7 @@ export function useGenerationFlow(artworkId?: string): GenerationFlow {
     setSeen({ id: generation.id, preview: generation.preview });
   }
 
-  const finishedStatus = generation && !isInProgress(generation) ? generation.status : null;
-  useEffect(() => {
-    if (finishedStatus === null) {
-      return;
-    }
-    queryClient.setQueryData(generationKeys.active, null);
-    if (finishedStatus === 'succeeded') {
-      queryClient.invalidateQueries({ queryKey: artworkKeys.all });
-    }
-  }, [finishedStatus, queryClient]);
+  useRefreshOnceEnded(generation);
 
   const starting = useMutation({
     ...EVEN_OFFLINE,
@@ -156,6 +147,21 @@ function lostGeneration(queryClient: QueryClient, id: string): Generation {
   return { ...known, id, status: 'failed', error: 'generation_failed', position: null };
 }
 
+function useRefreshOnceEnded(generation: Generation | null) {
+  const queryClient = useQueryClient();
+  const status = generation && !isInProgress(generation) ? generation.status : null;
+
+  useEffect(() => {
+    if (status === null) {
+      return;
+    }
+    queryClient.setQueryData(generationKeys.active, null);
+    if (status === 'succeeded') {
+      queryClient.invalidateQueries({ queryKey: artworkKeys.all });
+    }
+  }, [status, queryClient]);
+}
+
 // One painting until it ends, whatever screen is open
 export function useGeneration(id: string | null): Generation | null {
   const queryClient = useQueryClient();
@@ -165,7 +171,9 @@ export function useGeneration(id: string | null): Generation | null {
     enabled: signedIn && id !== null,
     refetchInterval: (query) => (query.state.data && !isInProgress(query.state.data) ? false : ACTIVE_POLL_INTERVAL_MS),
   });
-  return id === null ? null : (data ?? null);
+  const generation = id === null ? null : (data ?? null);
+  useRefreshOnceEnded(generation);
+  return generation;
 }
 
 // Keyed by the generation, since a redrawn artwork's own cache still has the old image
@@ -196,7 +204,7 @@ export function useActiveGeneration(): Generation | null {
       wasActive.current = true;
     } else if (wasActive.current) {
       wasActive.current = false;
-      // Opened again, a redrawn artwork would start from the strokes it had before
+      // Opened again, a redrawn artwork would show the painting it had before
       queryClient.removeQueries({ queryKey: artworkKeys.details, type: 'inactive' });
       queryClient.invalidateQueries({ queryKey: artworkKeys.all });
     }

@@ -1,8 +1,9 @@
 import { createContext, useContext, useEffect, useEffectEvent, useState, type ReactNode } from 'react';
 import { router, useNavigation, usePathname } from 'expo-router';
+import { useQueryClient } from '@tanstack/react-query';
 import { isInProgress } from '@/api/generations';
 import type { ArtworkDetails, GenerationRequest } from '@/api/types';
-import { useArtwork } from '@/hooks/use-artworks';
+import { artworkKeys, useArtwork } from '@/hooks/use-artworks';
 import { useGenerationFlow, type GenerationFlow } from '@/hooks/use-generation-flow';
 import { showAlert } from '@/lib/alerts';
 import { NEW_DRAWING, useDrawing, type Drawing, type Words } from '@/lib/drawing';
@@ -35,17 +36,18 @@ interface StudioProviderProps {
 }
 
 export function StudioProvider({ artworkId, children }: StudioProviderProps) {
-  const editing = useArtwork(artworkId ?? null);
+  const { data, fetchStatus } = useArtwork(artworkId ?? null);
+  // Until it's loaded again, an artwork that was just redrawn has its old strokes
+  const outdated = useQueryClient().getQueryState(artworkKeys.detail(artworkId ?? ''))?.isInvalidated;
   const session = useSession();
   // The cache is emptied when a session ends by itself, and the drawing has to stay
   const [artwork, setArtwork] = useState<ArtworkDetails | null>(null);
   const signedOut = session.status === 'signedOut' && !session.expired;
-  const opened = signedOut ? null : editing.data === undefined ? artwork : editing.data;
+  const opened = signedOut ? null : data === undefined || (outdated && !artwork) ? artwork : data;
   if (opened !== artwork) {
     setArtwork(opened);
   }
-  const status =
-    !artworkId || artwork ? 'ready' : editing.isPending && editing.fetchStatus !== 'idle' ? 'loading' : 'missing';
+  const status = !artworkId || artwork ? 'ready' : fetchStatus !== 'idle' ? 'loading' : 'missing';
 
   const drawing = useDrawing(artworkId);
   const flow = useGenerationFlow(artworkId);

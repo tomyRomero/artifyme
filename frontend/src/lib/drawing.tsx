@@ -118,9 +118,7 @@ function drawingsReducer(drawings: Record<string, Entry>, action: Action): Recor
             studios: 1,
           });
     case 'restore':
-      return entry.paths.length > 0
-        ? drawings
-        : update({ paths: action.paths, words: action.words });
+      return entry.paths.length > 0 ? drawings : update({ paths: action.paths, words: action.words });
     case 'draw':
       return action.stroke.path.length === 0 ? drawings : perform({ type: 'stroke', stroke: action.stroke });
     case 'clear':

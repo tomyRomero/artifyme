@@ -340,6 +340,55 @@ describe('a studio left while the sketch is painted', () => {
   });
 });
 
+describe('an artwork opened again right after its redraw was painted', () => {
+  const redrawn = { ...couch, paths: [line('#0000FF'), line('#00FF00'), line('#FF0000')] };
+  let path: () => string;
+
+  // Back on the artwork's own screen, which keeps showing what it had
+  beforeEach(async () => {
+    api.artwork = couch;
+    ({ path } = await open('/artwork/a1'));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Redraw' }));
+    await drawAndSend();
+    await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
+    expect(path()).toBe('/artwork/a1');
+
+    api.generation = generation({ status: 'succeeded', position: null, artworkId: 'a1' });
+    api.artwork = redrawn;
+  });
+
+  async function redrawOncePainted() {
+    const asked = () => api.fetch.mock.calls.filter(([url]) => url.endsWith('/artworks/a1')).length;
+    const before = asked();
+    await waitFor(() => expect(asked()).toBeGreaterThan(before), nextPoll);
+    await fireEvent.press(screen.getByRole('button', { name: 'Redraw' }));
+  }
+
+  it('waits for its new lines, and can be closed meanwhile', async () => {
+    let answer = () => {};
+    api.artworkHeld = new Promise<void>((resolve) => (answer = resolve));
+
+    await redrawOncePainted();
+    expect(await screen.findByLabelText('Opening the drawing')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    expect(path()).toBe('/artwork/a1');
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Redraw' }));
+    await act(async () => answer());
+    await seeOnCanvas('3 strokes');
+  });
+
+  it("doesn't start from the old lines when the new ones can't be loaded", async () => {
+    api.artworkFailure = new TypeError('Network request failed');
+
+    await redrawOncePainted();
+
+    expect(await screen.findByText('This drawing can’t be opened')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    expect(path()).toBe('/artwork/a1');
+  });
+});
+
 it('can be closed while an artwork is slow to open', async () => {
   api.artworkHeld = new Promise(() => {});
   const { path } = await open('/');
