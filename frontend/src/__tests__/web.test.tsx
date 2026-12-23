@@ -20,6 +20,11 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ id: 'a1' }),
 }));
 
+// Has no web version, and fails as soon as it's loaded
+jest.mock('expo-media-library', () => {
+  throw new TypeError('Class extends value undefined is not a constructor or null');
+});
+
 function fakeStorage() {
   const items = new Map<string, string>();
   return {

@@ -1,6 +1,12 @@
 import { File, Paths } from 'expo-file-system';
-import * as MediaLibrary from 'expo-media-library';
+import type * as ExpoMediaLibrary from 'expo-media-library';
 import * as Sharing from 'expo-sharing';
+
+// The library has no web version, and throws there as soon as it's imported
+function loadMediaLibrary(): typeof ExpoMediaLibrary {
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded on first use, not at startup
+  return require('expo-media-library');
+}
 
 // The signature changes on every response. The image at a path never does.
 export function imageCacheKey(url: string): string {
@@ -14,6 +20,7 @@ export async function shareImage(url: string): Promise<void> {
 }
 
 export async function saveImageToPhotos(url: string): Promise<boolean> {
+  const MediaLibrary = loadMediaLibrary();
   const { granted } = await MediaLibrary.requestPermissionsAsync(true);
   if (!granted) {
     return false;
