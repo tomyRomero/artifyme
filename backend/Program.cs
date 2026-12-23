@@ -1,3 +1,4 @@
+using System.Net;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using ArtifyMe.Artworks;
@@ -8,9 +9,11 @@ using ArtifyMe.Images;
 using ArtifyMe.Inference;
 using ArtifyMe.Notifications;
 using ArtifyMe.Users;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Net.Http.Headers;
+using IPNetwork = System.Net.IPNetwork;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -41,6 +44,25 @@ builder.Services.AddScoped<IArtworkRepository, ArtworkRepository>();
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
     policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod().WithExposedHeaders(HeaderNames.RetryAfter)));
+
+// The sign-in limit counts by address. Behind a proxy the caller's address is in a header, which
+// anyone can write, so it's only believed from the proxies named in the settings.
+var knownProxies = builder.Configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>() ?? [];
+var knownNetworks = builder.Configuration.GetSection("ForwardedHeaders:KnownNetworks").Get<string[]>() ?? [];
+builder.Services.Configure<ForwardedHeadersOptions>(options =>
+{
+    // The default trusts this machine
+    options.KnownProxies.Clear();
+    options.KnownIPNetworks.Clear();
+    foreach (var proxy in knownProxies)
+        options.KnownProxies.Add(IPAddress.Parse(proxy));
+    foreach (var network in knownNetworks)
+        options.KnownIPNetworks.Add(IPNetwork.Parse(network));
+
+    if (knownProxies.Length + knownNetworks.Length > 0)
+        options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    options.ForwardLimit = null;
+});
 
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
@@ -77,6 +99,7 @@ else if (imageStorage.Store == ImageStore.Unavailable)
         string.Join(", ", imageStorage.MissingR2Settings));
 }
 
+app.UseForwardedHeaders();
 app.UseExceptionHandler();
 // Gives an error without a body one the app can show
 app.UseStatusCodePages();
