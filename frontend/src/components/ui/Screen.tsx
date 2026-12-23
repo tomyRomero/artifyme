@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets, type EdgeInsets } from 'react-native-safe-area-context';
+import { useKeyboardOpen } from '@/hooks/use-keyboard-open';
 import { type Wall } from '@/theme/colors';
 import { gutter } from '@/theme/tokens';
 import { useTheme, WallProvider } from '@/theme/use-theme';
@@ -19,6 +20,10 @@ interface ScreenProps {
   wall?: Wall;
   // Stays in place while the content scrolls under it
   header?: ReactNode;
+  // Stays below the content, and right above the keyboard while there is one
+  footer?: ReactNode;
+  // A menu or a strip, over everything else
+  over?: ReactNode;
   // For a screen that scrolls its own list
   scrolled?: boolean;
   scroll?: boolean;
@@ -43,6 +48,8 @@ export function Screen({
   children,
   wall = 'me',
   header,
+  footer,
+  over,
   scrolled: listScrolled,
   scroll = false,
   edges = ['top'],
@@ -51,6 +58,7 @@ export function Screen({
 }: ScreenProps) {
   const { colors, statusBar } = useTheme(wall);
   const insets = useSafeAreaInsets();
+  const typing = useKeyboardOpen();
   const [scrolled, setScrolled] = useState(false);
   const [windowTop, setWindowTop] = useState(0);
 
@@ -76,11 +84,11 @@ export function Screen({
         style={[styles.fill, { backgroundColor: colors.wall, paddingTop }]}
       >
         {header && (
-          <View
-            testID="screen-header"
-            style={[styles.header, { borderBottomColor: (listScrolled ?? scrolled) ? colors.line : 'transparent' }]}
-          >
+          <View style={styles.header}>
             {header}
+            {(listScrolled ?? scrolled) && (
+              <View testID="scrolled-line" style={[styles.line, { backgroundColor: colors.line }]} />
+            )}
           </View>
         )}
         {scroll ? (
@@ -96,6 +104,8 @@ export function Screen({
         ) : (
           <View style={[styles.fill, content]}>{children}</View>
         )}
+        {footer && <View style={[styles.footer, { paddingBottom: typing ? 12 : screenBottom(insets) }]}>{footer}</View>}
+        {over}
       </KeyboardAvoidingView>
     </WallProvider>
   );
@@ -108,8 +118,21 @@ const styles = StyleSheet.create({
   grow: {
     flexGrow: 1,
   },
-  header: {
+  footer: {
     paddingHorizontal: gutter,
-    borderBottomWidth: StyleSheet.hairlineWidth,
+    paddingTop: 12,
+  },
+  // Over the content, which can reach up behind it
+  header: {
+    zIndex: 1,
+    paddingHorizontal: gutter,
+  },
+  // Takes no room, so nothing moves when it shows
+  line: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    height: StyleSheet.hairlineWidth,
   },
 });

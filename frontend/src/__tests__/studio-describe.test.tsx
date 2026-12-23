@@ -48,10 +48,10 @@ describe('describing a new sketch', () => {
   });
 
   it('sends the sketch, the drawing and the trimmed words, then shows the progress', async () => {
-    await type('Description', '  a comfy couch ');
+    await type('What did you draw?', '  a comfy couch ');
     await type('Title', '  Sunday couch ');
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Generate' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Color it in' }));
 
     await waitFor(() => expect(api.started).toHaveLength(1));
     expect(api.started[0]).toEqual({
@@ -64,46 +64,44 @@ describe('describing a new sketch', () => {
   });
 
   it('suggests a title from the description until the title is changed', async () => {
-    await type('Description', 'a red velvet couch in a sunny room');
+    await type('What did you draw?', 'a red velvet couch in a sunny room');
 
     expect(screen.getByLabelText('Title').props.value).toBe('Red velvet couch');
-    expect(screen.getByText('Suggested from your description')).toBeTruthy();
 
     await type('Title', 'Sunday couch');
-    await type('Description', 'a green couch');
+    await type('What did you draw?', 'a green couch');
 
     expect(screen.getByLabelText('Title').props.value).toBe('Sunday couch');
-    expect(screen.queryByText('Suggested from your description')).toBeNull();
   });
 
-  it("adds a style's words to what the model reads, and sends the style", async () => {
-    await type('Description', 'a comfy couch');
+  it("adds a style's words to what the painter reads, and sends the style", async () => {
+    await type('What did you draw?', 'a comfy couch');
 
     await fireEvent.press(await screen.findByRole('button', { name: 'Watercolor' }));
 
     expect(screen.getByRole('button', { name: 'Watercolor' })).toBeSelected();
     expect(screen.getByText(', watercolor painting, soft washes')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Generate' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Color it in' }));
     await waitFor(() => expect(api.started).toHaveLength(1));
     expect(api.started[0]).toMatchObject({ description: 'a comfy couch', style: 'watercolor' });
   });
 
   it('sends no style when None is picked', async () => {
-    await type('Description', 'a comfy couch');
+    await type('What did you draw?', 'a comfy couch');
     await fireEvent.press(await screen.findByRole('button', { name: 'Pencil' }));
     await fireEvent.press(screen.getByRole('button', { name: 'None' }));
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Generate' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Color it in' }));
 
     await waitFor(() => expect(api.started).toHaveLength(1));
     expect(api.started[0]).not.toHaveProperty('style');
   });
 
   it('needs a title', async () => {
-    await type('Description', 'a comfy couch');
+    await type('What did you draw?', 'a comfy couch');
     await type('Title', '   ');
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Generate' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Color it in' }));
 
     expect(await screen.findByText('Give it a title')).toBeTruthy();
     expect(api.started).toEqual([]);
@@ -111,9 +109,9 @@ describe('describing a new sketch', () => {
 
   it('asks what was drawn before sending anything, and tells screen readers', async () => {
     jest.spyOn(AccessibilityInfo, 'announceForAccessibility').mockImplementation(() => {});
-    await type('Description', '   ');
+    await type('What did you draw?', '   ');
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Generate' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Color it in' }));
 
     expect(await screen.findByText('Say what you drew, in a few words')).toBeTruthy();
     expect(AccessibilityInfo.announceForAccessibility).toHaveBeenCalledWith(
@@ -124,15 +122,15 @@ describe('describing a new sketch', () => {
   });
 
   it('points out a mistake when leaving the field', async () => {
-    await type('Description', 'ab');
+    await type('What did you draw?', 'ab');
 
-    await fireEvent(screen.getByLabelText('Description'), 'blur');
+    await fireEvent(screen.getByLabelText('What did you draw?'), 'blur');
 
     expect(screen.getByText('Use at least 3 characters')).toBeTruthy();
   });
 
   it('sends one sketch when asked twice in a row', async () => {
-    await type('Description', 'a comfy couch');
+    await type('What did you draw?', 'a comfy couch');
     const { onSubmitEditing } = screen.getByLabelText('Title').props;
 
     await act(async () => {
@@ -146,11 +144,11 @@ describe('describing a new sketch', () => {
   });
 
   it('shows the painting already on its way instead of sending another', async () => {
-    await type('Description', 'a comfy couch');
-    await fireEvent.press(screen.getByRole('button', { name: 'Generate' }));
+    await type('What did you draw?', 'a comfy couch');
+    await fireEvent.press(screen.getByRole('button', { name: 'Color it in' }));
     await waitFor(() => expect(studio().flow.generation).not.toBeNull());
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Generate' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Color it in' }));
 
     expect(router.navigate).toHaveBeenCalledWith('/studio/generation');
     expect(api.started).toHaveLength(1);
@@ -159,9 +157,9 @@ describe('describing a new sketch', () => {
 
   it('says so when the sketch could not be read, and sends nothing', async () => {
     jest.mocked(captureRef).mockRejectedValueOnce(new Error('No view'));
-    await type('Description', 'a comfy couch');
+    await type('What did you draw?', 'a comfy couch');
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Generate' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Color it in' }));
 
     expect(await screen.findByText("Couldn't read your sketch. Try again.")).toBeTruthy();
     expect(api.started).toEqual([]);
@@ -169,13 +167,13 @@ describe('describing a new sketch', () => {
 });
 
 describe('describing as a guest', () => {
-  it('asks to sign in before generating, keeping everything', async () => {
+  it('asks to sign in before painting, keeping everything', async () => {
     await session.signOut();
     await renderDescribe();
     await act(async () => studio().drawing.draw(line('#FF0000')));
-    await type('Description', 'a comfy couch');
+    await type('What did you draw?', 'a comfy couch');
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Sign in to generate' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign in to color it in' }));
 
     expect(router.push).toHaveBeenCalledWith('/login');
     expect(api.started).toEqual([]);
@@ -191,7 +189,7 @@ describe('describing an edit', () => {
   it("starts from the artwork's words", async () => {
     await renderDescribe('a1');
 
-    expect(screen.getByLabelText('Description').props.value).toBe('a comfy couch');
+    expect(screen.getByLabelText('What did you draw?').props.value).toBe('a comfy couch');
     expect(screen.getByLabelText('Title').props.value).toBe('Couch');
   });
 
@@ -211,8 +209,8 @@ describe('describing an edit', () => {
 
     await fireEvent.press(await screen.findByRole('button', { name: 'Pencil' }));
 
-    expect(screen.getByText('The style has changed, so a new image will be made.')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Make a new image' }));
+    expect(screen.getByText('The style has changed, so it gets a new painting.')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Color it in' }));
     await waitFor(() => expect(api.started).toHaveLength(1));
     expect(api.started[0]).toMatchObject({ artworkId: 'a1', style: 'pencil' });
   });
@@ -221,8 +219,8 @@ describe('describing an edit', () => {
     await renderDescribe('a1');
     await act(async () => studio().drawing.draw(line('#FF0000')));
 
-    expect(screen.getByText('The sketch has changed, so a new image will be made.')).toBeTruthy();
-    await fireEvent.press(screen.getByRole('button', { name: 'Make a new image' }));
+    expect(screen.getByText('The sketch has changed, so it gets a new painting.')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Color it in' }));
 
     await waitFor(() => expect(api.started).toHaveLength(1));
     expect(api.started[0]).toMatchObject({ artworkId: 'a1', paths: [line('#000000'), line('#FF0000')] });

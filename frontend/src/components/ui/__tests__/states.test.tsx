@@ -66,12 +66,11 @@ describe('Screen', () => {
         <Text>Appearance</Text>
       </Screen>,
     );
-    const lineColor = () => StyleSheet.flatten(screen.getByTestId('screen-header').props.style).borderBottomColor;
-    expect(lineColor()).toBe('transparent');
+    expect(screen.queryByTestId('scrolled-line')).toBeNull();
 
     await fireEvent.scroll(scrollerAround('Appearance')!, { nativeEvent: { contentOffset: { y: 40 } } });
 
-    expect(lineColor()).not.toBe('transparent');
+    expect(screen.getByTestId('scrolled-line')).toBeTruthy();
   });
 
   describe('with a status bar 59 points tall', () => {

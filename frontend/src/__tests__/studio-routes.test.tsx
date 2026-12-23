@@ -148,7 +148,7 @@ describe('the studio reloaded in a browser', () => {
     store('drawing-draft', [line('#FF0000')]);
     const { path } = await open('/studio/describe');
 
-    expect(await screen.findByRole('button', { name: 'Generate' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Color it in' })).toBeTruthy();
     await act(async () => jest.advanceTimersByTime(1000));
     expect(path()).toBe('/studio/describe');
   });
@@ -158,8 +158,8 @@ describe('the studio reloaded in a browser', () => {
     const answer = holdActive();
     api.refuseStart = new TypeError('Network request failed');
     const { path } = await open('/studio/describe');
-    await fireEvent.changeText(await screen.findByLabelText('Description'), 'a comfy couch');
-    await fireEvent.press(screen.getByRole('button', { name: 'Generate' }));
+    await fireEvent.changeText(await screen.findByLabelText('What did you draw?'), 'a comfy couch');
+    await fireEvent.press(screen.getByRole('button', { name: 'Color it in' }));
     expect(await screen.findByText("Can't reach ArtifyMe")).toBeTruthy();
 
     await act(async () => answer());

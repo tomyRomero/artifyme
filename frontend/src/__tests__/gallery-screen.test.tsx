@@ -179,13 +179,12 @@ describe('the gallery', () => {
     artworks = [summary('a1')];
     await renderGallery();
     await screen.findByText('Artwork a1');
-    const header = screen.getByTestId('screen-header');
-    expect(header).toHaveStyle({ borderBottomColor: 'transparent' });
+    expect(screen.queryByTestId('scrolled-line')).toBeNull();
 
     await fireEvent.scroll(screen.getByTestId('gallery'), { nativeEvent: { contentOffset: { y: 120 } } });
 
-    expect(within(header).getByRole('header', { name: 'Gallery' })).toBeTruthy();
-    expect(header).not.toHaveStyle({ borderBottomColor: 'transparent' });
+    expect(screen.getByRole('header', { name: 'Gallery' })).toBeTruthy();
+    expect(screen.getByTestId('scrolled-line')).toBeTruthy();
   });
 
   it('shows an artwork still being painted, which opens its progress', async () => {

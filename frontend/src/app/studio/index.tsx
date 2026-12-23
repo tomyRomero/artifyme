@@ -72,7 +72,41 @@ export default function CanvasScreen() {
     Platform.OS !== 'web' && preferences.loaded && !preferences.undoTipSeen && drawing.canUndo && !cleared;
 
   return (
-    <Screen wall="draw" padded={false}>
+    <Screen
+      wall="draw"
+      padded={false}
+      over={
+        menu !== null && (
+          <Menu onClose={() => setMenu(null)} style={[styles.menu, { bottom: trayHeight + 52 }]}>
+            {menu === 'eraser' ? (
+              <MenuItem icon="bin" label="Clear the paper" destructive onPress={pickFromMenu(clear)} />
+            ) : (
+              <>
+                {SHAPES.map(({ tool, label }) => (
+                  <MenuItem
+                    key={tool}
+                    icon={tool}
+                    label={label}
+                    selected={brush.tool === tool}
+                    onPress={pickFromMenu(() => {
+                      haptic('pick');
+                      brush.setTool(tool);
+                    })}
+                  />
+                ))}
+                <MenuDivider />
+                <MenuItem
+                  icon="grid"
+                  label="Guide grid"
+                  selected={preferences.grid}
+                  onPress={pickFromMenu(() => preferences.setGrid(!preferences.grid))}
+                />
+              </>
+            )}
+          </Menu>
+        )
+      }
+    >
       <View style={styles.header}>
         <IconButton icon="close" accessibilityLabel="Close" onPress={close} />
         <View style={styles.space} />
@@ -118,36 +152,6 @@ export default function CanvasScreen() {
       <View style={{ height: trayHeight }}>
         <Tray color={brush.color} onPick={brush.pickColor} onOpenColors={() => router.push('/palette')} />
       </View>
-
-      {menu !== null && (
-        <Menu onClose={() => setMenu(null)} style={[styles.menu, { bottom: trayHeight + 52 }]}>
-          {menu === 'eraser' ? (
-            <MenuItem icon="bin" label="Clear the paper" destructive onPress={pickFromMenu(clear)} />
-          ) : (
-            <>
-              {SHAPES.map(({ tool, label }) => (
-                <MenuItem
-                  key={tool}
-                  icon={tool}
-                  label={label}
-                  selected={brush.tool === tool}
-                  onPress={pickFromMenu(() => {
-                    haptic('pick');
-                    brush.setTool(tool);
-                  })}
-                />
-              ))}
-              <MenuDivider />
-              <MenuItem
-                icon="grid"
-                label="Guide grid"
-                selected={preferences.grid}
-                onPress={pickFromMenu(() => preferences.setGrid(!preferences.grid))}
-              />
-            </>
-          )}
-        </Menu>
-      )}
     </Screen>
   );
 }
