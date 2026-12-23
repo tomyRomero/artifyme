@@ -8,6 +8,7 @@ using ArtifyMe.Images;
 using ArtifyMe.Inference;
 using ArtifyMe.Notifications;
 using ArtifyMe.Users;
+using Microsoft.AspNetCore.WebUtilities;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Net.Http.Headers;
 
@@ -45,7 +46,21 @@ builder.Services.AddControllers()
     .AddJsonOptions(options =>
         options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter(JsonNamingPolicy.SnakeCaseLower)));
 builder.Services.AddOpenApi();
-builder.Services.AddProblemDetails();
+builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
+{
+    // The app shows a problem's title as it is, so replace the ones that only name the status
+    var problem = context.ProblemDetails;
+    if (problem.Status is { } status && (problem.Title is null || problem.Title == ReasonPhrases.GetReasonPhrase(status)))
+    {
+        problem.Title = status switch
+        {
+            StatusCodes.Status401Unauthorized => "Your session has ended. Sign in again.",
+            StatusCodes.Status404NotFound => "That couldn't be found.",
+            StatusCodes.Status429TooManyRequests => "Too many attempts. Wait a minute and try again.",
+            _ => problem.Title,
+        };
+    }
+});
 
 var app = builder.Build();
 
@@ -63,6 +78,8 @@ else if (imageStorage.Store == ImageStore.Unavailable)
 }
 
 app.UseExceptionHandler();
+// Gives an error without a body one the app can show
+app.UseStatusCodePages();
 
 if (app.Environment.IsDevelopment())
 {
