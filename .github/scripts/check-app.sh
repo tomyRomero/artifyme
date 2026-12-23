@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Takes one drawing through the running app: a new account, a sketch with words, the painting, the gallery.
-# The image service is killed and restarted halfway through the painting, which has to finish anyway.
+# The image service is killed and restarted while it paints, and the painting has to finish anyway.
 #
 # Start the app first: docker compose --profile app up -d --build --wait
 set -euo pipefail
