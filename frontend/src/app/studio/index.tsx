@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { AccessibilityInfo, Alert, StyleSheet, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useNavigation } from 'expo-router';
 import type { Stroke } from '@/api/types';
 import { Artboard } from '@/components/canvas/Artboard';
 import { Toolbar } from '@/components/canvas/Toolbar';
@@ -30,6 +30,16 @@ export default function CanvasScreen() {
       router.push('/studio/generation');
     }
   }, [studio.resumed]);
+
+  // Open what became of it while drawing. Not router.push: with the colors open on top, that opens a second studio.
+  const navigation = useNavigation<{ navigate: (screen: 'generation') => void }>();
+  const status = studio.flow.generation?.status;
+  const ended = status === 'succeeded' || status === 'failed';
+  useEffect(() => {
+    if (ended) {
+      navigation.navigate('generation');
+    }
+  }, [ended, navigation]);
 
   const leave = () => {
     if (!studio.artwork || !drawing.changed) {

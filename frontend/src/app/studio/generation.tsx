@@ -161,18 +161,11 @@ function NotificationOffer() {
 function ProblemCard({ problem }: { problem: Problem }) {
   const studio = useStudio();
   const { colors } = useTheme();
-  // Describe is only underneath when this visit sent the sketch
-  const fromDescribe = studio.sent !== null;
-
   const describe = {
     label: 'Change the description',
     onPress: () => {
       studio.flow.reset();
-      if (fromDescribe) {
-        router.back();
-      } else {
-        router.replace('/studio/describe');
-      }
+      router.dismissTo('/studio/describe');
     },
   };
 
@@ -183,7 +176,7 @@ function ProblemCard({ problem }: { problem: Problem }) {
       case 'describe':
         return describe;
       case 'retry':
-        return fromDescribe ? { label: 'Try again', onPress: studio.sendAgain } : null;
+        return studio.sent ? { label: 'Try again', onPress: studio.sendAgain } : null;
     }
   })();
 

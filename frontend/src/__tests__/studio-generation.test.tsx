@@ -251,6 +251,15 @@ describe('when something goes wrong', () => {
 
   it('keeps lines drawn while it was painting', async () => {
     await send();
+
+  it('keeps lines drawn while it was painting', async () => {
+    await send();
+    await act(async () => studio().drawing.draw(line('#0000FF')));
+
+    await finish();
+
+    expect(studio().drawing.paths).toEqual([line('#FF0000'), line('#0000FF')]);
+  });
     await act(async () => studio().drawing.draw(line('#0000FF')));
 
     await finish();

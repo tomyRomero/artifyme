@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 // Mock with jest.mock('expo-router', () => require('@/test-utils/router').expoRouter)
 
 export const goBack = jest.fn();
+export const navigate = jest.fn();
 export const setOptions = jest.fn();
 
 // The iOS context menu isn't rendered; its actions are tested through the accessibility actions
@@ -26,7 +27,7 @@ export const expoRouter = {
     dismissAll: jest.fn(),
     dismissTo: jest.fn(),
   },
-  useNavigation: () => ({ getParent: () => ({ goBack }), setOptions }),
+  useNavigation: () => ({ getParent: () => ({ goBack }), navigate, setOptions }),
   useIsFocused: jest.fn(() => true),
   useRootNavigationState: () => ({ key: 'root' }),
   useLocalSearchParams: () => ({}),

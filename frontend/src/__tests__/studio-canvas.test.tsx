@@ -11,7 +11,7 @@ import type { Stroke } from '@/api/types';
 import type { Studio } from '@/lib/studio';
 import { session } from '@/lib/session';
 import { fakeTokens, store } from '@/test-utils';
-import { goBack } from '@/test-utils/router';
+import { goBack, navigate } from '@/test-utils/router';
 import { couch, fakeStudioApi, generation, renderInStudio } from '@/test-utils/studio';
 
 // Screen tests live outside src/app/, where every file is a route
@@ -416,5 +416,21 @@ describe('leaving the canvas', () => {
     await renderCanvas();
 
     await waitFor(() => expect(router.push).toHaveBeenCalledWith('/studio/generation'));
+  });
+  it.each([
+    ['is painted', generation({ status: 'succeeded', artworkId: 'a1' })],
+    ['fails', generation({ status: 'failed', error: 'interrupted' })],
+  ])('opens a sketch that %s while another is drawn', async (_outcome, ended) => {
+    await session.save(fakeTokens());
+    api.active = generation({ status: 'running', step: 24 });
+    await renderCanvas();
+    await waitFor(() => expect(router.push).toHaveBeenCalledWith('/studio/generation'));
+    await drag([5, 5], [50, 5]);
+    expect(navigate).not.toHaveBeenCalled();
+
+    api.active = ended;
+
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith('generation'), { timeout: 3000 });
+    expect(drawn()).toHaveLength(1);
   });
 });
