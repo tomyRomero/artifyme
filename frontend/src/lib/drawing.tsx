@@ -22,6 +22,8 @@ interface Entry {
   original: Stroke[];
   done: Operation[];
   undone: Operation[];
+  // The strokes being painted
+  sent: Stroke[] | null;
 }
 
 type Action =
@@ -31,12 +33,20 @@ type Action =
   | { type: 'undo'; id: string }
   | { type: 'redo'; id: string }
   | { type: 'clear'; id: string }
+  | { type: 'send'; id: string; paths: Stroke[] }
+  | { type: 'painted'; id: string }
   | { type: 'discard'; id: string }
   | { type: 'reset' };
 
 const NO_STROKES: Stroke[] = [];
 const NO_OPERATIONS: Operation[] = [];
-const BLANK: Entry = { paths: NO_STROKES, original: NO_STROKES, done: NO_OPERATIONS, undone: NO_OPERATIONS };
+const BLANK: Entry = {
+  paths: NO_STROKES,
+  original: NO_STROKES,
+  done: NO_OPERATIONS,
+  undone: NO_OPERATIONS,
+  sent: null,
+};
 
 function apply(paths: Stroke[], operation: Operation): Stroke[] {
   return operation.type === 'stroke' ? [...paths, operation.stroke] : NO_STROKES;
@@ -84,6 +94,20 @@ function drawingsReducer(drawings: Record<string, Entry>, action: Action): Recor
           })
         : drawings;
     }
+    case 'send':
+      return update({ sent: action.paths });
+    case 'painted': {
+      const { paths, sent } = entry;
+      if (sent === null) {
+        return drawings;
+      }
+      if (!sameStrokes(paths, sent)) {
+        return update({ original: sent, sent: null });
+      }
+      // A new drawing starts over, and an edit continues from what was painted
+      const next = action.id === NEW_DRAWING ? NO_STROKES : sent;
+      return { ...drawings, [action.id]: { ...BLANK, paths: next, original: next } };
+    }
     case 'discard': {
       const { [action.id]: _discarded, ...rest } = drawings;
       return rest;
@@ -105,9 +129,9 @@ function isStrokes(value: unknown): value is Stroke[] {
   );
 }
 
-// Compared by identity: undoing back to the start counts as unchanged
-function isChanged({ paths, original }: Entry): boolean {
-  return paths.length !== original.length || paths.some((stroke, index) => stroke !== original[index]);
+// Strokes are never changed in place, so the same ones are the same objects
+function sameStrokes(a: Stroke[], b: Stroke[]): boolean {
+  return a.length === b.length && a.every((stroke, index) => stroke === b[index]);
 }
 
 const DrawingContext = createContext<{ drawings: Record<string, Entry>; dispatch: Dispatch<Action> } | undefined>(
@@ -163,6 +187,8 @@ export interface Drawing {
   redo: () => void;
   clear: () => void;
   start: (paths?: Stroke[]) => void;
+  send: (paths: Stroke[]) => void;
+  painted: () => void;
   discard: () => void;
 }
 
@@ -180,6 +206,8 @@ export function useDrawing(id: string = NEW_DRAWING): Drawing {
       redo: () => dispatch({ type: 'redo', id }),
       clear: () => dispatch({ type: 'clear', id }),
       start: (paths: Stroke[] = NO_STROKES) => dispatch({ type: 'start', id, paths }),
+      send: (paths: Stroke[]) => dispatch({ type: 'send', id, paths }),
+      painted: () => dispatch({ type: 'painted', id }),
       discard: () => dispatch({ type: 'discard', id }),
     }),
     [dispatch, id],
@@ -188,7 +216,7 @@ export function useDrawing(id: string = NEW_DRAWING): Drawing {
   const entry = drawings[id] ?? BLANK;
   return {
     paths: entry.paths,
-    changed: isChanged(entry),
+    changed: !sameStrokes(entry.paths, entry.original),
     canUndo: entry.done.length > 0,
     canRedo: entry.undone.length > 0,
     ...actions,

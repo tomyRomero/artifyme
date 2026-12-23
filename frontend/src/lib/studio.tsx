@@ -66,18 +66,18 @@ export function StudioProvider({ artworkId, children }: StudioProviderProps) {
     }
   }, [loadedId]);
 
-  // On success a new drawing starts over, and an edit continues from what was sent
-  const startOver = useEffectEvent(() => drawing.start(artworkId ? sent?.paths : undefined));
+  const { painted } = drawing;
   const succeeded = flow.generation?.status === 'succeeded' ? flow.generation.id : null;
   useEffect(() => {
     if (succeeded) {
-      startOver();
+      painted();
     }
-  }, [succeeded]);
+  }, [succeeded, painted]);
 
   const send = (request: GenerationRequest) => {
     setSent(request);
     setStartError(null);
+    drawing.send(request.paths);
     flow.reset();
     flow.start(request, { onError: setStartError });
   };

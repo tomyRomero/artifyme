@@ -133,6 +133,61 @@ describe('useDrawing', () => {
   });
 });
 
+describe('a drawing that is being painted', () => {
+  it('starts a new drawing over once it is painted', async () => {
+    const { result } = await renderDrawings();
+    await act(async () => result.current.fresh.draw(stroke('#000000')));
+
+    await act(async () => result.current.fresh.send(result.current.fresh.paths));
+    expect(result.current.fresh.paths).toHaveLength(1);
+    await act(async () => result.current.fresh.painted());
+
+    expect(result.current.fresh.paths).toEqual([]);
+    expect(result.current.fresh.canUndo).toBe(false);
+  });
+
+  it('keeps everything when more was drawn in the meantime, with its undo steps', async () => {
+    const { result } = await renderDrawings();
+    await act(async () => result.current.fresh.draw(stroke('#000000')));
+    await act(async () => result.current.fresh.send(result.current.fresh.paths));
+
+    await act(async () => result.current.fresh.draw(stroke('#FF0000')));
+    await act(async () => result.current.fresh.painted());
+
+    expect(result.current.fresh.paths.map((s) => s.color)).toEqual(['#000000', '#FF0000']);
+    await act(async () => result.current.fresh.undo());
+    expect(result.current.fresh.paths.map((s) => s.color)).toEqual(['#000000']);
+  });
+
+  it('leaves a drawing alone that this launch never sent', async () => {
+    const { result } = await renderDrawings();
+    await act(async () => result.current.fresh.draw(stroke('#000000')));
+
+    await act(async () => result.current.fresh.painted());
+
+    expect(result.current.fresh.paths).toHaveLength(1);
+  });
+
+  it('counts an edit as unchanged from what was painted, not from where it started', async () => {
+    const { result } = await renderDrawings();
+    await act(async () => result.current.edit.start([stroke('#000000')]));
+    await act(async () => result.current.edit.draw(stroke('#FF0000')));
+    await act(async () => result.current.edit.send(result.current.edit.paths));
+
+    await act(async () => result.current.edit.painted());
+    expect(result.current.edit.paths).toHaveLength(2);
+    expect(result.current.edit.changed).toBe(false);
+
+    await act(async () => result.current.edit.send(result.current.edit.paths));
+    await act(async () => result.current.edit.draw(stroke('#0000FF')));
+    await act(async () => result.current.edit.painted());
+    expect(result.current.edit.paths).toHaveLength(3);
+    expect(result.current.edit.changed).toBe(true);
+    await act(async () => result.current.edit.undo());
+    expect(result.current.edit.changed).toBe(false);
+  });
+});
+
 describe('the draft of a new drawing', () => {
   const DRAFT = 'drawing-draft';
 
