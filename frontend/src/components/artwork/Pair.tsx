@@ -1,5 +1,5 @@
-import { memo, useEffect, type ReactNode } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { memo, useEffect, useState, type ReactNode } from 'react';
+import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { Link, router } from 'expo-router';
 import Animated, {
   cancelAnimation,
@@ -12,13 +12,14 @@ import Animated, {
 import type { ArtworkSummary, Generation } from '@/api/types';
 import { Sketch } from '@/components/canvas/Sketch';
 import SignedImage from '@/components/shared/SignedImage';
-import { AppText, Sheet } from '@/components/ui';
+import { AppText, Menu, MenuItem, Sheet } from '@/components/ui';
 import { useReduceMotion, useScreenReader } from '@/hooks/use-accessibility';
 import { useArtworkActions } from '@/hooks/use-artwork-actions';
 import { useArtwork } from '@/hooks/use-artworks';
 import { ACTIVE_POLL_INTERVAL_MS } from '@/hooks/use-generation-flow';
+import { onWeb } from '@/lib/device';
 import { useDrawing } from '@/lib/drawing';
-import { SAVE_LABEL } from '@/lib/images';
+import { canShareImages, SAVE_LABEL } from '@/lib/images';
 import { stageOf, stageProgress, stageText } from '@/lib/generation-stage';
 import { timeAgoInSentence } from '@/lib/time';
 import { paint } from '@/theme/colors';
@@ -53,6 +54,15 @@ export const Pair = memo(function Pair({ artwork, width, flipped, onSaved }: Pai
     delete: () => actions.confirmDelete(artwork),
   };
 
+  // The phone's long press, for a mouse
+  const [menuAt, setMenuAt] = useState<{ x: number; y: number } | null>(null);
+  const rightClick = {
+    onContextMenu: (event: { preventDefault: () => void; clientX: number; clientY: number }) => {
+      event.preventDefault();
+      setMenuAt({ x: event.clientX, y: event.clientY });
+    },
+  };
+
   const href = { pathname: '/artwork/[id]', params: { id: artwork.id } } as const;
   const card = (
     <Pressable
@@ -81,6 +91,16 @@ export const Pair = memo(function Pair({ artwork, width, flipped, onSaved }: Pai
     </Pressable>
   );
 
+  if (onWeb()) {
+    return (
+      <View style={{ width }} {...rightClick}>
+        <Link href={href} asChild>
+          {card}
+        </Link>
+        {menuAt && <PairMenu at={menuAt} run={run} onClose={() => setMenuAt(null)} />}
+      </View>
+    );
+  }
   // The native menu's wrapper hides the pair from screen readers, which reach the same
   // actions through the pair's own accessibility actions instead
   if (screenReader) {
@@ -115,6 +135,41 @@ export const Pair = memo(function Pair({ artwork, width, flipped, onSaved }: Pai
     </View>
   );
 });
+
+const MENU = { width: 248, height: 212 };
+
+function PairMenu({
+  at,
+  run,
+  onClose,
+}: {
+  at: { x: number; y: number };
+  run: Record<string, () => void>;
+  onClose: () => void;
+}) {
+  const { width, height } = useWindowDimensions();
+  const pick = (action: () => void) => () => {
+    onClose();
+    action();
+  };
+
+  return (
+    <Modal transparent onRequestClose={onClose}>
+      <Menu
+        onClose={onClose}
+        style={{
+          left: Math.max(12, Math.min(at.x, width - MENU.width - 12)),
+          top: Math.max(12, Math.min(at.y, height - MENU.height - 12)),
+        }}
+      >
+        {canShareImages && <MenuItem icon="share" label="Share" onPress={pick(run.share)} />}
+        <MenuItem icon="save" label={SAVE_LABEL} onPress={pick(run.save)} />
+        <MenuItem icon="pencil" label="Redraw" onPress={pick(run.redraw)} />
+        <MenuItem icon="bin" label="Delete" destructive onPress={pick(run.delete)} />
+      </Menu>
+    </Modal>
+  );
+}
 
 // The one being painted now. It opens the painter.
 export function BusyPair({ generation, width }: { generation: Generation; width: number }) {

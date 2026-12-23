@@ -2,9 +2,12 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import React from 'react';
 import { Alert, Appearance, Platform } from 'react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { router } from 'expo-router';
 import ProfileScreen from '@/app/(tabs)/profile';
 import ArtworkScreen from '@/app/artwork/[id]/index';
+import type { ArtworkSummary } from '@/api/types';
+import { Pair } from '@/components/artwork/Pair';
 import { useReduceMotion, useScreenReader } from '@/hooks/use-accessibility';
 import { showAlert } from '@/lib/alerts';
 import { deviceModel, getInstallId } from '@/lib/device';
@@ -173,6 +176,27 @@ describe('in a browser', () => {
     expect(screen.queryByText(/^Lock with/)).toBeNull();
     expect(screen.queryByText('Notifications')).toBeNull();
     expect(setColorScheme).not.toHaveBeenCalled();
+  });
+
+  it('has the menu of a drawing on the right mouse button', async () => {
+    Object.assign(globalThis, { document: { addEventListener: jest.fn(), removeEventListener: jest.fn() } });
+    await renderSignedIn(
+      <Pair
+        artwork={{ ...couch, imageUrl: null } as unknown as ArtworkSummary}
+        width={362}
+        flipped={false}
+        onSaved={jest.fn()}
+      />,
+    );
+    const preventDefault = jest.fn();
+
+    await fireEvent(screen.getByRole('button'), 'contextMenu', { preventDefault, clientX: 40, clientY: 90 });
+
+    expect(preventDefault).toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Save the painting' })).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Redraw' }));
+    expect(router.push).toHaveBeenCalledWith({ pathname: '/studio', params: { artwork: couch.id } });
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
   });
 
   it('saves the painting where there is no share sheet', async () => {
