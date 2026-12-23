@@ -6,6 +6,7 @@ import { register, signIn } from '@/api/account';
 import { ApiError } from '@/api/client';
 import { AppText, Button, ErrorNote, LinkLine, Screen, ScreenHeader, TextField } from '@/components/ui';
 import { useForm } from '@/hooks/use-form';
+import { useGoBack } from '@/hooks/use-go-back';
 import { errorMessage } from '@/lib/alerts';
 import { comingTime } from '@/lib/time';
 import { email, newPassword, passwordHint, personName } from '@/lib/validation';
@@ -18,6 +19,7 @@ const rules = yup.object({
 });
 
 export default function CreateAccountScreen() {
+  const goBack = useGoBack();
   const form = useForm(rules, { firstName: '', lastName: '', email: '', password: '' });
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -43,7 +45,7 @@ export default function CreateAccountScreen() {
         password: values.password,
       });
       await signIn(values.email.trim(), values.password);
-      router.back();
+      goBack();
     } catch (error) {
       if (error instanceof ApiError && error.status === 409) {
         form.reject('email', error.message);

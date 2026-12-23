@@ -8,6 +8,7 @@ import { ApiError } from '@/api/client';
 import { CrayonRow } from '@/components/canvas/CrayonRow';
 import { AppText, Button, ErrorNote, LinkLine, Screen, ScreenHeader, TextField } from '@/components/ui';
 import { useForm } from '@/hooks/use-form';
+import { useGoBack } from '@/hooks/use-go-back';
 import { errorMessage, showAlert } from '@/lib/alerts';
 import { promptBiometrics, useBiometrics } from '@/lib/biometrics';
 import { usePreferences } from '@/lib/preferences';
@@ -22,6 +23,7 @@ const rules = yup.object({
 const savedSignIn = ['saved-sign-in'];
 
 export default function SignInScreen() {
+  const goBack = useGoBack();
   const form = useForm(rules, { email: '', password: '' });
   const [failure, setFailure] = useState<string | null>(null);
   const [busy, setBusy] = useState<'password' | 'biometrics' | null>(null);
@@ -40,7 +42,7 @@ export default function SignInScreen() {
     try {
       const outcome = await signInWithSaved('Sign in to ArtifyMe');
       if (outcome === 'signedIn') {
-        router.back();
+        goBack();
       } else if (outcome === 'ended') {
         await queryClient.invalidateQueries({ queryKey: savedSignIn });
         setFailure(`${name} sign-in has ended. Sign in with your password.`);
@@ -84,7 +86,7 @@ export default function SignInScreen() {
           on ? preferences.setBiometricSignIn(true) : preferences.dismissBiometricSignInOffer(),
         );
       }
-      router.back();
+      goBack();
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         form.reject('password', 'Wrong email or password. Try again.');

@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 export const goBack = jest.fn();
 export const navigate = jest.fn();
 export const setOptions = jest.fn();
+export const isFocused = jest.fn(() => true);
 
 // The iOS context menu isn't rendered; its actions are tested through the accessibility actions
 function Link({ children }: { children?: ReactNode }) {
@@ -28,7 +29,7 @@ export const expoRouter = {
     dismissAll: jest.fn(),
     dismissTo: jest.fn(),
   },
-  useNavigation: () => ({ getParent: () => ({ goBack }), navigate, setOptions }),
+  useNavigation: () => ({ getParent: () => ({ goBack }), navigate, setOptions, isFocused }),
   usePathname: jest.fn(() => '/'),
   useIsFocused: jest.fn(() => true),
   useRootNavigationState: () => ({ key: 'root' }),

@@ -13,6 +13,7 @@ import CreateAccountScreen from '@/app/signup';
 import { PreferencesProvider } from '@/lib/preferences';
 import { session } from '@/lib/session';
 import { fakeResponse, fakeTokens, storedValue, testQueryClient } from '@/test-utils';
+import { isFocused } from '@/test-utils/router';
 
 jest.mock('expo-router', () => require('@/test-utils/router').expoRouter);
 
@@ -110,6 +111,19 @@ describe('signing in', () => {
     expect(screen.getByText('Password is required')).toBeTruthy();
     expect(announce).toHaveBeenCalledWith('Enter an email address like name@example.com. Password is required.');
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('leaves the screen that is open by then alone when it was closed during a slow sign-in', async () => {
+    await renderScreen(<SignInScreen />);
+    await type('Email', 'ada@example.com');
+    await type('Password', 'correct horse battery');
+    isFocused.mockReturnValueOnce(false);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+
+    await waitFor(() => expect(session.get().status).toBe('signedIn'));
+    await act(async () => {});
+    expect(router.back).not.toHaveBeenCalled();
   });
 
   it('takes a mistake away as soon as it is fixed', async () => {
