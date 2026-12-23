@@ -41,28 +41,26 @@ export function ColorBox({ color, recent, onPick, onClose }: ColorBoxProps) {
           style={styles.close}
         />
       </View>
-      <View style={styles.recent}>
-        {others.length > 0 && (
-          <>
-            <AppText variant="label" color="onBox">
-              Recent
-            </AppText>
-            <View style={styles.swatches}>
-              {others.map((used) => (
-                <Pressable
-                  key={used}
-                  onPress={() => onPick(used)}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${colorName(used)}, used before`}
-                  style={styles.swatchArea}
-                >
-                  <View style={[styles.swatch, { backgroundColor: used }]} />
-                </Pressable>
-              ))}
-            </View>
-          </>
-        )}
-      </View>
+      {others.length > 0 && (
+        <View style={styles.recent}>
+          <AppText variant="label" color="onBox">
+            Recent
+          </AppText>
+          <View style={styles.swatches}>
+            {others.map((used) => (
+              <Pressable
+                key={used}
+                onPress={() => onPick(used)}
+                accessibilityRole="button"
+                accessibilityLabel={`${colorName(used)}, used before`}
+                style={styles.swatchArea}
+              >
+                <View style={[styles.swatch, { backgroundColor: used }]} />
+              </Pressable>
+            ))}
+          </View>
+        </View>
+      )}
       {shelves.map((shelf, index) => (
         <View key={index} style={[styles.shelf, { backgroundColor: backs[index] }, index > 0 && styles.ledge]}>
           {shelf.map((swatch) => {
@@ -94,6 +92,7 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 12,
     paddingTop: 18,
+    paddingBottom: 8,
     paddingLeft: 24,
     paddingRight: 16,
   },
@@ -104,11 +103,9 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(255, 255, 255, 0.4)',
   },
   recent: {
-    minHeight: 60,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    paddingTop: 8,
     paddingBottom: 8,
     paddingHorizontal: 24,
   },
