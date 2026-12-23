@@ -112,7 +112,7 @@ app.UseStatusCodePages();
 
 if (app.Environment.IsDevelopment())
 {
-    // Production applies migrations as a separate deploy step
+    // Anywhere else they are applied by hand while the API is stopped, see "Running it" in the README
     using var scope = app.Services.CreateScope();
     scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database.Migrate();
 

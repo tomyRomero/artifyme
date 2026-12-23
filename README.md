@@ -218,6 +218,7 @@ This starts only SQL Server, on port 14331, reachable only from your computer.
    ```
 2. Run `dotnet run --project backend`. It listens on port 5038 on every network interface, so a phone on the same network can reach it, and it applies migrations on startup.
 3. To change the schema, run `dotnet tool restore`, then `dotnet ef migrations add <Name> --project backend`.
+4. On a server, where `ASPNETCORE_ENVIRONMENT` isn't `Development`, the API doesn't apply migrations. Update in this order, because the old version fails on the new schema: stop the API, run `dotnet ef database update --project backend` from the new code with `ConnectionStrings__DefaultConnection` set to the server's database, then start the new version.
 
 **Image service:**
 1. Run `cd inference && uv sync`.
