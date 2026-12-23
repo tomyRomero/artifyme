@@ -235,7 +235,8 @@ public class GenerationTests : IClassFixture<ApiFactory>
     {
         var client = await _factory.CreateSignedInClientAsync("gen.race@example.com");
         var userId = (await (await client.GetAsync("/api/v1/users/me")).ReadJsonAsync()).GetProperty("userId").GetInt32();
-        Generation InProgress() => new() { UserId = userId, Title = "Race", Prompt = "race", SketchImage = "race.png" };
+        var now = DateTime.UtcNow;
+        Generation InProgress() => new() { UserId = userId, Title = "Race", Prompt = "race", SketchImage = "race.png", CreatedAt = now };
 
         using var scope = _factory.Services.CreateScope();
         var repository = scope.ServiceProvider.GetRequiredService<IGenerationRepository>();
@@ -244,7 +245,7 @@ public class GenerationTests : IClassFixture<ApiFactory>
         Assert.False(await repository.TryInsertAsync(InProgress()));
         // Finished generations don't count
         Assert.True(await repository.TryInsertAsync(new Generation
-        { UserId = userId, Title = "Done", Prompt = "done", SketchImage = "done.png", Status = GenerationStatus.Succeeded }));
+        { UserId = userId, Title = "Done", Prompt = "done", SketchImage = "done.png", Status = GenerationStatus.Succeeded, CreatedAt = now }));
     }
 
     [Fact]
