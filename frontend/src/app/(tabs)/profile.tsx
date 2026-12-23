@@ -16,7 +16,6 @@ import {
   SwitchRow,
 } from '@/components/ui';
 import { useProfile } from '@/hooks/use-profile';
-import { useBeside } from '@/hooks/use-room';
 import { promptBiometrics, useBiometrics } from '@/lib/biometrics';
 import { appVersion, inExpoGo, onWeb } from '@/lib/device';
 import { useNotificationSupport, useTurnOffNotifications, useTurnOnNotifications } from '@/lib/notifications';
@@ -31,18 +30,23 @@ const APPEARANCES: readonly { value: Appearance; label: string }[] = [
   { value: 'dark', label: 'Dark' },
 ];
 
+// The owner on the left, the settings on the right
+const ROOM_FOR_HALVES = 760;
+
 export default function ProfileScreen() {
   const signedIn = useSession().status === 'signedIn';
   const preferences = usePreferences();
   const { colors } = useTheme();
-  const beside = useBeside();
+  const halves = useWindowDimensions().width >= ROOM_FOR_HALVES;
 
   return (
-    <LargeTitleScreen title="Me">
-      <View style={beside && styles.beside}>
-        <View style={beside && styles.owner}>{signedIn ? <Identity /> : <SignInCard />}</View>
+    <LargeTitleScreen title="Me" wide={halves}>
+      <View style={halves && styles.halves}>
+        <View style={halves && styles.owner}>
+          <View style={halves && styles.ownerWords}>{signedIn ? <Identity /> : <SignInCard />}</View>
+        </View>
 
-        <View style={[styles.groups, beside && styles.groupsBeside]}>
+        <View style={[styles.groups, halves && styles.groupsBeside]}>
           <ListSection>
             <View style={styles.appearance}>
               <Icon name="appearance" color={colors.onCard} />
@@ -226,18 +230,22 @@ function SignInCard() {
 }
 
 const styles = StyleSheet.create({
-  beside: {
+  halves: {
     flexDirection: 'row',
-    gap: 48,
   },
   owner: {
-    width: 300,
+    width: '50%',
+    paddingRight: 40,
+  },
+  ownerWords: {
+    maxWidth: 360,
   },
   groups: {
     gap: 14,
   },
   groupsBeside: {
-    flex: 1,
+    width: '50%',
+    maxWidth: 600,
     marginTop: 14,
   },
   appearance: {

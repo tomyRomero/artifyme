@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { useBeside } from '@/hooks/use-room';
+import { useGutter } from '@/hooks/use-room';
 import { nativeDriver } from '@/theme/motion';
-import { columnWidth, gutter } from '@/theme/tokens';
+import { columnWidth } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 import { AppText } from './AppText';
 import { PageTitle } from './PageTitle';
@@ -11,15 +11,20 @@ import { screenTop } from './Screen';
 import { useTabBarSpace } from './TabBar';
 
 const BAR_HEIGHT = 44;
-// For two columns under the title
-const WIDE_COLUMN = 960;
+
+interface LargeTitleScreenProps {
+  title: string;
+  // For content that lays itself out over the width of a tablet
+  wide?: boolean;
+  children: ReactNode;
+}
 
 // The big title scrolls away and a small one fades into the bar above, as in iOS Settings
-export function LargeTitleScreen({ title, children }: { title: string; children: ReactNode }) {
+export function LargeTitleScreen({ title, wide = false, children }: LargeTitleScreenProps) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const bottom = useTabBarSpace();
-  const beside = useBeside();
+  const edge = useGutter();
   const [scrollY] = useState(() => new Animated.Value(0));
   const [titleHeight, setTitleHeight] = useState(0);
 
@@ -38,9 +43,12 @@ export function LargeTitleScreen({ title, children }: { title: string; children:
           useNativeDriver: nativeDriver,
         })}
         scrollEventThrottle={16}
-        contentContainerStyle={[styles.content, { paddingTop: screenTop(insets) + 2, paddingBottom: bottom }]}
+        contentContainerStyle={[
+          styles.content,
+          { paddingTop: screenTop(insets) + 2, paddingBottom: bottom, paddingHorizontal: edge },
+        ]}
       >
-        <View style={[styles.column, { maxWidth: beside ? WIDE_COLUMN : columnWidth }]}>
+        <View style={!wide && styles.column}>
           <AppText
             variant="display"
             accessibilityRole="header"
@@ -92,10 +100,9 @@ const styles = StyleSheet.create({
   },
   content: {
     flexGrow: 1,
-    paddingHorizontal: gutter,
   },
   column: {
     width: '100%',
-    alignSelf: 'center',
+    maxWidth: columnWidth,
   },
 });

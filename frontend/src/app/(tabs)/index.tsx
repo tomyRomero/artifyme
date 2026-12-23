@@ -31,7 +31,7 @@ import {
 import { useGallery } from '@/hooks/use-artworks';
 import { useDebounced } from '@/hooks/use-debounced';
 import { useActiveGeneration } from '@/hooks/use-generation-flow';
-import { useTablet } from '@/hooks/use-room';
+import { useGutter } from '@/hooks/use-room';
 import { useStyles } from '@/hooks/use-styles';
 import { COLUMN_GAP, gridFor, isFlipped } from '@/lib/grid';
 import { SAVED_MESSAGE } from '@/lib/images';
@@ -39,7 +39,6 @@ import { useSession } from '@/lib/session';
 import { gutter, minTouchTarget } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
-const TABLET_GUTTER = 40;
 // Delay so a new card animates in after the studio has closed
 const ARRIVAL_DELAY_MS = 350;
 // Waits for a pause in typing before searching
@@ -98,7 +97,7 @@ function Gallery() {
   const [saved, setSaved] = useState(false);
   const showSaved = useCallback(() => setSaved(true), []);
 
-  const edge = useTablet() ? TABLET_GUTTER : gutter;
+  const edge = useGutter();
   const { columns, pairWidth, width: gridWidth } = gridFor(width, edge);
 
   const loading = gallery.isPending && gallery.fetchStatus === 'fetching';
