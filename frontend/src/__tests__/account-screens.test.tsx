@@ -330,6 +330,19 @@ describe('changing the password', () => {
       { currentPassword: 'correct horse battery', newPassword: 'a brand new passphrase' },
     ]);
   });
+
+  it('says under the current password when it is wrong, until it is typed again', async () => {
+    answers['/api/v1/users/me/password'] = fakeResponse(400, { title: 'The current password is incorrect.' });
+    await renderScreen(<ChangePasswordScreen />);
+    await type('Current password', 'not it');
+    await type('New password', 'a brand new passphrase');
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Change password' }));
+
+    expect(await screen.findByRole('alert', { name: 'The current password is incorrect.' })).toBeTruthy();
+    await type('Current password', 'correct horse battery');
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
 });
 
 describe('deleting the account', () => {

@@ -1,25 +1,28 @@
 import { ApiError } from '@/api/client';
-import { EmptyState } from '@/components/ui';
+import { EmptyState, MarkSheet } from '@/components/ui';
 
 interface LoadErrorProps {
   title: string;
   error: unknown;
   onRetry: () => void;
+  // From the top of the space to the picture
+  top?: number;
 }
 
-// No answer can mean the phone's connection or the server. The words claim neither.
-export function LoadError({ title, error, onRetry }: LoadErrorProps) {
+export function LoadError({ title, error, onRetry, top }: LoadErrorProps) {
   const unreachable = error instanceof ApiError && error.status === 0;
 
   return (
     <EmptyState
-      title={title}
+      picture={<MarkSheet mark="noConnection" tilt={4} />}
+      top={top}
+      title={unreachable ? "Can't reach ArtifyMe" : title}
       body={
         unreachable
-          ? "ArtifyMe can't be reached. Check your connection, then try again."
+          ? 'Your drawings are safe. Check your connection.'
           : 'Something went wrong on our side. Try again shortly.'
       }
-      action={{ label: 'Retry', onPress: onRetry }}
+      action={{ label: 'Try again', onPress: onRetry }}
     />
   );
 }

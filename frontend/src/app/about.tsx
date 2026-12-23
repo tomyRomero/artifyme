@@ -1,98 +1,122 @@
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { BeforeAfter } from '@/components/artwork/BeforeAfter';
+import { SamplePicture } from '@/components/artwork/SamplePicture';
 import { AppText, Button, Screen, ScreenHeader } from '@/components/ui';
-import { appVersion } from '@/lib/device';
-import { radii, spacing } from '@/theme/tokens';
-import { useTheme } from '@/theme/use-theme';
+import { useRoom } from '@/hooks/use-room';
+import { paint, palettes } from '@/theme/colors';
 
 const STEPS = [
-  { title: 'Sketch anything', body: 'Draw on the canvas with your finger: a few lines are enough.' },
+  { title: 'Draw anything', body: 'A few simple lines are enough.', wall: palettes.draw.light.wall, ink: paint.paper },
+  { title: 'Say what it is', body: 'Add a style if you like.', wall: palettes.describe.light.wall, ink: paint.onPaper },
   {
-    title: 'Say what it is',
-    body: 'A few words tell the painter what your lines are meant to be. Add a style if you like.',
-  },
-  {
-    title: 'Watch it come to life',
-    body: 'The painting forms step by step, following your lines, and waits in your gallery.',
+    title: 'Watch it get colored in',
+    body: 'It follows your lines, step by step.',
+    wall: palettes.painting.light.wall,
+    ink: paint.onPaper,
   },
 ];
 
 export default function AboutScreen() {
-  const { colors } = useTheme();
-
   return (
-    <Screen sheet scroll edges={['top', 'bottom']} header={<ScreenHeader close />}>
-      <View style={styles.content}>
-        <View style={styles.intro}>
-          <AppText variant="display" accessibilityRole="header">
-            ArtifyMe
-          </AppText>
-          <AppText variant="title2">Dive into your creativity</AppText>
-          <AppText color="inkMuted">
-            Discover a new love for sketching and doodling as ArtifyMe turns your drawings into artworks with AI.
-          </AppText>
-        </View>
+    <Screen
+      scroll
+      header={<ScreenHeader />}
+      footer={
+        <>
+          <Button size="lg" label="Start drawing" onPress={() => router.push('/studio')} />
+          <Button
+            variant="link"
+            label="Made by Tomy F. Romero"
+            onPress={() => router.push('/contact')}
+            style={styles.maker}
+          />
+        </>
+      }
+    >
+      <AppText variant="display" accessibilityRole="header" style={styles.title}>
+        ArtifyMe
+      </AppText>
+      <AppText color="inkMuted" style={styles.intro}>
+        Turns your drawings into paintings.
+      </AppText>
 
-        <BeforeAfter />
+      <BeforeAndAfter />
 
-        <View style={styles.steps}>
-          {STEPS.map((step, index) => (
-            <View key={step.title} style={styles.step}>
-              <View style={[styles.number, { backgroundColor: colors.buttonQuiet }]}>
-                <AppText variant="headline" color="ink">
-                  {index + 1}
-                </AppText>
-              </View>
-              <View style={styles.stepWords}>
-                <AppText variant="headline">{step.title}</AppText>
-                <AppText color="inkMuted">{step.body}</AppText>
-              </View>
+      <View style={styles.steps}>
+        {STEPS.map((step, index) => (
+          <View key={step.title} style={styles.step} accessible>
+            <View style={[styles.number, { backgroundColor: step.wall }]}>
+              <AppText variant="title2" maxFontSizeMultiplier={1.2} style={{ color: step.ink }}>
+                {index + 1}
+              </AppText>
             </View>
-          ))}
-        </View>
-
-        <AppText variant="footnote" color="inkMuted">
-          The painting is done by Stable Diffusion with ControlNet, which follows the lines of your sketch.
-        </AppText>
-
-        <Button size="lg" label="Start drawing" onPress={() => router.replace('/studio')} />
-        <Button variant="text" label="Made by Tomy F. Romero" onPress={() => router.replace('/contact')} />
-        <AppText variant="footnote" color="inkMuted" style={styles.centered}>
-          Version {appVersion()}
-        </AppText>
+            <View style={styles.words}>
+              <AppText variant="buttonSmall">{step.title}</AppText>
+              <AppText color="inkMuted">{step.body}</AppText>
+            </View>
+          </View>
+        ))}
       </View>
+
+      <AppText variant="subhead" color="inkMuted" style={styles.how}>
+        The painting is done by Stable Diffusion with ControlNet, which follows the lines of your sketch.
+      </AppText>
     </Screen>
   );
 }
 
+function BeforeAndAfter() {
+  const room = useRoom();
+  const at = (left: number, top: number) => ({ position: 'absolute' as const, left: left * room, top: top * room });
+
+  return (
+    <View
+      style={[styles.pictures, { width: 362 * room, height: 238 * room }]}
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel="A sketch of sunflowers in a vase, and the painting made from it"
+    >
+      <SamplePicture tilt={-4} width={150 * room} style={at(34, 6)} />
+      <SamplePicture painting="sunflowers" tilt={3} width={150 * room} style={at(176, 10)} />
+    </View>
+  );
+}
+
 const styles = StyleSheet.create({
-  content: {
-    gap: spacing.xl,
-    paddingBottom: spacing.xl,
+  title: {
+    marginTop: 8,
   },
   intro: {
-    gap: spacing.sm,
+    marginTop: 6,
+  },
+  pictures: {
+    alignSelf: 'center',
+    marginTop: 6,
   },
   steps: {
-    gap: spacing.lg,
+    gap: 16,
+    marginTop: 24,
   },
   step: {
     flexDirection: 'row',
-    gap: spacing.md,
+    alignItems: 'center',
+    gap: 14,
   },
   number: {
-    width: 36,
-    height: 36,
-    borderRadius: radii.full,
+    width: 40,
+    height: 40,
     alignItems: 'center',
     justifyContent: 'center',
+    borderRadius: 20,
   },
-  stepWords: {
+  words: {
     flex: 1,
-    gap: spacing.xxs,
   },
-  centered: {
-    textAlign: 'center',
+  how: {
+    marginTop: 22,
+  },
+  maker: {
+    alignSelf: 'center',
+    marginTop: 6,
   },
 });

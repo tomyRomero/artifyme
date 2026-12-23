@@ -1,19 +1,20 @@
 import { Linking, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
-import { AppText, type IconName, ListDivider, ListRow, ListSection, Screen, ScreenHeader } from '@/components/ui';
-import { radii, spacing } from '@/theme/tokens';
-import { useTheme } from '@/theme/use-theme';
+import {
+  AppText,
+  type IconName,
+  ListDivider,
+  ListRow,
+  ListSection,
+  Screen,
+  ScreenHeader,
+  Sheet,
+} from '@/components/ui';
 
 const EMAIL = 'tomyfletcher99@hotmail.com';
 
-const TAGS = ['C#', 'ASP.NET Core', 'React', 'React Native', 'TypeScript', 'SQL Server', 'Azure', 'AWS'];
-
-const STATS = [
-  { label: 'Based in', value: 'Ocala, FL', spoken: 'Ocala, Florida' },
-  { label: 'Works on', value: 'Full stack', spoken: 'Full stack' },
-  { label: 'Languages', value: 'EN · ES', spoken: 'English and Spanish' },
-];
+const SKILLS = 'C#, ASP.NET Core, React, React Native, TypeScript, SQL Server, Azure, AWS';
 
 const LINKS: { label: string; icon: IconName; url: string }[] = [
   { label: 'LinkedIn', icon: 'briefcase', url: 'https://www.linkedin.com/in/tomyromero/' },
@@ -22,111 +23,85 @@ const LINKS: { label: string; icon: IconName; url: string }[] = [
 ];
 
 export default function ContactScreen() {
-  const { colors } = useTheme();
-
   return (
-    <Screen sheet scroll edges={['top', 'bottom']} header={<ScreenHeader close />}>
-      <View style={styles.content}>
-        <View style={styles.profile}>
+    <Screen scroll edges={['top', 'bottom']} header={<ScreenHeader />}>
+      <View style={styles.profile}>
+        <Sheet tilt={-3} margin={7} style={{ paddingBottom: 25, ...styles.polaroid }}>
           <Image
             source={require('@/assets/images/headshot.jpg')}
-            style={[styles.photo, { borderColor: colors.ink }]}
+            style={styles.photo}
             accessibilityLabel="Tomy F. Romero"
             accessibilityIgnoresInvertColors
           />
-          <View style={styles.profileWords}>
-            <AppText variant="title1" accessibilityRole="header">
-              Tomy F. Romero
-            </AppText>
-            <AppText color="inkMuted">Full-Stack Software Engineer</AppText>
-          </View>
+        </Sheet>
+        <View style={styles.name}>
+          <AppText variant="title1" accessibilityRole="header">
+            Tomy F. Romero
+          </AppText>
+          <AppText variant="row">Full-Stack Software Engineer</AppText>
         </View>
-
-        <AppText>
-          I build home care software at MEDsys, working across C#/.NET services, React frontends and the SQL Server
-          behind scheduling, billing and authorizations. Nights and weekends I ship my own projects end to end, like
-          this one.
-        </AppText>
-
-        <View style={styles.tags} accessibilityLabel={`Skills: ${TAGS.join(', ')}`} accessible>
-          {TAGS.map((tag) => (
-            <View key={tag} style={[styles.tag, { backgroundColor: colors.buttonQuiet }]}>
-              <AppText variant="detailStrong" color="ink">
-                {tag}
-              </AppText>
-            </View>
-          ))}
-        </View>
-
-        <View style={[styles.stats, { borderColor: colors.cardLine }]}>
-          {STATS.map(({ label, value, spoken }) => (
-            <View key={label} style={styles.stat} accessible accessibilityLabel={`${label}: ${spoken}`}>
-              <AppText variant="footnote" color="inkMuted">
-                {label}
-              </AppText>
-              <AppText variant="headline">{value}</AppText>
-            </View>
-          ))}
-        </View>
-
-        <AppText color="inkMuted">
-          Want to talk shop about .NET, React or SQL, or ask about one of my projects? Email is the fastest way to reach
-          me.
-        </AppText>
-
-        <ListSection>
-          <ListRow icon="mail" label={EMAIL} onPress={() => Linking.openURL(`mailto:${EMAIL}`)} />
-          {LINKS.map((link) => (
-            <View key={link.label}>
-              <ListDivider />
-              <ListRow icon={link.icon} label={link.label} onPress={() => WebBrowser.openBrowserAsync(link.url)} />
-            </View>
-          ))}
-        </ListSection>
       </View>
+
+      <AppText style={styles.bio}>
+        I build home care software at MEDsys, working across C#/.NET services, React frontends and the SQL Server behind
+        scheduling, billing and authorizations. Nights and weekends I ship my own projects end to end, like this one.
+      </AppText>
+      <AppText variant="subhead" color="inkMuted" style={styles.place}>
+        Ocala, Florida. English and Spanish.
+      </AppText>
+      <AppText variant="strong" accessibilityLabel={`Skills: ${SKILLS}`} style={styles.skills}>
+        {SKILLS}
+      </AppText>
+
+      <ListSection>
+        <ListRow icon="mail" label="Email me" onPress={() => Linking.openURL(`mailto:${EMAIL}`)} />
+        {LINKS.map((link) => (
+          <View key={link.label}>
+            <ListDivider />
+            <ListRow icon={link.icon} label={link.label} onPress={() => WebBrowser.openBrowserAsync(link.url)} />
+          </View>
+        ))}
+      </ListSection>
+
+      <AppText variant="subhead" color="inkMuted" style={styles.invitation}>
+        Want to talk shop about .NET, React or SQL, or ask about one of my projects? Email is the fastest way to reach
+        me.
+      </AppText>
     </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  content: {
-    gap: spacing.xl,
-    paddingBottom: spacing.xl,
-  },
   profile: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.lg,
+    gap: 20,
+    marginTop: 12,
+  },
+  polaroid: {
+    width: 118,
+    height: 136,
+    marginLeft: 6,
   },
   photo: {
-    width: 88,
-    height: 88,
-    borderRadius: radii.full,
-    borderWidth: 2,
-  },
-  profileWords: {
     flex: 1,
-    gap: spacing.xs,
   },
-  tags: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: spacing.sm,
-  },
-  tag: {
-    paddingHorizontal: spacing.sm,
-    paddingVertical: spacing.xs,
-    borderRadius: radii.field,
-  },
-  stats: {
-    flexDirection: 'row',
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    paddingVertical: spacing.md,
-  },
-  stat: {
+  name: {
     flex: 1,
-    alignItems: 'center',
-    gap: spacing.xxs,
+    gap: 4,
+  },
+  bio: {
+    marginTop: 22,
+  },
+  place: {
+    marginTop: 10,
+  },
+  skills: {
+    marginTop: 14,
+    marginBottom: 20,
+  },
+  invitation: {
+    marginTop: 16,
+    paddingHorizontal: 18,
   },
 });

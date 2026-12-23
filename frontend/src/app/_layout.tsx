@@ -159,7 +159,7 @@ function AppStack() {
   return (
     <Stack screenOptions={{ headerShown: false, ...wall('me') }}>
       <Stack.Screen name="(tabs)" options={wall('gallery')} />
-      <Stack.Screen name="about" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="about" />
       {/* A stray swipe would lose the sketch */}
       <Stack.Screen
         name="studio"
@@ -177,9 +177,11 @@ function AppStack() {
             : { presentation: 'formSheet', sheetAllowedDetents: 'fitToContents', sheetCornerRadius: 47, ...colorBox }
         }
       />
-      <Stack.Screen name="contact" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="contact" />
       <Stack.Screen name="login" options={{ presentation: 'modal' }} />
       <Stack.Screen name="signup" options={{ presentation: 'modal' }} />
+      {/* Stays to say that the account is gone */}
+      <Stack.Screen name="delete-account" />
       {/* Not while the session is still being read, which would lose the page a browser reloads */}
       <Stack.Protected guard={status !== 'signedOut'}>
         <Stack.Screen
@@ -192,8 +194,7 @@ function AppStack() {
         />
         <Stack.Screen name="artwork/[id]/made" options={wall('artwork')} />
         <Stack.Screen name="devices" />
-        <Stack.Screen name="password" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="delete-account" options={{ presentation: 'modal' }} />
+        <Stack.Screen name="password" />
       </Stack.Protected>
     </Stack>
   );
