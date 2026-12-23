@@ -99,13 +99,14 @@ export default function DescribeScreen() {
       scroll
       header={<ScreenHeader leaveLabel="Back to the sketch" />}
       footer={
-        <Button
-          size="lg"
-          label={submitLabel(signedIn, wordsOnly)}
-          onPress={submit}
-          loading={saving}
-          style={styles.submit}
-        />
+        <View style={styles.submit}>
+          {editing && !wordsOnly && (
+            <AppText variant="subhead" style={styles.reason}>
+              {drawing.changed ? 'The sketch has changed' : 'The style has changed'}, so it gets a new painting.
+            </AppText>
+          )}
+          <Button size="lg" label={submitLabel(signedIn, wordsOnly)} onPress={submit} loading={saving} />
+        </View>
       }
     >
       <View style={styles.content}>
@@ -172,11 +173,6 @@ export default function DescribeScreen() {
         {words.description.trim() !== '' && (
           <PainterNote verb="reads" description={words.description.trim()} added={style && `, ${style.words}`} />
         )}
-        {editing && !wordsOnly && (
-          <AppText variant="subhead">
-            {drawing.changed ? 'The sketch has changed' : 'The style has changed'}, so it gets a new painting.
-          </AppText>
-        )}
       </View>
 
       <SketchExport ref={sketch} strokes={drawing.paths} />
@@ -201,9 +197,13 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   submit: {
+    gap: 8,
     width: '100%',
     maxWidth: MAX_WIDTH,
     alignSelf: 'center',
+  },
+  reason: {
+    textAlign: 'center',
   },
   words: {
     flexDirection: 'row',
