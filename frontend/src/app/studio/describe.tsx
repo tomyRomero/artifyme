@@ -185,10 +185,16 @@ export default function DescribeScreen() {
 
 function SketchSheet({ width, style }: { width: number; style?: StyleProp<ViewStyle> }) {
   const { drawing } = useStudio();
+  const height = width * 1.5;
 
   return (
-    <Sheet tilt={-3} style={style} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <Sketch strokes={drawing.paths} width={width} height={width * 1.5} />
+    <Sheet
+      tilt={-3}
+      style={[{ width, height }, style]}
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      <Sketch strokes={drawing.paths} width={width} height={height} />
     </Sheet>
   );
 }
