@@ -23,7 +23,6 @@ export function writeStored(name: string, value: unknown): void {
 
 const SAVE_DELAY_MS = 1000;
 
-// Debounced, and flushed when the app goes to the background
 export function useStoredLater(name: string, value: unknown, ready: boolean): void {
   const unsaved = useRef<{ value: unknown } | null>(null);
 

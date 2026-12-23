@@ -8,7 +8,7 @@ interface WordmarkProps {
   size?: 'sm' | 'lg';
 }
 
-// One Text element, so screen readers say "ArtifyMe" rather than spelling it
+// One Text element: screen readers would spell out separate letters
 export function Wordmark({ size = 'sm' }: WordmarkProps) {
   const { rainbow } = useTheme();
   const fontSize = size === 'lg' ? 40 : 24;
@@ -17,7 +17,7 @@ export function Wordmark({ size = 'sm' }: WordmarkProps) {
     <Text
       accessibilityLabel={NAME}
       accessibilityRole="header"
-      // A logo in a fixed-height bar, so it grows only a little with the text size
+      // The bar it sits in has a fixed height
       maxFontSizeMultiplier={1.2}
       style={{ fontFamily: fonts.signature, fontSize, lineHeight: fontSize * 1.4 }}
     >

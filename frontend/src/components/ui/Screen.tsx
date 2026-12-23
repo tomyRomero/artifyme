@@ -26,7 +26,7 @@ interface ScreenProps {
   padded?: boolean;
 }
 
-// Android draws edge to edge too, so both platforms pad for the safe area
+// Android draws edge to edge too
 export function Screen({
   children,
   header,

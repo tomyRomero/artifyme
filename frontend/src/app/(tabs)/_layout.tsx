@@ -4,7 +4,7 @@ import { AppText, Icon, IconButton, type IconName, Wordmark } from '@/components
 import { spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
-// Outline vs filled, so the selected tab doesn't rely on color alone
+// Color alone can't show which tab is selected
 function tabIcon(resting: IconName, selected: IconName) {
   return function TabIcon({ focused, color, size }: { focused: boolean; color: ColorValue; size: number }) {
     return <Icon name={focused ? selected : resting} color={color} size={size} />;

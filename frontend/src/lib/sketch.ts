@@ -77,7 +77,7 @@ export function smoothPoint(last: Point | undefined, finger: Point): Point | nul
   };
 }
 
-// Smoothing lags the finger, so end exactly where it lifted
+// Smoothing lags behind the finger
 export function endStroke(points: Point[], finger: Point): Point[] {
   const last = points.at(-1);
   if (last && Math.hypot(finger.x - last.x, finger.y - last.y) < MIN_DISTANCE / 2) {

@@ -7,7 +7,7 @@ interface LoadErrorProps {
   onRetry: () => void;
 }
 
-// No answer at all could be the phone's connection or the server, so it doesn't claim either
+// No answer can mean the phone's connection or the server. The words claim neither.
 export function LoadError({ title, error, onRetry }: LoadErrorProps) {
   const unreachable = error instanceof ApiError && error.status === 0;
 

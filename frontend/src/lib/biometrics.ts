@@ -10,9 +10,8 @@ export interface BiometricSupport {
   name: string;
 }
 
-// Unavailable without hardware or anything enrolled
 export async function biometricSupport(): Promise<BiometricSupport> {
-  // Expo Go on iOS reports Face ID as set up, but can't use it, so iOS asks for the passcode instead
+  // Expo Go says Face ID is set up, but iOS then asks for the passcode
   if (Platform.OS === 'ios' && inExpoGo()) {
     return { available: false, name: biometricName([]) };
   }
@@ -24,7 +23,7 @@ export async function biometricSupport(): Promise<BiometricSupport> {
     ]);
     return { available: hardware && enrolled, name: biometricName(types) };
   } catch {
-    // A failed check must leave the app open, never locked
+    // A failed check must not lock anyone out
     return { available: false, name: biometricName([]) };
   }
 }

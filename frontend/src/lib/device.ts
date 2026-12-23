@@ -22,7 +22,7 @@ export async function getInstallId(): Promise<string> {
 
 export const platform: 'ios' | 'android' = Platform.OS === 'android' ? 'android' : 'ios';
 
-// "iPhone 17 Pro" or "Pixel 9", so the devices list can tell phones apart
+// "iPhone 17 Pro" or "Pixel 9"
 export function deviceModel(): string | undefined {
   if (Platform.OS === 'web') {
     return 'Web browser';
@@ -35,7 +35,7 @@ export function inExpoGo(): boolean {
   return Constants.executionEnvironment === ExecutionEnvironment.StoreClient;
 }
 
-// Set by `eas init`. Push notifications are addressed through it, so a build without one goes without them.
+// Set by `eas init`. Push notifications need it.
 export function easProjectId(): string | undefined {
   return Constants.easConfig?.projectId ?? Constants.expoConfig?.extra?.eas?.projectId;
 }

@@ -114,7 +114,7 @@ export const chunky = {
 
 export const minTouchTarget = 44;
 
-// Android can't pick a custom font's weight, so each weight is its own family
+// Android can't pick a custom font's weight: each one is its own family
 export const fonts = {
   heading: 'BricolageGrotesque_700Bold',
   headingHeavy: 'BricolageGrotesque_800ExtraBold',
@@ -145,8 +145,7 @@ export const typography = {
 
 export type TypeVariant = keyof typeof typography;
 
-// Headings stop growing sooner than body text, as iOS's own titles do, so a word never
-// splits across lines at the largest text sizes
+// Headings stop growing sooner than body text, as on iOS. Long words would split across lines.
 export const maxTextScale: Partial<Record<TypeVariant, number>> = {
   display: 1.6,
   title1: 1.8,

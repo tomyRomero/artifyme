@@ -20,7 +20,7 @@ const OPENABLE = /^\/(artwork\/[\w-]+|studio)$/;
 
 const notificationKeys = { support: ['notifications'] as const };
 
-// Loaded only where it can work: in Expo Go the library warns as soon as it's imported
+// In Expo Go the library warns as soon as it's imported
 function loadNotifications(): typeof ExpoNotifications {
   // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded on first use, not at startup
   return require('expo-notifications');
@@ -81,7 +81,7 @@ export function useTurnOffNotifications() {
   };
 }
 
-// The server keeps one token per session, so each sign-in sends it, and each launch too in case it changed
+// Sent on every launch, since the phone's token can change
 export function usePushRegistration() {
   const current = useSession();
   const { loaded, artworkNotifications } = usePreferences();
@@ -114,7 +114,7 @@ async function sendPushToken() {
   }
 }
 
-// A tap opens the artwork, or the studio after a failure. One that launched the app is handled once it's ready.
+// A tap opens the artwork, or the studio after a failure
 export function useNotificationTaps() {
   const navigationReady = useRootNavigationState()?.key !== undefined;
 
@@ -123,7 +123,7 @@ export function useNotificationTaps() {
       return;
     }
     const Notifications = loadNotifications();
-    // Open, the app shows the result itself, so a notification would only repeat it
+    // The open app already shows the result
     Notifications.setNotificationHandler({
       handleNotification: async () => ({
         shouldShowBanner: false,

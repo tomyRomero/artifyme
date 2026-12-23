@@ -34,7 +34,7 @@ export function useGallery(filters: GalleryFilters = NO_FILTERS) {
     placeholderData: keepPreviousData,
   });
 
-  // Offset paging shifts when an artwork is added, so a page can repeat one already shown
+  // Pages shift when an artwork is added, and can repeat one already shown
   const artworks = useMemo(() => {
     const seen = new Set<string>();
     return (query.data?.pages ?? [])

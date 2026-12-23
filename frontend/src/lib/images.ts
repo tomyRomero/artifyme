@@ -2,12 +2,12 @@ import { File, Paths } from 'expo-file-system';
 import * as MediaLibrary from 'expo-media-library';
 import * as Sharing from 'expo-sharing';
 
-// Signed URLs change on every response but stored images never do, so key the cache on the path
+// The signature changes on every response. The image at a path never does.
 export function imageCacheKey(url: string): string {
   return url.split('?')[0];
 }
 
-// Share the file, since a signed link expires within the hour
+// A signed link would expire within the hour
 export async function shareImage(url: string): Promise<void> {
   const file = await download(url);
   await Sharing.shareAsync(file.uri);

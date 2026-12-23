@@ -20,7 +20,7 @@ export function useFieldErrors<T extends object>(schema: AnyObjectSchema) {
   return {
     errors,
     check,
-    // A field showing an error is checked as it's typed in, so the error goes once it's fixed
+    // An error goes as soon as typing fixes it
     recheck: (values: T) => {
       for (const name of Object.keys(errors) as (keyof T)[]) {
         if (errors[name]) {

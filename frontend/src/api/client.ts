@@ -55,7 +55,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     if (retried.status !== 401) {
       return read<T>(retried);
     }
-    // Still refused with new tokens, so the session was ended elsewhere
+    // Refused with new tokens too: the session was ended elsewhere
     await session.expire(renewed.refresh);
   }
   return read<T>(response, true);

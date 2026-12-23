@@ -22,11 +22,11 @@ export function TextField({ label, helper, error, secureTextEntry, ref, onFocus,
 
   return (
     <View style={styles.field}>
-      {/* The input carries the label for screen readers, so it isn't read twice */}
+      {/* Screen readers get the label from the input */}
       <AppText variant="callout" accessibilityElementsHidden importantForAccessibility="no">
         {label}
       </AppText>
-      {/* The focus ring only changes color, so focusing doesn't shift the layout */}
+      {/* Only the color changes on focus: a thicker ring would shift the layout */}
       <View style={[styles.ring, { borderColor: focused ? colors.primary : 'transparent' }]}>
         <View style={[styles.box, { backgroundColor: colors.surface, borderColor }]}>
           <TextInput

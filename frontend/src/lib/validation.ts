@@ -1,7 +1,7 @@
 import * as yup from 'yup';
 import { TITLE_MAX_LENGTH } from '@/lib/title';
 
-// Mirrors the API's rules so mistakes show before anything is sent
+// The same rules as the API
 
 export const PASSWORD_MIN_LENGTH = 12;
 export const PASSWORD_MAX_LENGTH = 128;

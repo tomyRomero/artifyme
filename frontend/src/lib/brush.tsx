@@ -25,7 +25,7 @@ export function isShape(tool: Tool): tool is Shape {
 
 const RECENT_COLORS = 6;
 
-// The tool isn't stored, so the app always opens on the pen
+// The tool isn't stored. The app opens on the pen.
 const STORED_BRUSH = 'brush';
 
 interface BrushSettings {

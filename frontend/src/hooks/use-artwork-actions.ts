@@ -14,7 +14,7 @@ export function useArtworkActions() {
   const deletion = useDeleteArtwork();
   const haptic = useHaptics();
 
-  // The gallery only has thumbnail links, so fetch the details if needed
+  // The gallery only has links to thumbnails
   const imageUrl = async (id: string): Promise<string | null> => {
     const artwork = await queryClient.fetchQuery({
       queryKey: artworkKeys.detail(id),

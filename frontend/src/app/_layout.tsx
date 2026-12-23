@@ -26,7 +26,7 @@ import { useTheme } from '@/theme/use-theme';
 
 export { ErrorBoundary } from 'expo-router';
 
-// A link straight to a modal screen still has the tabs beneath it to go back to
+// Puts the tabs beneath a modal opened by a link
 export const unstable_settings = {
   initialRouteName: '(tabs)',
 };
@@ -65,7 +65,6 @@ export default function RootLayout() {
   return <RootLayoutNav />;
 }
 
-// Clear cached data on sign-out, and explain when the session ended by itself
 function useSessionEnd() {
   const current = useSession();
 
@@ -152,7 +151,7 @@ function AppStack() {
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="about" options={{ presentation: 'modal' }} />
       <Stack.Screen name="artwork/[id]" options={{ presentation: 'modal' }} />
-      {/* No swipe to dismiss, so a stray swipe can't lose a sketch */}
+      {/* A stray swipe would lose the sketch */}
       <Stack.Screen name="studio" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
       <Stack.Screen name="welcome" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
       <Stack.Screen

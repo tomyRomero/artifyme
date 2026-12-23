@@ -94,7 +94,7 @@ export function useGenerationFlow(artworkId?: string): GenerationFlow {
   };
 }
 
-// Kept by generation, since a redrawn artwork's own cache still has its old image
+// Keyed by the generation: a redrawn artwork's own cache still has the old image
 export function useGenerationArtwork(generation: Generation | null) {
   const signedIn = useSession().status === 'signedIn';
   const artworkId = generation?.status === 'succeeded' ? generation.artworkId : null;

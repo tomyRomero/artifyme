@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import type { SessionTokens } from '@/api/types';
 import * as SecureStore from '@/lib/secure-store';
 
-// Lives outside React so the API client can read and renew tokens. Tokens are kept in SecureStore, or in the tab on the web.
+// Outside React, where the API client can reach the tokens. On the web they last as long as the tab.
 export type Session =
   { status: 'loading' } | { status: 'signedOut'; expired: boolean } | { status: 'signedIn'; sessionId: string };
 
@@ -17,8 +17,7 @@ const KEYS = {
   accessToken: 'artifyme.accessToken',
 };
 
-// A signed-out session kept for signing back in with Face ID. Only the phone's
-// biometrics open the token, and enrolling a new face or finger locks it for good.
+// The session kept for Face ID. Enrolling a new face or finger makes the token unreadable for good.
 const SAVED = {
   refreshToken: 'artifyme.saved.refreshToken',
   email: 'artifyme.saved.email',
@@ -34,7 +33,7 @@ function set(next: Session) {
   listeners.forEach((listener) => listener());
 }
 
-// Changes to the stored session run one at a time, in the order they were asked for
+// One at a time and in order: a sign-out has to come after a save still being written
 let lastChange: Promise<unknown> = Promise.resolve();
 
 function inTurn(change: () => Promise<unknown>): Promise<unknown> {
@@ -108,7 +107,7 @@ export const session = {
 
   signOut: () => end(false),
 
-  // Ignore a stale token, so a slow request can't sign out a newer session
+  // A slow request can still carry the token of an older session
   async expire(refreshToken: string) {
     if (tokens?.refresh === refreshToken) {
       await end(true);
@@ -132,7 +131,7 @@ export const session = {
     return true;
   },
 
-  // Who the saved session belongs to, read without asking for Face ID
+  // Read without asking for Face ID
   async saved(): Promise<{ email: string } | null> {
     try {
       const email = await SecureStore.getItemAsync(SAVED.email);

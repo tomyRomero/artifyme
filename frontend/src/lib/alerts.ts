@@ -22,7 +22,7 @@ export function showAlert(title: string, message: string, buttons: AlertButton[]
   chosen?.onPress?.();
 }
 
-// Stays quiet when the session ended, since that was already announced
+// The end of a session has an alert of its own
 export function alertError(title: string, error: unknown) {
   if (error instanceof ApiError && error.sessionEnded) {
     return;

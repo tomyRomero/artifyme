@@ -129,7 +129,7 @@ function isStrokes(value: unknown): value is Stroke[] {
   );
 }
 
-// Strokes are never changed in place, so the same ones are the same objects
+// Compared by identity: strokes are never changed in place
 function sameStrokes(a: Stroke[], b: Stroke[]): boolean {
   return a.length === b.length && a.every((stroke, index) => stroke === b[index]);
 }
@@ -158,8 +158,7 @@ export function DrawingProvider({ children }: { children: ReactNode }) {
   const newPaths = drawings[NEW_DRAWING]?.paths ?? NO_STROKES;
   useStoredLater(DRAFT, newPaths.length > 0 ? newPaths : null, draftRead);
 
-  // Signing out leaves nothing of that person's drawings behind. A session that ends by
-  // itself keeps them, since the same person is likely to sign straight back in.
+  // Signing out clears the drawings. A session that ended by itself keeps them for signing back in.
   const current = useSession();
   const wasSignedIn = useRef(false);
   useEffect(() => {

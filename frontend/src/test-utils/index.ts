@@ -58,7 +58,7 @@ export function notificationPermission(
   return { granted, canAskAgain, status, expires: 'never' };
 }
 
-// An installed build linked to an Expo project, where notifications can work. The phone grants them when asked.
+// An installed build, on a phone that allows notifications when asked
 export function setUpNotifications({ allowed = false, canAsk = true } = {}) {
   jest.spyOn(device, 'easProjectId').mockReturnValue('test-project');
   jest.mocked(Notifications.getPermissionsAsync).mockResolvedValue(notificationPermission(allowed, canAsk));

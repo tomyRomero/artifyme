@@ -52,11 +52,10 @@ export async function signInWithSaved(prompt: string): Promise<'signedIn' | 'can
   }
 }
 
-// With `keepFor`, the session stays behind Face ID for signing back in, so the server isn't told
+// With `keepFor`, the session stays signed in on the server, and behind Face ID on the phone
 export async function signOut(keepFor?: { email: string }): Promise<void> {
   if (keepFor) {
-    // The kept session is still signed in on the server, but this phone shouldn't hear about it. Not renewed,
-    // which would replace the refresh token being kept.
+    // No notifications for a kept session. Renewing would replace the refresh token being kept.
     request(PUSH_TOKEN, { method: 'DELETE', renew: false }).catch(() => {});
     if (await session.signOutAndSave(keepFor.email)) {
       return;
@@ -65,7 +64,7 @@ export async function signOut(keepFor?: { email: string }): Promise<void> {
   const refreshToken = session.tokens()?.refresh;
   await session.signOut();
   if (refreshToken) {
-    // Not awaited: the phone is signed out either way, and offline it shouldn't hang
+    // Not awaited: offline, signing out would hang
     request('/api/v1/auth/sessions/sign-out', { method: 'POST', body: { refreshToken }, auth: false }).catch(() => {});
   }
 }

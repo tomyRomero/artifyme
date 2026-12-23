@@ -48,7 +48,7 @@ export function StudioProvider({ artworkId, children }: StudioProviderProps) {
   const [sent, setSent] = useState<GenerationRequest | null>(null);
   const [startError, setStartError] = useState<unknown>(null);
 
-  // Once per artwork, so a refetch never overwrites the edits in progress
+  // Once per artwork: a refetch must not overwrite the edits
   const [wordsFor, setWordsFor] = useState<string | null>(null);
   if (artwork && wordsFor !== artwork.id) {
     setWordsFor(artwork.id);
@@ -106,7 +106,7 @@ export function StudioProvider({ artworkId, children }: StudioProviderProps) {
       }),
     sendAgain: () => {
       if (sent) {
-        // After a new artwork is made, "again" redraws it rather than making a second one
+        // Redraws the artwork just made, instead of making a second one
         send({ ...sent, artworkId: flow.generation?.artworkId ?? sent.artworkId });
       }
     },

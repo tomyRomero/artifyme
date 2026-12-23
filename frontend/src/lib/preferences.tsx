@@ -62,7 +62,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
   }, []);
   useStoredLater(STORED_PREFERENCES, stored, loaded);
 
-  // So native alerts, menus and the keyboard follow the choice too
+  // For native alerts, menus and the keyboard
   useEffect(() => {
     if (Platform.OS === 'web') {
       return;
