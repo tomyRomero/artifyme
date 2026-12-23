@@ -1,7 +1,6 @@
 """Turning an uploaded sketch into model input, and model output into files to store."""
 
 import base64
-import binascii
 import io
 
 from PIL import Image, ImageFilter, ImageOps
@@ -14,7 +13,7 @@ MAX_SKETCH_PIXELS = 4096 * 4096
 SKETCH_FORMATS = ("PNG", "JPEG", "WEBP")
 
 
-class InvalidImage(ValueError):
+class InvalidImage(Exception):
     """The uploaded sketch isn't a readable image."""
 
 
@@ -29,8 +28,8 @@ def decode_sketch(data: str) -> Image.Image:
             raise InvalidImage("The sketch is too large.")
         image.load()
         return image
-    # Pillow raises SyntaxError for a damaged PNG
-    except (binascii.Error, OSError, SyntaxError, Image.DecompressionBombError) as error:
+    # Bad base64 is a ValueError, and a damaged file can be any of these
+    except (ValueError, OSError, SyntaxError, Image.DecompressionBombError) as error:
         raise InvalidImage("The sketch must be a base64-encoded PNG, JPEG or WebP image.") from error
 
 

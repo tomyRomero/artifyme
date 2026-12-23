@@ -84,10 +84,11 @@ def test_no_other_image_is_opened(image_format):
         decode_sketch(blank(image_format))
 
 
-def test_a_damaged_png_is_rejected():
+# The length of the header and of the pixels: Pillow raises a ValueError for one and a SyntaxError for the other
+@pytest.mark.parametrize("length_at", [8, 33])
+def test_a_damaged_png_is_rejected(length_at):
     data = bytearray(base64.b64decode(blank("PNG")))
-    # The type of the last chunk, which is only read with the pixels
-    data[-8:-4] = b"\x97E\x12R"
+    data[length_at : length_at + 4] = struct.pack(">I", 1)
 
     with pytest.raises(InvalidImage):
         decode_sketch(base64.b64encode(data).decode())
