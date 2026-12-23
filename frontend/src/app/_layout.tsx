@@ -18,6 +18,7 @@ import { useNotificationTaps, usePushRegistration } from '@/lib/notifications';
 import { PreferencesProvider, usePreferences } from '@/lib/preferences';
 import { queryClient } from '@/lib/query-client';
 import { session, useSession } from '@/lib/session';
+import { palettes, type Wall } from '@/theme/colors';
 import { useTheme } from '@/theme/use-theme';
 
 export { ErrorBoundary } from 'expo-router';
@@ -114,7 +115,7 @@ function useWelcome() {
 
 // The stack waits for the lock, since iOS shows a modal above anything drawn beside it
 function LockableApp() {
-  const { colors } = useTheme();
+  const { colors } = useTheme('gallery');
   const { loaded, appLock } = usePreferences();
   const signedIn = useSession().status === 'signedIn';
   const lock = useAppLock({ ready: loaded, signedIn, enabled: appLock });
@@ -139,25 +140,38 @@ function LockableApp() {
   );
 }
 
+// The color behind a screen shows while it slides in, past the end of its scrolling and below a sheet
+function useBackdrops() {
+  const { scheme } = useTheme();
+  const backdrop = (color: string) => ({ contentStyle: { backgroundColor: color } });
+  return {
+    wall: (wall: Wall) => backdrop(palettes[wall][scheme].wall),
+    colorBox: backdrop(palettes.draw[scheme].boxFront),
+  };
+}
+
 function AppStack() {
-  const { colors } = useTheme();
+  const { wall, colorBox } = useBackdrops();
   const { status } = useSession();
   useWelcome();
   useNotificationTaps();
 
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.wall } }}>
-      <Stack.Screen name="(tabs)" />
+    <Stack screenOptions={{ headerShown: false, ...wall('me') }}>
+      <Stack.Screen name="(tabs)" options={wall('gallery')} />
       <Stack.Screen name="about" options={{ presentation: 'modal' }} />
       {/* A stray swipe would lose the sketch */}
-      <Stack.Screen name="studio" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
-      <Stack.Screen name="welcome" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
+      <Stack.Screen name="studio" options={{ presentation: 'fullScreenModal', gestureEnabled: false, ...wall('draw') }} />
+      <Stack.Screen
+        name="welcome"
+        options={{ presentation: 'fullScreenModal', gestureEnabled: false, ...wall('draw') }}
+      />
       <Stack.Screen
         name="palette"
         options={
           Platform.OS === 'web'
             ? { presentation: 'transparentModal', animation: 'fade', contentStyle: { backgroundColor: 'transparent' } }
-            : { presentation: 'formSheet', sheetAllowedDetents: 'fitToContents', sheetCornerRadius: 47 }
+            : { presentation: 'formSheet', sheetAllowedDetents: 'fitToContents', sheetCornerRadius: 47, ...colorBox }
         }
       />
       <Stack.Screen name="contact" options={{ presentation: 'modal' }} />
@@ -165,8 +179,8 @@ function AppStack() {
       <Stack.Screen name="signup" options={{ presentation: 'modal' }} />
       {/* Not while the session is still being read, which would lose the page a browser reloads */}
       <Stack.Protected guard={status !== 'signedOut'}>
-        <Stack.Screen name="artwork/[id]/index" />
-        <Stack.Screen name="artwork/[id]/made" />
+        <Stack.Screen name="artwork/[id]/index" options={wall('artwork')} />
+        <Stack.Screen name="artwork/[id]/made" options={wall('artwork')} />
         <Stack.Screen name="devices" />
         <Stack.Screen name="password" options={{ presentation: 'modal' }} />
         <Stack.Screen name="delete-account" options={{ presentation: 'modal' }} />
