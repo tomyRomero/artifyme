@@ -31,7 +31,7 @@ export function hasHaptics(): boolean {
   return !onWeb() && !(Platform.OS === 'ios' && Platform.isPad);
 }
 
-export const platform: 'ios' | 'android' = Platform.OS === 'android' ? 'android' : 'ios';
+export const platform = Platform.OS;
 
 export const WEB_BROWSER = 'Web browser';
 

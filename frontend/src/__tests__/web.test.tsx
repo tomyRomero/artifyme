@@ -164,6 +164,15 @@ describe('in a browser', () => {
     expect(browser.items.size).toBe(0);
   });
 
+  it('signs in as web, not as a phone', () => {
+    jest.isolateModules(() => {
+      // Read once, when the module loads
+      jest.replaceProperty(jest.requireActual<typeof import('react-native')>('react-native').Platform, 'OS', 'web');
+
+      expect(jest.requireActual<typeof import('@/lib/device')>('@/lib/device').platform).toBe('web');
+    });
+  });
+
   it('never offers notifications', async () => {
     setUpNotifications();
 
