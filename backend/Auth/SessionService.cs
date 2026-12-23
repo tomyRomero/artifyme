@@ -3,8 +3,8 @@ using Microsoft.Extensions.Options;
 
 namespace ArtifyMe.Auth;
 
-// Refresh tokens are single-use. If an exchanged token comes back, someone has a copy,
-// so the session is ended.
+// Refresh tokens are single-use. An exchanged token coming back means someone has a copy, and
+// ends the session.
 public class SessionService
 {
     private const int MaxRevokeAttempts = 3;

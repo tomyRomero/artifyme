@@ -6,7 +6,7 @@ COPY --from=ghcr.io/astral-sh/uv:0.10.6 /uv /bin/uv
 WORKDIR /app
 ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy
 ARG EXTRAS=
-# The packages, from the lockfile exactly, before the code, so a code change reuses this layer
+# Before the code: a code change then reuses this layer
 COPY pyproject.toml uv.lock ./
 RUN uv sync --frozen --no-dev ${EXTRAS:+--extra "$EXTRAS"}
 COPY app ./app

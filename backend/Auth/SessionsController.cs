@@ -57,7 +57,7 @@ public class SessionsController : ControllerBase
     public async Task<IActionResult> RemovePushToken() =>
         await _sessions.SetPushTokenAsync(User.GetSessionId(), User.GetUserId(), null) ? NoContent() : SessionNotFound();
 
-    // No access token needed, so signing out works after it has expired
+    // Works after the access token has expired
     [AllowAnonymous]
     [HttpPost("sign-out")]
     public async Task<IActionResult> SignOutSession([FromBody] RefreshRequest request)

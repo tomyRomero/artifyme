@@ -4,7 +4,7 @@ namespace ArtifyMe.Generations;
 
 public class GenerationView
 {
-    // An expression, so a query reads only these columns
+    // An expression, because a query then reads only these columns
     public static readonly Expression<Func<Generation, GenerationView>> FromGeneration = generation => new GenerationView
     {
         Id = generation.Id,

@@ -18,7 +18,7 @@ public class RefreshToken
     public DateTime CreatedAt { get; set; }
     public DateTime ExpiresAt { get; set; }
 
-    // Concurrency check, so two refreshes racing with one token can't both succeed
+    // Concurrency check: when two refreshes race with one token, one is refused
     [ConcurrencyCheck]
     public DateTime? RevokedAt { get; set; }
 

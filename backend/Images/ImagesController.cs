@@ -3,7 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace ArtifyMe.Images;
 
-// Serves images from the local folder. The link's signature is the permission, so no sign-in is needed.
+// Serves images from the local folder. The link's signature is the permission; no sign-in is needed.
 [ApiController]
 [AllowAnonymous]
 [Route("api/v1/images")]

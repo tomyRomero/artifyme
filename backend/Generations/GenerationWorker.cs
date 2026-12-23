@@ -25,7 +25,7 @@ public class GenerationWorker : BackgroundService
         while (await timer.WaitForNextTickAsync(stoppingToken));
     }
 
-    // A scope per generation, so one failure doesn't hold up the rest
+    // A scope per generation: one failure doesn't hold up the rest
     public async Task RunOnceAsync(CancellationToken cancellationToken = default)
     {
         List<Guid> ids;

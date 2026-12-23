@@ -272,7 +272,7 @@ public class GenerationProcessor
         }
         catch (DbUpdateException e)
         {
-            // The job is still there, so the next check tries again
+            // The service still has the result; the next check tries again
             _logger.LogError(e, "Couldn't save the artwork of generation {GenerationId}", generation.Id);
         }
         // Also not saved when it was cancelled, or finished by another worker, during the upload

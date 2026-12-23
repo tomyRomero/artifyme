@@ -27,7 +27,7 @@ def wait_until(condition, timeout=5.0):
 
 
 class GatedGenerator:
-    """Runs one step each time the test calls release(), so tests control exactly when work happens."""
+    """Runs one step each time the test calls release()."""
 
     name = "gated"
     description = "Gated test generator"

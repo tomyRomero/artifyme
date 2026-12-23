@@ -68,7 +68,7 @@ public class Generation
     public DateTime? StartedAt { get; set; }
     public DateTime? CompletedAt { get; set; }
 
-    // Concurrency token, so a cancel and a result racing each other can't both win
+    // Concurrency token: when a cancel and a result race, one is refused
     public Guid Version { get; set; } = Guid.NewGuid();
 
     public bool IsActive => Status is GenerationStatus.Queued or GenerationStatus.Running;

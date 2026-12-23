@@ -80,7 +80,7 @@ class JobQueue:
         self._worker.join(timeout=5)
 
     def submit(self, job_id: str, sketch: Image.Image, prompt: str, style: str = "", seed: int | None = None) -> Job:
-        """Queues a job, or returns the one already known by this id, so a caller can safely send it again."""
+        """Queues a job, or returns the one already known by this id."""
         with self._lock:
             self._forget_expired()
             if known := self._jobs.get(job_id):

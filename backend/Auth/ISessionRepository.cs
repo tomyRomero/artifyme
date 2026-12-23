@@ -13,7 +13,7 @@ public interface ISessionRepository
 
     Task RevokeAsync(Session session, DateTime now);
 
-    // A phone has one token, so it moves to whichever session signed in there last
+    // A phone has one token; it moves to whichever session signed in there last
     Task SetPushTokenAsync(Session session, string? pushToken);
 
     Task<List<string>> ListPushTokensAsync(int ownerId);

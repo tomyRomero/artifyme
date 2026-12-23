@@ -5,7 +5,7 @@ import io
 
 from PIL import Image, ImageFilter, ImageOps
 
-# The artboard is a 2:3 portrait, so the model works at that shape too
+# A 2:3 portrait, like the artboard
 WIDTH, HEIGHT = 512, 768
 THUMBNAIL_WIDTH = 384
 PREVIEW_SIZE = (256, 384)
@@ -45,7 +45,7 @@ def prepare_sketch(image: Image.Image) -> Image.Image:
 def scribble_control(sketch: Image.Image) -> Image.Image:
     """ControlNet's scribble model expects white lines on black, a few pixels thick."""
     lines = ImageOps.invert(ImageOps.grayscale(sketch))
-    # Anything darker than the paper is a line, so pale yellow and see-through marker count too
+    # Anything darker than the paper is a line: pale yellow and see-through marker count too
     lines = lines.point(lambda value: 255 if value > 8 else 0)
     return lines.filter(ImageFilter.MaxFilter(3)).convert("RGB")
 

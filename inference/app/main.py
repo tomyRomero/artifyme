@@ -47,7 +47,7 @@ class JobView(BaseModel):
 
 
 class BodyLimit:
-    """Stops reading a body once it is too large. Content-Length can be missing or wrong, so the bytes are counted."""
+    """Stops reading a body once it is too large. Counts the bytes, because Content-Length can be missing or wrong."""
 
     def __init__(self, app: ASGIApp, max_bytes: int):
         self._app = app

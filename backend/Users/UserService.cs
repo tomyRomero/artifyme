@@ -67,7 +67,7 @@ public class UserService
         if (await _generations.GetActiveAsync(userId) is { } active)
             await _generations.CancelAsync(active.Id, userId);
 
-        // Older images aren't in the user's folder, so delete each artwork's images too
+        // Older images aren't in the user's folder
         var imageKeys = await _artworks.GetImageKeysAsync(userId);
 
         // Artworks, generations and sessions cascade with the user

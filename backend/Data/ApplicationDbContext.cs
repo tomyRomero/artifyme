@@ -24,7 +24,7 @@ public class ApplicationDbContext : DbContext
 
     public DbSet<RefreshToken> RefreshTokens { get; set; }
 
-    // SQL Server doesn't keep DateTimeKind, so mark values read back as UTC
+    // SQL Server doesn't keep DateTimeKind; every stored time is UTC
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
         configurationBuilder.Properties<DateTime>().HaveConversion<ReadAsUtc>();
@@ -56,7 +56,7 @@ public class ApplicationDbContext : DbContext
                 .HasForeignKey(a => a.UserId)
                 .OnDelete(DeleteBehavior.Cascade);
 
-            // Matches the gallery's order, tie-break included, so a page is read straight off the index
+            // Matches the gallery's order, tie-break included: a page is read straight off the index
             entity.HasIndex(a => new { a.UserId, a.CreationDateTime, a.Id })
                 .IsDescending(false, true, true);
 

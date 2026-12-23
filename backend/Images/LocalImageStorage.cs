@@ -2,7 +2,7 @@ using Microsoft.Extensions.Options;
 
 namespace ArtifyMe.Images;
 
-// Images as files in a folder, served by the API through signed links, so it runs without an R2 account
+// For running without an R2 account: images are files in a folder, served by the API through signed links
 public class LocalImageStorage : IImageStorage
 {
     private readonly string _root;
@@ -66,6 +66,6 @@ public class LocalImageStorage : IImageStorage
         return Task.CompletedTask;
     }
 
-    // Null for anything but a plain image name, so ".." can't reach outside the folder
+    // Null for anything but a plain image name: ".." would reach outside the folder
     private string? PathFor(string? key) => ImageData.IsSafeKey(key) ? Path.Combine(_root, key!) : null;
 }

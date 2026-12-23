@@ -3,7 +3,7 @@ using ArtifyMe.Generations;
 
 namespace ArtifyMe.Notifications;
 
-// Tells the owner's phones that a generation has ended. Cancelling is their own doing, so it isn't announced.
+// Tells the owner's phones that a generation has ended. Cancelling is their own doing and isn't announced.
 public class GenerationNotifier
 {
     private readonly ISessionRepository _sessions;
@@ -21,7 +21,7 @@ public class GenerationNotifier
         SendAsync(generation, "Your artwork is ready", $"{generation.Title} is in your gallery.",
             $"/artwork/{generation.ArtworkId}");
 
-    // A new drawing is still in the studio as a draft, so a tap goes back to it
+    // A new drawing is still in the studio as a draft; a tap goes back to it
     public Task ArtworkFailedAsync(Generation generation) =>
         SendAsync(generation, "Your artwork wasn't made", FailureMessage(generation.Error),
             generation.ArtworkId is null ? "/studio" : $"/artwork/{generation.ArtworkId}");
@@ -33,7 +33,7 @@ public class GenerationNotifier
         _ => "Something went wrong. Try again.",
     };
 
-    // The generation has already ended, so a notification that can't be sent is only logged
+    // The generation has already ended; a notification that can't be sent is only logged
     private async Task SendAsync(Generation generation, string title, string body, string url)
     {
         try

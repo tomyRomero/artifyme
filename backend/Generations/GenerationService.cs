@@ -85,7 +85,7 @@ public class GenerationService
 
     public async Task<GenerationView?> CancelAsync(Guid id, int ownerId)
     {
-        // A cancel can collide with the worker's progress updates, so re-read and retry
+        // A cancel can collide with the worker's progress updates; read again and retry
         for (var attempt = 1; ; attempt++)
         {
             var generation = await _generations.FindByIdAsync(id, ownerId);

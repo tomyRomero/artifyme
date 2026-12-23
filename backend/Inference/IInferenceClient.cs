@@ -1,6 +1,6 @@
 namespace ArtifyMe.Inference;
 
-// Jobs live in the inference service's memory, so a restart forgets them
+// The inference service keeps jobs in memory; a restart forgets them
 public interface IInferenceClient
 {
     // Returns the job the service already has when the id was sent before

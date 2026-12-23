@@ -46,8 +46,8 @@ var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
     policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod().WithExposedHeaders(HeaderNames.RetryAfter)));
 
-// The sign-in limit counts by address. Behind a proxy the caller's address is in a header, which
-// anyone can write, so it's only believed from the proxies named in the settings.
+// The sign-in limit counts by address. Behind a proxy the caller's address is in a header anyone
+// can write: only the proxies named in the settings are believed.
 var knownProxies = builder.Configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>() ?? [];
 var knownNetworks = builder.Configuration.GetSection("ForwardedHeaders:KnownNetworks").Get<string[]>() ?? [];
 builder.Services.Configure<ForwardedHeadersOptions>(options =>
@@ -71,7 +71,7 @@ builder.Services.AddControllers()
 builder.Services.AddOpenApi();
 builder.Services.AddProblemDetails(options => options.CustomizeProblemDetails = context =>
 {
-    // The app shows a problem's title as it is, so replace the ones that only name the status
+    // The app shows a title as it is, and some only name the status
     var problem = context.ProblemDetails;
     if (problem.Status is { } status && (problem.Title is null || problem.Title == ReasonPhrases.GetReasonPhrase(status)))
     {

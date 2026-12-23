@@ -7,7 +7,7 @@ namespace ArtifyMe.Generations;
 
 public class GenerationRepository : IGenerationRepository
 {
-    // Matches the unique index's filter so the query can use it
+    // The unique index's filter, which lets the queries use it
     private static readonly Expression<Func<Generation, bool>> InProgress =
         g => g.Status == GenerationStatus.Queued || g.Status == GenerationStatus.Running;
 
