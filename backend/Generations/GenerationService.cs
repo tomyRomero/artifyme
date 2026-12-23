@@ -54,6 +54,8 @@ public class GenerationService : IGenerationService
             Prompt = Styles.Prompt(request.Description.Trim(), style),
             Paths = Strokes.Copy(request.Paths),
             SketchImage = await _imageStorage.SaveAsync(ownerId, sketch, extension),
+            // Chosen here: a generation that is sent again must give the same picture
+            Seed = request.Seed ?? Random.Shared.NextInt64(uint.MaxValue + 1L),
             CreatedAt = now,
             UpdatedAt = now,
         };
@@ -64,29 +66,6 @@ public class GenerationService : IGenerationService
             throw new GenerationInProgressException((await _generations.FindActiveAsync(ownerId))?.Id);
         }
 
-        InferenceJob job;
-        try
-        {
-            job = await _inference.SubmitAsync(generation.Id, sketch, generation.Prompt, request.Seed);
-        }
-        catch (Exception e) when (e is InferenceBusyException or InferenceRejectedException or InferenceUnavailableException)
-        {
-            // It never started, so nothing is kept
-            await _generations.DeleteAsync(generation);
-            await _imageStorage.DeleteQuietlyAsync([generation.SketchImage], _logger);
-            throw;
-        }
-
-        generation.InferenceJobId = job.Id.ToString();
-        generation.Seed = job.Seed;
-        generation.Position = job.Position;
-        generation.Touch(Now());
-        if (!await _generations.TrySaveAsync(generation))
-        {
-            // Cancelled while it was being submitted, so stop the job too
-            await _inference.CancelQuietlyAsync(generation.Id, _logger);
-            return await GetAsync(generation.Id, ownerId);
-        }
         return GenerationView.From(generation);
     }
 
@@ -114,7 +93,7 @@ public class GenerationService : IGenerationService
             generation.Finish(GenerationStatus.Cancelled, null, Now());
             if (await _generations.TrySaveAsync(generation))
             {
-                if (generation.InferenceJobId is not null)
+                if (generation.Attempts > 0)
                     await _inference.CancelQuietlyAsync(generation.Id, _logger);
                 await _imageStorage.DeleteQuietlyAsync([generation.SketchImage], _logger);
                 return GenerationView.From(generation);

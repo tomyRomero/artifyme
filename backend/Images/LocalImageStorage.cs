@@ -29,6 +29,12 @@ public class LocalImageStorage : IImageStorage
         return key;
     }
 
+    public async Task<byte[]?> ReadAsync(string key)
+    {
+        var path = PathFor(key);
+        return path is not null && File.Exists(path) ? await File.ReadAllBytesAsync(path) : null;
+    }
+
     // Links use the address the app called, which a phone on the network can reach
     public Task<string> GetUrlAsync(string key, TimeSpan lifetime)
     {

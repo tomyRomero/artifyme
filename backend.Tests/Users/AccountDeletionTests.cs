@@ -104,6 +104,7 @@ public class AccountDeletionTests : IClassFixture<ApiFactory>
             paths = new[] { new { path = new[] { "M1,1 " }, color = "#171A21", size = 4 } },
         });
         started.EnsureSuccessStatusCode();
+        await _factory.ProcessGenerationsAsync();
 
         (await client.DeleteAsJsonAsync(DeleteAccount, new { password = Password })).EnsureSuccessStatusCode();
 

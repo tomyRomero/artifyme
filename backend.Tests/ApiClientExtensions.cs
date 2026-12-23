@@ -66,8 +66,9 @@ public static class ApiClientExtensions
         bool withThumbnail = true, string description = "A comfy couch", string? style = null)
     {
         var generationId = await client.StartGenerationAsync(title, description, style);
+        await factory.ProcessGenerationsAsync();
 
-        factory.Inference.Succeed(factory.Inference.LastJobId!.Value, withThumbnail);
+        factory.Inference.Succeed(Guid.Parse(generationId), withThumbnail);
         await factory.ProcessGenerationsAsync();
 
         var generation = await (await client.GetAsync($"/api/v1/generations/{generationId}")).ReadJsonAsync();

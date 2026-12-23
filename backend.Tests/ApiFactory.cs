@@ -31,6 +31,8 @@ public class ApiFactory : WebApplicationFactory<Program>
 
     public FakePushSender Push { get; } = new();
 
+    public TestClock Clock { get; } = new();
+
     protected virtual bool HasImageStorage => true;
 
     // Set by a test class to keep images in a folder instead of R2
@@ -69,6 +71,7 @@ public class ApiFactory : WebApplicationFactory<Program>
         {
             services.RemoveAll<IDbContextOptionsConfiguration<ApplicationDbContext>>();
             services.AddDbContext<ApplicationDbContext>(options => options.UseSqlite(_connectionString));
+            services.AddSingleton<TimeProvider>(Clock);
             services.AddSingleton<IInferenceClient>(Inference);
             services.RemoveAll<IPushSender>();
             services.AddSingleton<IPushSender>(Push);

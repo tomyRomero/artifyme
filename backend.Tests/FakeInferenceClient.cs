@@ -17,26 +17,48 @@ public class FakeInferenceClient : IInferenceClient
     // Thrown once, by the next SubmitAsync
     public Exception? NextSubmitError { get; set; }
 
+    // The next job is taken, but the answer never arrives
+    public bool LoseNextAnswer { get; set; }
+
+    // Runs once, while the next job is being sent
+    public Func<Task>? DuringNextSubmit { get; set; }
+
     // Every call fails as if the service were down
     public bool Unreachable { get; set; }
 
     public Guid? LastJobId { get; private set; }
     public string? LastPrompt { get; private set; }
     public long? LastSeed { get; private set; }
+    public byte[]? LastSketch { get; private set; }
     public ConcurrentBag<Guid> CancelRequests { get; } = [];
 
-    public Task<InferenceJob> SubmitAsync(Guid id, byte[] sketch, string prompt, long? seed, CancellationToken cancellationToken = default)
+    // Every attempt to send, whether or not it arrived
+    public ConcurrentQueue<Guid> SubmitRequests { get; } = [];
+
+    public async Task<InferenceJob> SubmitAsync(Guid id, byte[] sketch, string prompt, long? seed, CancellationToken cancellationToken = default)
     {
+        SubmitRequests.Enqueue(id);
         ThrowIfUnreachable();
         if (NextSubmitError is { } error)
         {
             NextSubmitError = null;
             throw error;
         }
+        if (DuringNextSubmit is { } during)
+        {
+            DuringNextSubmit = null;
+            await during();
+        }
 
-        (LastJobId, LastPrompt, LastSeed) = (id, prompt, seed);
-        return Task.FromResult(_jobs.GetOrAdd(id, new InferenceJob
-        { Id = id, Status = InferenceJobStatus.Queued, Position = 0, Seed = seed ?? 1234 }));
+        (LastJobId, LastPrompt, LastSeed, LastSketch) = (id, prompt, seed, sketch);
+        var job = _jobs.GetOrAdd(id, new InferenceJob
+        { Id = id, Status = InferenceJobStatus.Queued, Position = 0, Seed = seed ?? 1234 });
+        if (LoseNextAnswer)
+        {
+            LoseNextAnswer = false;
+            throw new InferenceUnavailableException("The image generation service didn't answer in time.");
+        }
+        return job;
     }
 
     public Task<InferenceJob?> GetAsync(Guid id, CancellationToken cancellationToken = default)
@@ -80,6 +102,8 @@ public class FakeInferenceClient : IInferenceClient
             Model = Model,
             Device = Device,
         };
+
+    public bool IsCancelled(Guid id) => _jobs[id].Status == InferenceJobStatus.Cancelled;
 
     public void Fail(Guid id, InferenceJobError error) =>
         _jobs[id] = _jobs[id] with { Status = InferenceJobStatus.Failed, Error = error, Position = null };

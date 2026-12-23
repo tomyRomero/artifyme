@@ -96,6 +96,7 @@ public class PushNotificationTests : IClassFixture<ApiFactory>
         var client = await _factory.CreateSignedInClientAsync("push.failed@example.com");
         await KeepTokenAsync(client, "ExponentPushToken[failed-1]");
         await client.StartGenerationAsync();
+        await _factory.ProcessGenerationsAsync();
 
         _factory.Inference.Fail(_factory.Inference.LastJobId!.Value, InferenceJobError.Filtered);
         await _factory.ProcessGenerationsAsync();
@@ -112,6 +113,7 @@ public class PushNotificationTests : IClassFixture<ApiFactory>
         var client = await _factory.CreateSignedInClientAsync("push.cancel@example.com");
         await KeepTokenAsync(client, "ExponentPushToken[cancel-1]");
         await client.StartGenerationAsync();
+        await _factory.ProcessGenerationsAsync();
 
         await _factory.Inference.CancelAsync(_factory.Inference.LastJobId!.Value);
         await _factory.ProcessGenerationsAsync();

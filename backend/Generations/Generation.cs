@@ -38,8 +38,12 @@ public class Generation
     [StringLength(255)]
     public string SketchImage { get; set; } = string.Empty;
 
-    [StringLength(64)]
-    public string? InferenceJobId { get; set; }
+    // How often it was sent to the image service, and when to try next
+    public int Attempts { get; set; }
+    public DateTime? RetryAt { get; set; }
+
+    // When the service took it. Null until then, and again when the service loses it.
+    public DateTime? SentAt { get; set; }
 
     public GenerationStatus Status { get; set; } = GenerationStatus.Queued;
     public GenerationError? Error { get; set; }
@@ -98,6 +102,6 @@ public enum GenerationError
 {
     Filtered,
     GenerationFailed,
-    // The inference service lost the job, or it ran past the timeout
+    // Every attempt was used up, or the job ran past the time limit
     Interrupted
 }

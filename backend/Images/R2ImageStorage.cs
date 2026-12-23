@@ -1,3 +1,4 @@
+using System.Net;
 using Amazon.Runtime;
 using Amazon.S3;
 using Amazon.S3.Model;
@@ -44,6 +45,21 @@ public class R2ImageStorage : IImageStorage
             UseChunkEncoding = false,
         });
         return key;
+    }
+
+    public async Task<byte[]?> ReadAsync(string key)
+    {
+        try
+        {
+            using var image = await _s3Client.GetObjectAsync(new GetObjectRequest { BucketName = _bucketName, Key = key });
+            using var content = new MemoryStream();
+            await image.ResponseStream.CopyToAsync(content);
+            return content.ToArray();
+        }
+        catch (AmazonS3Exception e) when (e.StatusCode == HttpStatusCode.NotFound)
+        {
+            return null;
+        }
     }
 
     public Task<string> GetUrlAsync(string key, TimeSpan lifetime)

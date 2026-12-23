@@ -71,6 +71,7 @@ public class SecurityTests : IClassFixture<ApiFactory>
             userId = bobsId,
             userEmail = "bob.owner@example.com",
         })).EnsureSuccessStatusCode();
+        await _factory.ProcessGenerationsAsync();
         _factory.Inference.Succeed(_factory.Inference.LastJobId!.Value);
         await _factory.ProcessGenerationsAsync();
 

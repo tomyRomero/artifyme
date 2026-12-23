@@ -52,12 +52,6 @@ public class GenerationRepository : IGenerationRepository
         }
     }
 
-    public async Task DeleteAsync(Generation generation)
-    {
-        _context.Generations.Remove(generation);
-        await _context.SaveChangesAsync();
-    }
-
     public async Task<bool> TrySaveAsync(Generation generation, Artwork? createdArtwork = null)
     {
         // Save the generation first, so a cancelled or deleted one fails before its artwork is added
