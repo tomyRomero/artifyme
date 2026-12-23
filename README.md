@@ -345,5 +345,4 @@ Made by Tomy F. Romero. Questions about the project are welcome at tomyfletcher9
 ## <a name="acknowledgments">🙌 Acknowledgments</a>
 
 - [Stable Diffusion 1.5](https://huggingface.co/stable-diffusion-v1-5/stable-diffusion-v1-5) and [ControlNet's scribble model](https://huggingface.co/lllyasviel/control_v11p_sd15_scribble), through Hugging Face [diffusers](https://github.com/huggingface/diffusers).
-- [Ionicons](https://ionic.io/ionicons) for the icons.
-- [Bricolage Grotesque](https://fonts.google.com/specimen/Bricolage+Grotesque), [Figtree](https://fonts.google.com/specimen/Figtree) and [Pacifico](https://fonts.google.com/specimen/Pacifico) from Google Fonts.
+- [Nunito](https://fonts.google.com/specimen/Nunito) from Google Fonts.
