@@ -13,6 +13,7 @@ import { LockScreen } from '@/components/shared/LockScreen';
 import { showAlert } from '@/lib/alerts';
 import { useAppLock } from '@/lib/biometrics';
 import { BrushProvider } from '@/lib/brush';
+import { onWeb } from '@/lib/device';
 import { DrawingProvider } from '@/lib/drawing';
 import { useNotificationTaps, usePushRegistration } from '@/lib/notifications';
 import { PreferencesProvider, usePreferences } from '@/lib/preferences';
@@ -172,7 +173,7 @@ function AppStack() {
       <Stack.Screen
         name="palette"
         options={
-          Platform.OS === 'web'
+          onWeb()
             ? { presentation: 'transparentModal', animation: 'fade', contentStyle: { backgroundColor: 'transparent' } }
             : { presentation: 'formSheet', sheetAllowedDetents: 'fitToContents', sheetCornerRadius: 47, ...colorBox }
         }

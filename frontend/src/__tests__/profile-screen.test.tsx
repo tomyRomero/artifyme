@@ -144,7 +144,7 @@ describe('the profile, signed in', () => {
 
     const notify = await screen.findByRole('switch', { name: 'Notifications' });
     expect(notify).toBeDisabled();
-    expect(await screen.findByText("This build isn't set up for them")).toBeTruthy();
+    expect(await screen.findByText('This build isn’t set up for them')).toBeTruthy();
   });
 
   it('turns notifications on once the phone allows them, and off again', async () => {
@@ -179,7 +179,7 @@ describe('the profile, signed in', () => {
     profileFails = true;
     await renderProfile();
 
-    expect(await screen.findByText("Your name and email couldn't be loaded.")).toBeTruthy();
+    expect(await screen.findByText('Your name and email couldn’t be loaded.')).toBeTruthy();
     profileFails = false;
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByLabelText('Signed in as Ada Lovelace, ada@example.com')).toBeTruthy();

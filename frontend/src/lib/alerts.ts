@@ -1,5 +1,6 @@
-import { Alert, Platform, type AlertButton } from 'react-native';
+import { Alert, type AlertButton } from 'react-native';
 import { ApiError } from '@/api/client';
+import { onWeb } from '@/lib/device';
 
 export function errorMessage(error: unknown): string {
   return error instanceof ApiError ? error.message : 'Something went wrong. Try again.';
@@ -7,7 +8,7 @@ export function errorMessage(error: unknown): string {
 
 // react-native-web's Alert does nothing. A browser dialog has one button, or a yes and a no.
 export function showAlert(title: string, message: string, buttons: AlertButton[] = []) {
-  if (Platform.OS !== 'web') {
+  if (!onWeb()) {
     Alert.alert(title, message, buttons);
     return;
   }

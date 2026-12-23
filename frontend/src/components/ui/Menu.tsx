@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from 'react';
-import { BackHandler, Platform, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { BackHandler, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
+import { onWeb } from '@/lib/device';
 import { paint } from '@/theme/colors';
 import { useTheme } from '@/theme/use-theme';
 import { AppText } from './AppText';
@@ -19,7 +20,7 @@ export function Menu({ onClose, style, children }: MenuProps) {
   const { colors } = useTheme();
 
   useEffect(() => {
-    if (Platform.OS === 'web') {
+    if (onWeb()) {
       const onKey = (event: KeyboardEvent) => event.key === 'Escape' && onClose();
       document.addEventListener('keydown', onKey);
       return () => document.removeEventListener('keydown', onKey);

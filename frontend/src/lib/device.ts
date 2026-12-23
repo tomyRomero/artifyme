@@ -21,7 +21,9 @@ export async function getInstallId(): Promise<string> {
 }
 
 // No Face ID, haptics or notifications, and no other device to hand a drawing to
-export const onWeb = Platform.OS === 'web';
+export function onWeb(): boolean {
+  return Platform.OS === 'web';
+}
 
 export const platform: 'ios' | 'android' = Platform.OS === 'android' ? 'android' : 'ios';
 
@@ -29,7 +31,7 @@ export const WEB_BROWSER = 'Web browser';
 
 // "iPhone 17 Pro" or "Pixel 9"
 export function deviceModel(): string | undefined {
-  if (onWeb) {
+  if (onWeb()) {
     return WEB_BROWSER;
   }
   return Device.modelName?.slice(0, 100) ?? undefined;

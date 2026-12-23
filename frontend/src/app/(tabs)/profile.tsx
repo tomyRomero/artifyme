@@ -50,7 +50,7 @@ export default function ProfileScreen() {
               onChange={preferences.setAppearance}
             />
           </View>
-          {!onWeb && (
+          {!onWeb() && (
             <>
               <ListDivider />
               <SwitchRow
@@ -63,7 +63,7 @@ export default function ProfileScreen() {
           )}
         </ListSection>
 
-        {signedIn && !onWeb && (
+        {signedIn && !onWeb() && (
           <ListSection>
             <BiometricRows />
             <ListDivider />
@@ -153,7 +153,7 @@ function notificationsDetail(support: ReturnType<typeof useNotificationSupport>[
   if (support?.available === false) {
     return support.reason === 'expo-go'
       ? 'Work in the installed app, not in Expo Go'
-      : "This build isn't set up for them";
+      : 'This build isn’t set up for them';
   }
   return support && !support.allowed && !support.canAsk ? 'Off for ArtifyMe in Settings' : 'When a painting is ready';
 }
@@ -175,7 +175,7 @@ function Identity() {
         <Who profile={profile} style={words} />
       ) : isError ? (
         <View style={words}>
-          <AppText>{"Your name and email couldn't be loaded."}</AppText>
+          <AppText>Your name and email couldn’t be loaded.</AppText>
           <Button variant="link" label="Try again" onPress={() => refetch()} style={styles.retry} />
         </View>
       ) : (

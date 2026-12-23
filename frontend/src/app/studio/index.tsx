@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { AccessibilityInfo, Platform, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { router } from 'expo-router';
 import type { Stroke } from '@/api/types';
 import { Artboard } from '@/components/canvas/Artboard';
@@ -7,6 +7,7 @@ import { ToolRow, type ToolMenu } from '@/components/canvas/ToolRow';
 import { Tray } from '@/components/canvas/Tray';
 import { Button, IconButton, Menu, MenuDivider, MenuItem, PaperStrip, Screen } from '@/components/ui';
 import { isShape, SHAPES, useBrush } from '@/lib/brush';
+import { onWeb } from '@/lib/device';
 import { useHaptics } from '@/lib/haptics';
 import { usePreferences } from '@/lib/preferences';
 import { useCloseStudio, useOpenPainting, useStudio } from '@/lib/studio';
@@ -68,8 +69,7 @@ export default function CanvasScreen() {
     action();
   };
 
-  const showUndoTip =
-    Platform.OS !== 'web' && preferences.loaded && !preferences.undoTipSeen && drawing.canUndo && !cleared;
+  const showUndoTip = !onWeb() && preferences.loaded && !preferences.undoTipSeen && drawing.canUndo && !cleared;
 
   return (
     <Screen

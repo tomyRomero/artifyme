@@ -5,7 +5,7 @@ import type * as ExpoNotifications from 'expo-notifications';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { forgetPushToken, keepPushToken } from '@/api/account';
 import { showAlert } from '@/lib/alerts';
-import { easProjectId, inExpoGo } from '@/lib/device';
+import { easProjectId, inExpoGo, onWeb } from '@/lib/device';
 import { usePreferences } from '@/lib/preferences';
 import { useSession } from '@/lib/session';
 
@@ -30,7 +30,7 @@ export async function notificationSupport(): Promise<NotificationSupport> {
   if (inExpoGo()) {
     return { available: false, reason: 'expo-go' };
   }
-  if (Platform.OS === 'web' || !easProjectId()) {
+  if (onWeb() || !easProjectId()) {
     return { available: false, reason: 'not-set-up' };
   }
   try {
@@ -107,7 +107,7 @@ async function sendPushToken() {
     await keepPushToken(data);
   } catch (error) {
     if (__DEV__) {
-      console.warn("Couldn't register for notifications", error);
+      console.warn('Couldn’t register for notifications', error);
     }
   }
 }
@@ -117,7 +117,7 @@ export function useNotificationTaps() {
   const navigationReady = useRootNavigationState()?.key !== undefined;
 
   useEffect(() => {
-    if (!navigationReady || Platform.OS === 'web' || inExpoGo() || !easProjectId()) {
+    if (!navigationReady || onWeb() || inExpoGo() || !easProjectId()) {
       return;
     }
     const Notifications = loadNotifications();

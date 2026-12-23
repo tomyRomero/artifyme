@@ -1,7 +1,8 @@
 import { useImperativeHandle, useRef, type Ref } from 'react';
-import { PixelRatio, Platform, StyleSheet, View } from 'react-native';
+import { PixelRatio, StyleSheet, View } from 'react-native';
 import { captureRef } from 'react-native-view-shot';
 import type { Stroke } from '@/api/types';
+import { onWeb } from '@/lib/device';
 import { ARTBOARD } from '@/lib/sketch';
 import { Sketch } from './Sketch';
 
@@ -15,7 +16,7 @@ interface SketchExportProps {
 }
 
 // A browser rounds the view up to whole pixels
-const EXACT_SIZE = Platform.OS === 'web' ? ARTBOARD : undefined;
+const EXACT_SIZE = onWeb() ? ARTBOARD : undefined;
 
 // Rendered offscreen at the model's pixel size and captured as the generation's input
 export function SketchExport({ strokes, ref }: SketchExportProps) {

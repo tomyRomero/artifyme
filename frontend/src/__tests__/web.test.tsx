@@ -137,9 +137,9 @@ describe('in a browser', () => {
   it('only tells when there is nothing to choose', () => {
     jest.spyOn(Alert, 'alert').mockImplementation(() => {});
 
-    showAlert("Couldn't sign out", 'Try again.');
+    showAlert('Couldn’t sign out', 'Try again.');
 
-    expect(alert).toHaveBeenCalledWith("Couldn't sign out\n\nTry again.");
+    expect(alert).toHaveBeenCalledWith('Couldn’t sign out\n\nTry again.');
     expect(confirm).not.toHaveBeenCalled();
   });
 
@@ -160,9 +160,9 @@ describe('in a browser', () => {
     await renderSignedIn(<ProfileScreen />);
 
     expect(await screen.findByText('ada@example.com')).toBeTruthy();
-    expect(screen.getByText('Appearance')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Dark' })).toBeTruthy();
     expect(screen.queryByText('Haptics')).toBeNull();
-    expect(screen.queryByText('Security')).toBeNull();
+    expect(screen.queryByText(/^Lock with/)).toBeNull();
     expect(screen.queryByText('Notifications')).toBeNull();
     expect(setColorScheme).not.toHaveBeenCalled();
   });

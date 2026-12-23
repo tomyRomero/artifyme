@@ -1,6 +1,6 @@
-import { Platform } from 'react-native';
+import { onWeb } from '@/lib/device';
 
 // A phone calls the chosen button selected, a browser calls it pressed
 export function selectedState(selected: boolean | undefined) {
-  return Platform.OS === 'web' ? { 'aria-pressed': selected } : { 'aria-selected': selected };
+  return onWeb() ? { 'aria-pressed': selected } : { 'aria-selected': selected };
 }

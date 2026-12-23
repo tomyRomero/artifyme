@@ -1,5 +1,5 @@
 import { type ReactNode } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useRoom } from '@/hooks/use-room';
 import { AppText } from './AppText';
 import { Button } from './Button';
@@ -47,7 +47,7 @@ export function EmptyState({
           {title}
         </AppText>
         {body && (
-          <AppText color="inkMuted" style={styles.text}>
+          <AppText color="inkMuted" balanced style={styles.text}>
             {body}
           </AppText>
         )}
@@ -86,8 +86,6 @@ const styles = StyleSheet.create({
   },
   text: {
     textAlign: 'center',
-    // Lines of about the same length, where the browser can do it
-    ...Platform.select({ web: { textWrap: 'balance' } as object }),
   },
   actions: {
     alignSelf: 'stretch',

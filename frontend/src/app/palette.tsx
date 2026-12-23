@@ -1,7 +1,8 @@
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { ColorBox } from '@/components/canvas/ColorBox';
 import { useBrush } from '@/lib/brush';
+import { onWeb } from '@/lib/device';
 import { useHaptics } from '@/lib/haptics';
 import { paint } from '@/theme/colors';
 
@@ -24,7 +25,7 @@ export default function PaletteSheet() {
   );
 
   // A phone puts the box in a sheet of its own (see the root layout). A browser has none.
-  if (Platform.OS !== 'web') {
+  if (!onWeb()) {
     return box;
   }
   return (

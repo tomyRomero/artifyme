@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { Appearance as SystemAppearance, Platform, useColorScheme } from 'react-native';
+import { Appearance as SystemAppearance, useColorScheme } from 'react-native';
+import { onWeb } from '@/lib/device';
 import { readStored, useStoredLater } from '@/lib/stored';
 
 export type Theme = 'light' | 'dark';
@@ -61,7 +62,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
 
   // For native alerts, menus and the keyboard
   useEffect(() => {
-    if (Platform.OS === 'web') {
+    if (onWeb()) {
       return;
     }
     SystemAppearance.setColorScheme(stored.appearance === 'system' ? 'unspecified' : stored.appearance);
