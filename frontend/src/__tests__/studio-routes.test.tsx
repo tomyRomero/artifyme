@@ -251,6 +251,17 @@ describe('a studio left while the sketch is painted', () => {
   });
 });
 
+it('can be closed while an artwork is slow to open', async () => {
+  api.artworkHeld = new Promise(() => {});
+  const { path } = await open('/');
+  await act(async () => router.push('/studio?artwork=a1'));
+  expect(await screen.findByLabelText('Opening the drawing')).toBeTruthy();
+
+  await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+
+  expect(path()).toBe('/');
+});
+
 describe('the studio reloaded in a browser', () => {
   it.each(['/studio/generation', '/studio/describe'])(
     'goes from %s to the canvas when nothing was drawn',

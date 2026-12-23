@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { router, Stack, useGlobalSearchParams } from 'expo-router';
-import { EmptyState, MarkSheet, Screen } from '@/components/ui';
+import { EmptyState, MarkSheet, Screen, ScreenHeader } from '@/components/ui';
 import { StudioProvider, useStartAtCanvas, useStudio } from '@/lib/studio';
 import { useTheme } from '@/theme/use-theme';
 
@@ -29,7 +29,7 @@ function StudioScreens() {
 
   if (status === 'loading') {
     return (
-      <Screen wall="draw" edges={['top', 'bottom']}>
+      <Screen wall="draw" edges={['top', 'bottom']} header={<ScreenHeader close />}>
         <View style={styles.centered}>
           <ActivityIndicator size="large" color={colors.button} accessibilityLabel="Opening the drawing" />
         </View>
