@@ -31,14 +31,15 @@ import {
 import { useGallery } from '@/hooks/use-artworks';
 import { useDebounced } from '@/hooks/use-debounced';
 import { useActiveGeneration } from '@/hooks/use-generation-flow';
+import { useTablet } from '@/hooks/use-room';
 import { useStyles } from '@/hooks/use-styles';
+import { COLUMN_GAP, gridFor, isFlipped } from '@/lib/grid';
 import { SAVED_MESSAGE } from '@/lib/images';
 import { useSession } from '@/lib/session';
 import { gutter, minTouchTarget } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
-const MAX_WIDTH = 1240;
-const COLUMN_GAP = 48;
+const TABLET_GUTTER = 40;
 // Delay so a new card animates in after the studio has closed
 const ARRIVAL_DELAY_MS = 350;
 // Waits for a pause in typing before searching
@@ -97,9 +98,8 @@ function Gallery() {
   const [saved, setSaved] = useState(false);
   const showSaved = useCallback(() => setSaved(true), []);
 
-  const columns = width >= 1000 ? 3 : width >= 640 ? 2 : 1;
-  const contentWidth = Math.min(width, MAX_WIDTH);
-  const pairWidth = (contentWidth - gutter * 2 - COLUMN_GAP * (columns - 1)) / columns;
+  const edge = useTablet() ? TABLET_GUTTER : gutter;
+  const { columns, pairWidth, width: gridWidth } = gridFor(width, edge);
 
   const loading = gallery.isPending && gallery.fetchStatus === 'fetching';
   const offline = gallery.error instanceof ApiError && gallery.error.status === 0;
@@ -176,8 +176,10 @@ function Gallery() {
   );
 
   const busy = searching ? null : painting;
+  // It leads the drawings, or stands above what is said when there are none
+  const leads = busy !== null && (gallery.isSuccess || outdated);
   // An empty header would still get a gap below it
-  const above = ((searching && outdated) || busy) && (
+  const above = ((searching && outdated) || (busy && !leads)) && (
     <View style={styles.above}>
       {searching && tryAgain}
       {busy && <BusyPair generation={busy} width={pairWidth} />}
@@ -187,7 +189,7 @@ function Gallery() {
   const empty = loading ? (
     <View accessible accessibilityLabel="Loading your drawings" style={styles.blanks}>
       {Array.from({ length: columns * 2 }, (_, index) => (
-        <BlankPair key={index} width={pairWidth} flipped={index % 2 === 1} />
+        <BlankPair key={index} width={pairWidth} flipped={isFlipped(index, columns)} />
       ))}
     </View>
   ) : gallery.isError ? (
@@ -209,20 +211,24 @@ function Gallery() {
     <Screen
       title="My drawings"
       wall="gallery"
+      wide
       padded={false}
-      header={<View style={[styles.header, { width: contentWidth - gutter * 2 }]}>{header}</View>}
+      header={<View style={[styles.header, { width: gridWidth }]}>{header}</View>}
       scrolled={scrolled}
     >
       <FlatList
         // FlatList can't change numColumns on the fly
         key={columns}
         testID="gallery"
-        data={gallery.artworks}
+        data={leads ? [busy, ...gallery.artworks] : gallery.artworks}
         numColumns={columns}
-        keyExtractor={(artwork) => artwork.id}
+        keyExtractor={({ id }) => id}
         renderItem={({ item, index }) => {
+          if ('status' in item) {
+            return <BusyPair generation={item} width={pairWidth} />;
+          }
           const pair = (
-            <Pair artwork={item} width={pairWidth} flipped={index % 2 === (busy ? 0 : 1)} onSaved={showSaved} />
+            <Pair artwork={item} width={pairWidth} flipped={isFlipped(index, columns)} onSaved={showSaved} />
           );
           return arrivals.has(item.id) ? (
             <Entrance testID="arriving" delay={ARRIVAL_DELAY_MS}>
@@ -235,7 +241,8 @@ function Gallery() {
         columnWrapperStyle={columns > 1 ? styles.row : undefined}
         contentContainerStyle={[
           styles.content,
-          { width: contentWidth, paddingTop: searching ? 24 : 16, paddingBottom: bottom },
+          { width: gridWidth + edge * 2, paddingHorizontal: edge },
+          { paddingTop: searching ? 24 : 16, paddingBottom: bottom },
         ]}
         style={styles.list}
         ListHeaderComponent={above || null}
@@ -345,7 +352,6 @@ const styles = StyleSheet.create({
   content: {
     alignSelf: 'center',
     flexGrow: 1,
-    paddingHorizontal: gutter,
     gap: 23,
   },
   above: {
