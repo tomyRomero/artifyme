@@ -86,8 +86,8 @@ def test_no_other_image_is_opened(image_format):
 
 def test_a_damaged_png_is_rejected():
     data = bytearray(base64.b64decode(blank("PNG")))
-    # The type of the chunk after the header
-    data[37:41] = b"\x97E\x12R"
+    # The type of the last chunk, which is only read with the pixels
+    data[-8:-4] = b"\x97E\x12R"
 
     with pytest.raises(InvalidImage):
         decode_sketch(base64.b64encode(data).decode())
