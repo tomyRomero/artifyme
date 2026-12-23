@@ -78,8 +78,7 @@ async function renewTokens(staleRefreshToken: string): Promise<Tokens | null> {
         { method: 'POST', body: { refreshToken: staleRefreshToken, appVersion: appVersion() } },
         null,
       );
-      await session.save(await read<SessionTokens>(response));
-      return session.tokens();
+      return await session.renew(staleRefreshToken, await read<SessionTokens>(response));
     } catch (error) {
       if (error instanceof ApiError && error.status === 401) {
         await session.expire(staleRefreshToken);

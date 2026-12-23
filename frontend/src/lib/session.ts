@@ -34,10 +34,25 @@ function set(next: Session) {
   listeners.forEach((listener) => listener());
 }
 
+// Changes to the stored session run one at a time, in the order they were asked for
+let lastChange: Promise<unknown> = Promise.resolve();
+
+function inTurn(change: () => Promise<unknown>): Promise<unknown> {
+  const turn = lastChange.then(change);
+  lastChange = turn.catch(() => {});
+  return turn;
+}
+
+async function store(next: SessionTokens) {
+  await SecureStore.setItemAsync(KEYS.sessionId, next.sessionId);
+  await SecureStore.setItemAsync(KEYS.refreshToken, next.refreshToken);
+  await SecureStore.setItemAsync(KEYS.accessToken, next.accessToken);
+}
+
 async function end(expired: boolean) {
   tokens = null;
   set({ status: 'signedOut', expired });
-  await Promise.all(Object.values(KEYS).map((key) => SecureStore.deleteItemAsync(key))).catch(() => {});
+  await inTurn(() => Promise.all(Object.values(KEYS).map((key) => SecureStore.deleteItemAsync(key)))).catch(() => {});
 }
 
 export const session = {
@@ -68,15 +83,27 @@ export const session = {
     set({ status: 'signedOut', expired: false });
   },
 
-  // Store the new refresh token before anything can send the old one again
   async save(next: SessionTokens) {
-    await SecureStore.setItemAsync(KEYS.sessionId, next.sessionId);
-    await SecureStore.setItemAsync(KEYS.refreshToken, next.refreshToken);
-    await SecureStore.setItemAsync(KEYS.accessToken, next.accessToken);
+    await inTurn(() => store(next));
     tokens = { access: next.accessToken, refresh: next.refreshToken };
     if (current.status !== 'signedIn' || current.sessionId !== next.sessionId) {
       set({ status: 'signedIn', sessionId: next.sessionId });
     }
+  },
+
+  // Null when the session ended before its new tokens were stored
+  async renew(staleRefreshToken: string, next: SessionTokens): Promise<Tokens | null> {
+    const ended = () => tokens?.refresh !== staleRefreshToken;
+    if (ended()) {
+      return null;
+    }
+    // Stored first: the old refresh token has been used, and sending it again would end the session
+    await inTurn(() => store(next));
+    if (ended()) {
+      return null;
+    }
+    tokens = { access: next.accessToken, refresh: next.refreshToken };
+    return tokens;
   },
 
   signOut: () => end(false),
