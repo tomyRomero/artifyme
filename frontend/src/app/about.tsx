@@ -1,8 +1,8 @@
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { SamplePicture } from '@/components/artwork/SamplePicture';
-import { AppText, Button, Screen, ScreenHeader } from '@/components/ui';
-import { useRoom } from '@/hooks/use-room';
+import { AppText, Button, Screen, ScreenHeader, SideBySide } from '@/components/ui';
+import { useRoomBeside } from '@/hooks/use-room';
 import { paint, palettes } from '@/theme/colors';
 
 const STEPS = [
@@ -21,6 +21,7 @@ export default function AboutScreen() {
     <Screen
       title="About"
       scroll
+      wide
       header={<ScreenHeader />}
       footer={
         <>
@@ -34,40 +35,45 @@ export default function AboutScreen() {
         </>
       }
     >
-      <AppText variant="display" accessibilityRole="header" style={styles.title}>
-        ArtifyMe
-      </AppText>
-      <AppText color="inkMuted" style={styles.intro}>
-        Turns your drawings into paintings.
-      </AppText>
-
-      <BeforeAndAfter />
-
-      <View style={styles.steps}>
-        {STEPS.map((step, index) => (
-          <View key={step.title} style={styles.step} accessible>
-            <View style={[styles.number, { backgroundColor: step.wall }]}>
-              <AppText variant="title2" maxFontSizeMultiplier={1.2} style={{ color: step.ink }}>
-                {index + 1}
-              </AppText>
+      <SideBySide
+        before={
+          <>
+            <AppText variant="display" accessibilityRole="header" style={styles.title}>
+              ArtifyMe
+            </AppText>
+            <AppText color="inkMuted" style={styles.intro}>
+              Turns your drawings into paintings.
+            </AppText>
+          </>
+        }
+        picture={<BeforeAndAfter />}
+      >
+        <View style={styles.steps}>
+          {STEPS.map((step, index) => (
+            <View key={step.title} style={styles.step} accessible>
+              <View style={[styles.number, { backgroundColor: step.wall }]}>
+                <AppText variant="title2" maxFontSizeMultiplier={1.2} style={{ color: step.ink }}>
+                  {index + 1}
+                </AppText>
+              </View>
+              <View style={styles.words}>
+                <AppText variant="buttonSmall">{step.title}</AppText>
+                <AppText color="inkMuted">{step.body}</AppText>
+              </View>
             </View>
-            <View style={styles.words}>
-              <AppText variant="buttonSmall">{step.title}</AppText>
-              <AppText color="inkMuted">{step.body}</AppText>
-            </View>
-          </View>
-        ))}
-      </View>
+          ))}
+        </View>
 
-      <AppText variant="subhead" color="inkMuted" style={styles.how}>
-        The painting is done by Stable Diffusion with ControlNet, which follows the lines of your sketch.
-      </AppText>
+        <AppText variant="subhead" color="inkMuted" style={styles.how}>
+          The painting is done by Stable Diffusion with ControlNet, which follows the lines of your sketch.
+        </AppText>
+      </SideBySide>
     </Screen>
   );
 }
 
 function BeforeAndAfter() {
-  const room = useRoom();
+  const room = useRoomBeside();
   const at = (left: number, top: number) => ({ position: 'absolute' as const, left: left * room, top: top * room });
 
   return (

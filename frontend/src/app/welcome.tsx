@@ -12,9 +12,10 @@ import Animated, {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Scribble } from '@/components/artwork/Scribble';
 import { Sketch } from '@/components/canvas/Sketch';
-import { AppText, Button, PageTitle, screenBottom, screenTop, Sheet } from '@/components/ui';
+import { AppText, Button, PageTitle, screenBottom, screenTop, Sheet, SideBySide, UnderWords } from '@/components/ui';
 import { DrawingSunflowers } from '@/components/welcome/DrawingSunflowers';
 import { useReduceMotion } from '@/hooks/use-accessibility';
+import { useBeside, useTablet } from '@/hooks/use-room';
 import { onWeb } from '@/lib/device';
 import { usePreferences } from '@/lib/preferences';
 import { SUNFLOWERS, SUNFLOWERS_WORDS } from '@/lib/samples';
@@ -25,8 +26,11 @@ import { useTheme, WallProvider } from '@/theme/use-theme';
 
 const SHEET_RATIO = 1.5;
 const SHEET_WIDTH = 270;
+const TABLET_SHEET_WIDTH = 400;
 // What the words, the dots and the button take on a small phone
 const ROOM_FOR_WORDS = 373;
+// And next to the words
+const ROOM_BESIDE = 160;
 const PAINTING_MS = 6000;
 const TYPING_PAUSE_MS = 600;
 const LETTER_MS = 90;
@@ -97,8 +101,9 @@ export default function WelcomeScreen() {
     backgroundColor: interpolateColor(scrolled.value, [0, 1, 2], walls),
   }));
 
-  const space = height - insets.top - insets.bottom - ROOM_FOR_WORDS;
-  const sheet = Math.min(SHEET_WIDTH, Math.max(120, space / SHEET_RATIO));
+  const beside = useBeside();
+  const space = height - insets.top - insets.bottom - (beside ? ROOM_BESIDE : ROOM_FOR_WORDS);
+  const sheet = Math.min(useTablet() ? TABLET_SHEET_WIDTH : SHEET_WIDTH, Math.max(120, space / SHEET_RATIO));
 
   const finish = (startDrawing: boolean) => {
     preferences.finishWelcome();
@@ -148,27 +153,37 @@ export default function WelcomeScreen() {
                 showsVerticalScrollIndicator={false}
                 contentInsetAdjustmentBehavior="never"
               >
-                <View style={{ height: sheet * SHEET_RATIO }}>
-                  {item.picture({ width: sheet, showing: index === page })}
-                </View>
-                <View style={styles.words}>
-                  <AppText
-                    variant="display"
-                    accessibilityRole="header"
-                    accessibilityLabel={`${item.title}. Page ${index + 1} of ${PAGES.length}`}
-                  >
-                    {item.title}
-                  </AppText>
-                  <AppText color="inkMuted">{item.body}</AppText>
-                </View>
+                <SideBySide
+                  padded
+                  picture={
+                    <View style={[styles.picture, { height: sheet * SHEET_RATIO }]}>
+                      {item.picture({ width: sheet, showing: index === page })}
+                    </View>
+                  }
+                >
+                  <View style={[styles.words, beside && styles.wordsBeside]}>
+                    <AppText
+                      variant="display"
+                      accessibilityRole="header"
+                      accessibilityLabel={`${item.title}. Page ${index + 1} of ${PAGES.length}`}
+                    >
+                      {item.title}
+                    </AppText>
+                    <AppText color="inkMuted">{item.body}</AppText>
+                  </View>
+                </SideBySide>
               </ScrollView>
             </WallProvider>
           ))}
         </ScrollView>
 
         <View style={[styles.footer, { paddingBottom: screenBottom(insets) }]}>
-          <Dots page={page} />
-          <Button size="lg" label={last ? 'Start drawing' : 'Next'} onPress={next} />
+          <UnderWords>
+            <View style={styles.next}>
+              <Dots page={page} />
+              <Button size="lg" label={last ? 'Start drawing' : 'Next'} onPress={next} />
+            </View>
+          </UnderWords>
         </View>
       </Animated.View>
     </WallProvider>
@@ -262,20 +277,25 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-end',
     paddingHorizontal: gutter - 8,
   },
+  picture: {
+    alignSelf: 'center',
+  },
   page: {
     flexGrow: 1,
-    alignItems: 'center',
     paddingTop: 20,
     paddingBottom: 12,
   },
   words: {
-    alignSelf: 'stretch',
     marginTop: 51,
     gap: 8,
-    paddingHorizontal: gutter,
+  },
+  wordsBeside: {
+    marginTop: 0,
+  },
+  next: {
+    gap: 26,
   },
   footer: {
-    gap: 26,
     paddingTop: 8,
     paddingHorizontal: gutter,
   },

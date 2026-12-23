@@ -1,14 +1,15 @@
 import { useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { router } from 'expo-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { updateArtwork } from '@/api/artworks';
 import { PainterNote } from '@/components/artwork/PainterNote';
 import { Sketch } from '@/components/canvas/Sketch';
 import { SketchExport, type SketchCapture } from '@/components/canvas/SketchExport';
-import { AppText, Banner, Button, Chip, Screen, ScreenHeader, Sheet, TextField } from '@/components/ui';
+import { AppText, Banner, Button, Chip, Screen, ScreenHeader, Sheet, SideBySide, TextField } from '@/components/ui';
 import { artworkKeys } from '@/hooks/use-artworks';
 import { useFieldErrors } from '@/hooks/use-form';
+import { useBeside, useTablet } from '@/hooks/use-room';
 import { useStyles } from '@/hooks/use-styles';
 import { errorMessage } from '@/lib/alerts';
 import { useSession } from '@/lib/session';
@@ -17,8 +18,8 @@ import { suggestTitle, TITLE_MAX_LENGTH } from '@/lib/title';
 import { artworkWords } from '@/lib/validation';
 import { radii } from '@/theme/tokens';
 
-const MAX_WIDTH = 640;
-const SKETCH = { width: 92, height: 138 };
+const SKETCH_WIDTH = 92;
+const TABLET_SKETCH_WIDTH = 150;
 
 export default function DescribeScreen() {
   const studio = useStudio();
@@ -35,6 +36,11 @@ export default function DescribeScreen() {
 
   const styleOptions = useStyles().data ?? [];
   const style = styleOptions.find((candidate) => candidate.id === words.style) ?? null;
+
+  const beside = useBeside();
+  const { width, height } = useWindowDimensions();
+  const besideWidth = Math.min(width * 0.36, (height - 220) / 1.5);
+  const aboveWidth = useTablet() ? TABLET_SKETCH_WIDTH : SKETCH_WIDTH;
 
   const editing = artwork !== null;
   const styleChanged = editing && words.style !== artwork.style;
@@ -98,6 +104,7 @@ export default function DescribeScreen() {
       title="Describe"
       wall="describe"
       scroll
+      wide
       header={<ScreenHeader leaveLabel="Back to the sketch" />}
       footer={
         <View style={styles.submit}>
@@ -110,74 +117,79 @@ export default function DescribeScreen() {
         </View>
       }
     >
-      <View style={styles.content}>
-        <AppText variant="display" accessibilityRole="header">
-          What did you draw?
-        </AppText>
-        <View style={styles.words}>
-          <Sheet
-            tilt={-3}
-            style={styles.sketch}
-            accessibilityElementsHidden
-            importantForAccessibility="no-hide-descendants"
-          >
-            <Sketch strokes={drawing.paths} width={SKETCH.width} height={SKETCH.height} />
-          </Sheet>
-          <TextField
-            label="What did you draw?"
-            hideLabel
-            placeholder="A cat asleep on a red sofa"
-            value={words.description}
-            onChangeText={changeDescription}
-            onBlur={() => fields.check('description', words)}
-            error={fields.errors.description}
-            multiline
-            autoFocus={!editing && words.description === ''}
-            maxLength={500}
-            style={styles.description}
-            boxStyle={styles.area}
-          />
-        </View>
-
-        {failure && <Banner tone="error" message={failure} />}
-
-        <TextField
-          label="Title"
-          value={words.title}
-          onChangeText={changeTitle}
-          onBlur={() => fields.check('title', words)}
-          error={fields.errors.title}
-          maxLength={TITLE_MAX_LENGTH}
-          returnKeyType="done"
-          onSubmitEditing={submit}
-        />
-
-        {styleOptions.length > 0 && (
-          <View style={styles.styles}>
-            <AppText variant="label" accessibilityRole="header">
-              Style
-            </AppText>
-            <View style={styles.chips}>
-              <Chip label="None" selected={words.style === null} onPress={() => changeStyle(null)} />
-              {styleOptions.map((option) => (
-                <Chip
-                  key={option.id}
-                  label={option.name}
-                  selected={option.id === words.style}
-                  onPress={() => changeStyle(option.id)}
-                />
-              ))}
-            </View>
+      <SideBySide picture={beside && <SketchSheet width={besideWidth} />}>
+        <View style={styles.content}>
+          <AppText variant="display" accessibilityRole="header">
+            What did you draw?
+          </AppText>
+          <View style={styles.words}>
+            {!beside && <SketchSheet width={aboveWidth} style={styles.sketch} />}
+            <TextField
+              label="What did you draw?"
+              hideLabel
+              placeholder="A cat asleep on a red sofa"
+              value={words.description}
+              onChangeText={changeDescription}
+              onBlur={() => fields.check('description', words)}
+              error={fields.errors.description}
+              multiline
+              autoFocus={!editing && words.description === ''}
+              maxLength={500}
+              style={styles.description}
+              boxStyle={[styles.area, !beside && { minHeight: aboveWidth * 1.5 + 4 }]}
+            />
           </View>
-        )}
 
-        {words.description.trim() !== '' && (
-          <PainterNote verb="reads" description={words.description.trim()} added={style && `, ${style.words}`} />
-        )}
-      </View>
+          {failure && <Banner tone="error" message={failure} />}
+
+          <TextField
+            label="Title"
+            value={words.title}
+            onChangeText={changeTitle}
+            onBlur={() => fields.check('title', words)}
+            error={fields.errors.title}
+            maxLength={TITLE_MAX_LENGTH}
+            returnKeyType="done"
+            onSubmitEditing={submit}
+          />
+
+          {styleOptions.length > 0 && (
+            <View style={styles.styles}>
+              <AppText variant="label" accessibilityRole="header">
+                Style
+              </AppText>
+              <View style={styles.chips}>
+                <Chip label="None" selected={words.style === null} onPress={() => changeStyle(null)} />
+                {styleOptions.map((option) => (
+                  <Chip
+                    key={option.id}
+                    label={option.name}
+                    selected={option.id === words.style}
+                    onPress={() => changeStyle(option.id)}
+                  />
+                ))}
+              </View>
+            </View>
+          )}
+
+          {words.description.trim() !== '' && (
+            <PainterNote verb="reads" description={words.description.trim()} added={style && `, ${style.words}`} />
+          )}
+        </View>
+      </SideBySide>
 
       <SketchExport ref={sketch} strokes={drawing.paths} />
     </Screen>
+  );
+}
+
+function SketchSheet({ width, style }: { width: number; style?: StyleProp<ViewStyle> }) {
+  const { drawing } = useStudio();
+
+  return (
+    <Sheet tilt={-3} style={style} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Sketch strokes={drawing.paths} width={width} height={width * 1.5} />
+    </Sheet>
   );
 }
 
@@ -193,15 +205,9 @@ const styles = StyleSheet.create({
     gap: 18,
     paddingTop: 8,
     paddingBottom: 12,
-    width: '100%',
-    maxWidth: MAX_WIDTH,
-    alignSelf: 'center',
   },
   submit: {
     gap: 8,
-    width: '100%',
-    maxWidth: MAX_WIDTH,
-    alignSelf: 'center',
   },
   reason: {
     textAlign: 'center',
@@ -212,7 +218,6 @@ const styles = StyleSheet.create({
     marginTop: -2,
   },
   sketch: {
-    ...SKETCH,
     marginTop: 3,
     marginLeft: 4,
   },

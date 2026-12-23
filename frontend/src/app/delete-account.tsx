@@ -5,9 +5,19 @@ import * as yup from 'yup';
 import { deleteAccount } from '@/api/account';
 import { ApiError } from '@/api/client';
 import { SamplePicture } from '@/components/artwork/SamplePicture';
-import { AppText, Button, EmptyState, ErrorNote, MarkSheet, Screen, ScreenHeader, TextField } from '@/components/ui';
+import {
+  AppText,
+  Button,
+  EmptyState,
+  ErrorNote,
+  MarkSheet,
+  Screen,
+  ScreenHeader,
+  SideBySide,
+  TextField,
+} from '@/components/ui';
 import { useForm } from '@/hooks/use-form';
-import { useRoom } from '@/hooks/use-room';
+import { useRoomBeside } from '@/hooks/use-room';
 import { errorMessage } from '@/lib/alerts';
 import { useSession } from '@/lib/session';
 
@@ -62,44 +72,49 @@ export default function DeleteAccountScreen() {
   }
 
   return (
-    <Screen title="Delete account" scroll edges={['top', 'bottom']} header={<ScreenHeader />}>
-      <AppText variant="display" accessibilityRole="header" style={styles.title}>
-        Delete account
-      </AppText>
-      <Goodbye />
-      <AppText variant="row">
-        Every drawing and painting goes with it, and every device is signed out. This can’t be undone.
-      </AppText>
+    <Screen title="Delete account" scroll wide edges={['top', 'bottom']} header={<ScreenHeader />}>
+      <SideBySide
+        before={
+          <AppText variant="display" accessibilityRole="header" style={styles.title}>
+            Delete account
+          </AppText>
+        }
+        picture={<Goodbye />}
+      >
+        <AppText variant="row">
+          Every drawing and painting goes with it, and every device is signed out. This can’t be undone.
+        </AppText>
 
-      <View style={styles.fields}>
-        <TextField
-          label="Password"
-          helper="To be sure it’s you"
-          {...form.field('password')}
-          secureTextEntry
-          autoComplete="current-password"
-          textContentType="password"
-          returnKeyType="go"
-          onSubmitEditing={submit}
+        <View style={styles.fields}>
+          <TextField
+            label="Password"
+            helper="To be sure it’s you"
+            {...form.field('password')}
+            secureTextEntry
+            autoComplete="current-password"
+            textContentType="password"
+            returnKeyType="go"
+            onSubmitEditing={submit}
+          />
+          {failure && <ErrorNote message={failure} />}
+        </View>
+
+        <Button
+          size="lg"
+          variant="destructive"
+          label="Delete account"
+          onPress={submit}
+          loading={busy}
+          style={styles.submit}
         />
-        {failure && <ErrorNote message={failure} />}
-      </View>
-
-      <Button
-        size="lg"
-        variant="destructive"
-        label="Delete account"
-        onPress={submit}
-        loading={busy}
-        style={styles.submit}
-      />
+      </SideBySide>
     </Screen>
   );
 }
 
 // Some of what goes with the account
 function Goodbye() {
-  const room = useRoom();
+  const room = useRoomBeside();
   const at = (left: number, top: number) => ({ position: 'absolute' as const, left: left * room, top: top * room });
 
   return (
