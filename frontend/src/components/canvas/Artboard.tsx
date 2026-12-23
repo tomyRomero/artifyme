@@ -83,6 +83,12 @@ export function Artboard({ strokes, pen, grid = false, onStroke, onUndo, onResiz
     const toArtboard = ({ x, y }: Point): Point => ({ x: x * latest.current.scale, y: y * latest.current.scale });
     const show = (current: Recording | null) => setLive(current && recorded(current, current.finger));
 
+    const start = (position: Point) => {
+      const finger = toArtboard(position);
+      recording.current = { ...latest.current.pen, points: [finger], finger, moved: false };
+      show(recording.current);
+    };
+
     const moveTo = (position: Point) => {
       const current = recording.current;
       if (!current) {
@@ -126,6 +132,10 @@ export function Artboard({ strokes, pen, grid = false, onStroke, onUndo, onResiz
         } else if (recording.current?.moved) {
           // A palm or a stray finger: the stroke goes on, and lifting both isn't an undo
           undoBlocked.current = true;
+        } else if (undoBlocked.current && !recording.current) {
+          // The palm still rests there after the last stroke
+          drawingTouch.current = event.changedTouches[0].id;
+          start(event.changedTouches[0]);
         } else {
           recording.current = null;
           show(null);
@@ -135,9 +145,7 @@ export function Artboard({ strokes, pen, grid = false, onStroke, onUndo, onResiz
         if (secondFinger.current || latest.current.scale === 0) {
           return;
         }
-        const finger = toArtboard(event);
-        recording.current = { ...latest.current.pen, points: [finger], finger, moved: false };
-        show(recording.current);
+        start(event);
       })
       .onUpdate((event) => {
         // With more fingers down, this is the point between them

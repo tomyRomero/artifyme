@@ -226,6 +226,26 @@ describe('the canvas', () => {
       expect(drawn().map((stroke) => stroke.path)).toEqual([['M20,20', 'Q90,20 105,20', 'L120,20']]);
     });
 
+    it('draws again with a new finger while the second one still rests', async () => {
+      const finger = await startStroke();
+
+      await act(async () => {
+        finger.onTouchesUp(touches([palm], [touch(1, 60, 10)]));
+        finger.onTouchesDown(touches([palm, touch(3, 10, 50)], [touch(3, 10, 50)]));
+        finger.onUpdate({ x: 105, y: 175, numberOfPointers: 2 });
+        finger.onTouchesMove(touches([palm, touch(3, 60, 50)], [touch(3, 60, 50)]));
+        finger.onTouchesUp(touches([palm], [touch(3, 60, 50)]));
+        finger.onTouchesUp(touches([], [palm]));
+        finger.onFinalize({});
+      });
+      await twoFingerTap();
+
+      expect(drawn().map((stroke) => stroke.path)).toEqual([
+        ['M20,20', 'Q90,20 105,20', 'L120,20'],
+        ['M20,100', 'Q90,100 105,100', 'L120,100'],
+      ]);
+    });
+
     it('undoes with the next two-finger tap, whose fingers iOS reports in one event', async () => {
       const finger = await startStroke();
       await act(async () => {
