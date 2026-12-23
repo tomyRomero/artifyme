@@ -278,15 +278,19 @@ public class GenerationProcessor
         generation.TotalSteps = job.TotalSteps;
         generation.Finish(GenerationStatus.Succeeded, null, now);
 
-        var saved = false;
+        bool saved;
         try
         {
             saved = await _generations.TrySaveAsync(generation, created);
         }
         catch (DbUpdateException e)
         {
-            // The service still has the result; the next check tries again
             _logger.LogError(e, "Couldn't save the artwork of generation {GenerationId}", generation.Id);
+            await _imageStorage.DeleteQuietlyAsync(uploaded, _logger);
+            // The service still has the result for the next attempt
+            if (await _generations.FindByIdAsync(generation.Id) is { IsActive: true } stored)
+                await RetryLaterAsync(stored);
+            return;
         }
         // Also not saved when it was cancelled, or finished by another worker, during the upload
         if (!saved)

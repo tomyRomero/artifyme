@@ -47,19 +47,26 @@ public class ImageCleanupTests : IClassFixture<ApiFactory>
 
     [Theory]
     [MemberData(nameof(FailedSaves), DisableDiscoveryEnumeration = true)]
-    public async Task Images_whose_artwork_cannot_be_saved_are_removed_and_the_next_try_saves_it(Exception error, int times)
+    public async Task Images_whose_artwork_cannot_be_saved_are_removed_and_a_later_try_saves_it(Exception error, int times)
     {
         var client = await _factory.CreateSignedInClientAsync($"cleanup.finish.{times}@example.com");
         var id = await client.StartGenerationAsync();
         await _factory.ProcessGenerationsAsync();
         _factory.Inference.Succeed(Guid.Parse(id));
         var before = _factory.R2.Keys.Count;
+        _factory.Clock.Stop();
         using var api = _factory.With(new CommandFault("INSERT INTO \"Artworks\"", error, times: times));
         var worker = api.Services.GetRequiredService<GenerationWorker>();
 
         await worker.RunOnceAsync();
         Assert.Equal(before, _factory.R2.Keys.Count);
 
+        // Not at once
+        await worker.RunOnceAsync();
+        Assert.Equal(before, _factory.R2.Keys.Count);
+
+        _factory.Clock.Advance(TimeSpan.FromSeconds(2));
+        await worker.RunOnceAsync();
         await worker.RunOnceAsync();
         // The image, its thumbnail and its outline
         Assert.Equal(before + 3, _factory.R2.Keys.Count);
