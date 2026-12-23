@@ -441,6 +441,22 @@ describe('signing out', () => {
     expect(storedValue('drawing-draft')).toBeUndefined();
   });
 
+  it("keeps the drawing when it can't tell who signed in, and still clears it on signing out", async () => {
+    const { result } = await drawBoth();
+    await act(async () => session.expire(session.tokens()!.refresh));
+
+    await act(async () => session.save({ ...fakeTokens('session-2'), accessToken: 'unreadable' }));
+    expect(result.current.fresh.paths).toEqual([stroke('#000000')]);
+    await act(async () => session.expire(session.tokens()!.refresh));
+    await act(async () => session.save(fakeTokens('session-3')));
+    expect(result.current.fresh.paths).toEqual([stroke('#000000')]);
+
+    await act(async () => session.expire(session.tokens()!.refresh));
+    await act(async () => session.save({ ...fakeTokens('session-4'), accessToken: 'unreadable' }));
+    await act(async () => session.signOut());
+    expect(result.current.fresh.paths).toEqual([]);
+  });
+
   it('keeps what a guest drew for whoever signs in, also after a session with nothing drawn', async () => {
     const { result } = await renderDrawings();
     await act(async () => session.expire(session.tokens()!.refresh));

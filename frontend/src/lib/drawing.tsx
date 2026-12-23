@@ -292,7 +292,9 @@ export function DrawingProvider({ children }: { children: ReactNode }) {
     if (owner.current === next || (expired && !Object.values(drawings).every(isBlank))) {
       return;
     }
-    if (owner.current !== null && !expired) {
+    // Empty when the token couldn't be read, which doesn't make it someone else
+    const unknown = next === '' || (next !== null && owner.current === '');
+    if (owner.current !== null && !expired && !unknown) {
       dispatch({ type: 'reset' });
       writeStored(DRAFT, null);
       // An open studio still has what was sent

@@ -31,7 +31,7 @@ const BIOMETRIC: SecureStore.SecureStoreOptions = { requireAuthentication: true 
 function userOf(accessToken: string | null): string {
   try {
     const payload = accessToken!.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-    return String(JSON.parse(atob(payload)).sub);
+    return String(JSON.parse(atob(payload)).sub ?? '');
   } catch {
     return '';
   }
