@@ -225,6 +225,20 @@ describe('the canvas', () => {
 
       expect(drawn().map((stroke) => stroke.path)).toEqual([['M20,20', 'Q90,20 105,20', 'L120,20']]);
     });
+
+    it('undoes with the next two-finger tap, whose fingers iOS reports in one event', async () => {
+      const finger = await startStroke();
+      await act(async () => {
+        finger.onTouchesUp(touches([], [touch(1, 60, 10), palm]));
+        finger.onFinalize({});
+      });
+      expect(drawn()).toHaveLength(1);
+
+      await act(async () => finger.onTouchesDown(touches([touch(1, 40, 40), touch(2, 80, 40)])));
+      await twoFingerTap();
+
+      expect(drawn()).toEqual([]);
+    });
   });
 
   it('tells screen readers what the canvas is and how much is on it', async () => {

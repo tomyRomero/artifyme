@@ -116,10 +116,13 @@ export function Artboard({ strokes, pen, grid = false, onStroke, onUndo, onResiz
       .minDistance(0)
       .runOnJS(true)
       .onTouchesDown((event) => {
+        // iOS reports fingers that land together in one event
+        if (event.changedTouches.length === event.numberOfTouches) {
+          undoBlocked.current = false;
+        }
         secondFinger.current = event.numberOfTouches > 1;
         if (!secondFinger.current) {
           drawingTouch.current = event.changedTouches[0].id;
-          undoBlocked.current = false;
         } else if (recording.current?.moved) {
           // A palm or a stray finger: the stroke goes on, and lifting both isn't an undo
           undoBlocked.current = true;
