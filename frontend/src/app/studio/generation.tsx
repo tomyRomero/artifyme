@@ -30,6 +30,7 @@ import { useHaptics } from '@/lib/haptics';
 import { useNotificationSupport, useTurnOnNotifications } from '@/lib/notifications';
 import { usePreferences } from '@/lib/preferences';
 import { stageOf, stageProgress, stageText, type Problem, type Stage } from '@/lib/generation-stage';
+import { useSession } from '@/lib/session';
 import { useCloseStudio, useStudio } from '@/lib/studio';
 import { paint } from '@/theme/colors';
 import { gutter, minTouchTarget } from '@/theme/tokens';
@@ -40,7 +41,8 @@ export default function GenerationScreen() {
   const insets = useSafeAreaInsets();
   const close = useCloseStudio();
   const [stopFailed, setStopFailed] = useState(false);
-  const stage = stageOf(flow.generation, studio.startError);
+  const signedIn = useSession().status === 'signedIn';
+  const stage = stageOf(flow.generation, studio.startError, signedIn);
   const artwork = useGenerationArtwork(flow.generation);
   const failed = stage.kind === 'failed';
   const beside = useBeside();

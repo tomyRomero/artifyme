@@ -347,7 +347,7 @@ describe('when something goes wrong', () => {
     expect(studio().drawing.paths).toEqual([line('#FF0000')]);
   });
 
-  it('asks to sign in again when the session has ended', async () => {
+  it('asks to sign in again when the session has ended, then sends the sketch', async () => {
     api.refuseStart = fakeResponse(401);
 
     await send();
@@ -355,5 +355,13 @@ describe('when something goes wrong', () => {
     expect(await screen.findByText('Please sign in again')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
     expect(router.push).toHaveBeenCalledWith('/login');
+
+    await act(async () => session.save(fakeTokens('session-2')));
+
+    expect(screen.getByText('You’re signed in again')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(api.started).toHaveLength(1));
+    expect(api.started[0]).toMatchObject({ title: 'Comfy couch', paths: [line('#FF0000')] });
   });
 });

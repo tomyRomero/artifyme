@@ -20,9 +20,9 @@ export interface Problem {
   reword?: boolean;
 }
 
-export function stageOf(generation: Generation | null, startError: unknown): Stage {
+export function stageOf(generation: Generation | null, startError: unknown, signedIn = false): Stage {
   if (startError) {
-    return { kind: 'failed', problem: startProblem(startError) };
+    return { kind: 'failed', problem: startProblem(startError, signedIn) };
   }
   if (generation === null) {
     return { kind: 'sending' };
@@ -71,11 +71,19 @@ export function stageProgress(stage: Stage): number {
   }
 }
 
-export function startProblem(error: unknown): Problem {
+export function startProblem(error: unknown, signedIn = false): Problem {
   if (!(error instanceof ApiError)) {
     return somethingWrong;
   }
   if (error.status === 401 || error.sessionEnded) {
+    if (signedIn) {
+      return {
+        picture: 'sketch',
+        title: 'You’re signed in again',
+        message: 'Your sketch is still here.',
+        action: 'retry',
+      };
+    }
     return {
       picture: 'sketch',
       title: 'Please sign in again',
