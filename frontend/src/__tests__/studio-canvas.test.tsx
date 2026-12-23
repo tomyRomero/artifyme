@@ -593,6 +593,19 @@ describe('leaving the canvas', () => {
     expect(goBack).toHaveBeenCalled();
   });
 
+  it('asks before discarding changed words', async () => {
+    await session.save(fakeTokens());
+    api.artwork = couch;
+    const confirm = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    await renderCanvas('a1');
+    await act(async () => studio().setWords({ ...studio().words, title: 'Red couch' }));
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+
+    expect(goBack).not.toHaveBeenCalled();
+    expect(confirm.mock.calls[0][0]).toBe('Discard your changes?');
+  });
+
   it("asks before Android's back button discards them too", async () => {
     jest.replaceProperty(Platform, 'OS', 'android');
     const listen = jest.spyOn(BackHandler, 'addEventListener');

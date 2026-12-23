@@ -123,7 +123,7 @@ describe('in a browser', () => {
     const discard = jest.fn();
     const keep = jest.fn();
     const ask = () =>
-      showAlert('Discard your changes?', 'The artwork keeps the drawing it has.', [
+      showAlert('Discard your changes?', 'The artwork keeps the drawing and the words it has.', [
         { text: 'Keep editing', style: 'cancel', onPress: keep },
         { text: 'Discard', style: 'destructive', onPress: discard },
       ]);
@@ -131,7 +131,9 @@ describe('in a browser', () => {
 
     confirm.mockReturnValue(false);
     ask();
-    expect(confirm).toHaveBeenCalledWith('Discard your changes?\n\nThe artwork keeps the drawing it has.');
+    expect(confirm).toHaveBeenCalledWith(
+      'Discard your changes?\n\nThe artwork keeps the drawing and the words it has.',
+    );
     expect(keep).toHaveBeenCalledTimes(1);
     expect(discard).not.toHaveBeenCalled();
 

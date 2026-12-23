@@ -38,6 +38,7 @@ interface Entry {
   paths: Stroke[];
   words: Words;
   original: Stroke[];
+  originalWords: Words;
   done: Operation[];
   undone: Operation[];
   // What is being painted
@@ -50,7 +51,7 @@ interface Entry {
 
 type Action =
   | { type: 'start'; id: string; paths: Stroke[]; words: Words }
-  | { type: 'restore'; id: string; paths: Stroke[] }
+  | { type: 'restore'; id: string; paths: Stroke[]; words: Words }
   | { type: 'draw'; id: string; stroke: Stroke }
   | { type: 'undo'; id: string }
   | { type: 'redo'; id: string }
@@ -70,6 +71,7 @@ const BLANK: Entry = {
   paths: NO_STROKES,
   words: NO_WORDS,
   original: NO_STROKES,
+  originalWords: NO_WORDS,
   done: NO_OPERATIONS,
   undone: NO_OPERATIONS,
   sent: null,
@@ -110,10 +112,18 @@ function drawingsReducer(drawings: Record<string, Entry>, action: Action): Recor
         ? update({ left: false, failed: null })
         : {
             ...drawings,
-            [action.id]: { ...BLANK, paths: action.paths, words: action.words, original: action.paths },
+            [action.id]: {
+              ...BLANK,
+              paths: action.paths,
+              words: action.words,
+              original: action.paths,
+              originalWords: action.words,
+            },
           };
     case 'restore':
-      return entry.paths.length > 0 ? drawings : { ...drawings, [action.id]: { ...BLANK, paths: action.paths } };
+      return entry.paths.length > 0
+        ? drawings
+        : { ...drawings, [action.id]: { ...BLANK, paths: action.paths, words: action.words } };
     case 'draw':
       return action.stroke.path.length === 0 ? drawings : perform({ type: 'stroke', stroke: action.stroke });
     case 'clear':
@@ -152,14 +162,15 @@ function drawingsReducer(drawings: Record<string, Entry>, action: Action): Recor
       if (action.id !== NEW_DRAWING && entry.left) {
         return remove();
       }
-      if (!sameStrokes(paths, sent.paths)) {
-        return update({ original: sent.paths, sent: null });
+      const painted = { original: sent.paths, originalWords: sent.words, sent: null };
+      if (isUnsaved(entry)) {
+        return update(painted);
       }
       // A new drawing starts over, and an edit continues from what was painted
       if (action.id === NEW_DRAWING) {
         return perform({ type: 'clear', cleared: sent.paths }, { words: NO_WORDS, original: NO_STROKES, sent: null });
       }
-      return { ...drawings, [action.id]: { ...BLANK, paths: sent.paths, words, original: sent.paths } };
+      return { ...drawings, [action.id]: { ...BLANK, ...painted, paths, words } };
     }
     case 'failed':
       return entry.sent ? update({ sent: null, failed: entry.left ? action.error : null }) : drawings;
@@ -201,6 +212,35 @@ function sameStrokes(a: Stroke[], b: Stroke[]): boolean {
   return a.length === b.length && a.every((stroke, index) => stroke === b[index]);
 }
 
+function sameWords(a: Words, b: Words): boolean {
+  return a.description.trim() === b.description.trim() && a.title.trim() === b.title.trim() && a.style === b.style;
+}
+
+// Neither on the server nor on its way there
+function isUnsaved({ paths, words, sent, original, originalWords }: Entry): boolean {
+  return !sameStrokes(paths, sent?.paths ?? original) || !sameWords(words, sent?.words ?? originalWords);
+}
+
+interface Draft {
+  paths: Stroke[];
+  words: Words;
+}
+
+function isWords(value: unknown): value is Words {
+  const words = value as Partial<Words> | null | undefined;
+  return (
+    typeof words?.description === 'string' &&
+    typeof words.title === 'string' &&
+    (words.style === null || typeof words.style === 'string')
+  );
+}
+
+// Earlier versions kept the strokes alone
+function readDraft(value: unknown): Draft | null {
+  const { paths, words } = Array.isArray(value) ? { paths: value } : ((value ?? {}) as Partial<Draft>);
+  return isStrokes(paths) && paths.length > 0 ? { paths, words: isWords(words) ? words : NO_WORDS } : null;
+}
+
 interface Drawings {
   drawings: Record<string, Entry>;
   loaded: boolean;
@@ -218,9 +258,10 @@ export function DrawingProvider({ children }: { children: ReactNode }) {
   const value = useMemo(() => ({ drawings, loaded, dispatch }), [drawings, loaded]);
 
   useEffect(() => {
-    readStored(DRAFT).then((draft) => {
-      if (isStrokes(draft) && draft.length > 0) {
-        dispatch({ type: 'restore', id: NEW_DRAWING, paths: draft });
+    readStored(DRAFT).then((stored) => {
+      const draft = readDraft(stored);
+      if (draft) {
+        dispatch({ type: 'restore', id: NEW_DRAWING, ...draft });
       }
       setLoaded(true);
     });
@@ -228,8 +269,9 @@ export function DrawingProvider({ children }: { children: ReactNode }) {
 
   useSentDrawing(drawings, dispatch);
 
-  const newPaths = drawings[NEW_DRAWING]?.paths ?? NO_STROKES;
-  useStoredLater(DRAFT, newPaths.length > 0 ? newPaths : null, loaded);
+  const { paths, words } = drawings[NEW_DRAWING] ?? BLANK;
+  const draft = useMemo(() => (paths.length > 0 ? { paths, words } : null), [paths, words]);
+  useStoredLater(DRAFT, draft, loaded);
 
   // Signing out clears the drawings. A session that ended by itself keeps them for signing back in.
   const current = useSession();
@@ -269,8 +311,10 @@ export interface Drawing {
   sent: Stroke[] | null;
   // Once the draft has been read
   loaded: boolean;
+  // Whether the strokes differ from the artwork's
   changed: boolean;
-  changedSinceSent: boolean;
+  // Whether strokes or words would be lost
+  unsaved: boolean;
   canUndo: boolean;
   canRedo: boolean;
   draw: (stroke: Stroke) => void;
@@ -320,7 +364,7 @@ export function useDrawing(id: string = NEW_DRAWING): Drawing {
     sent: entry.sent?.paths ?? null,
     loaded,
     changed: !sameStrokes(entry.paths, entry.original),
-    changedSinceSent: !sameStrokes(entry.paths, entry.sent?.paths ?? entry.original),
+    unsaved: isUnsaved(entry),
     canUndo: entry.done.length > 0,
     canRedo: entry.undone.length > 0,
     ...actions,
@@ -350,8 +394,8 @@ export function useUnpainted(): Unpainted | null {
   return null;
 }
 
-// Whether a drawing would be gone after signing out. What is being painted won't.
+// Whether signing out would lose a drawing
 export function useUnfinished(): boolean {
   const { drawings } = useDrawings();
-  return Object.values(drawings).some(({ paths, sent, original }) => !sameStrokes(paths, sent?.paths ?? original));
+  return Object.values(drawings).some(isUnsaved);
 }

@@ -169,20 +169,25 @@ export function useStartAtCanvas(): void {
   }, [settled]);
 }
 
+export function useLeaveStudio(): () => void {
+  const navigation = useNavigation();
+  return () => navigation.getParent()?.goBack();
+}
+
 // Asks first when a change would be lost. Leaves for `next`, or back to where the studio was opened.
 export function useCloseStudio(next?: () => void): () => void {
-  const navigation = useNavigation();
-  const { artwork, drawing, painting } = useStudio();
-  const close = next ?? (() => navigation.getParent()?.goBack());
-  // A new drawing is kept as a draft, and what is being painted will be the artwork's drawing
-  const unsaved = artwork !== null && (painting ? drawing.changedSinceSent : drawing.changed);
+  const { artwork, drawing } = useStudio();
+  const leave = useLeaveStudio();
+  const close = next ?? leave;
+  // A new drawing is kept as a draft
+  const unsaved = artwork !== null && drawing.unsaved;
 
   return () => {
     if (!unsaved) {
       close();
       return;
     }
-    showAlert('Discard your changes?', 'The artwork keeps the drawing it has.', [
+    showAlert('Discard your changes?', 'The artwork keeps the drawing and the words it has.', [
       { text: 'Keep editing', style: 'cancel' },
       { text: 'Discard', style: 'destructive', onPress: close },
     ]);

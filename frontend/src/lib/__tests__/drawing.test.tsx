@@ -166,7 +166,7 @@ describe('a drawing that is being painted', () => {
     const { result } = await renderDrawings();
     await act(async () => result.current.fresh.draw(stroke('#000000')));
 
-    await act(async () => result.current.fresh.send(result.current.fresh.paths, WORDS));
+    await act(async () => result.current.fresh.send(result.current.fresh.paths, result.current.fresh.words));
     expect(result.current.fresh.paths).toHaveLength(1);
     await paint(() => result.current.fresh);
 
@@ -176,7 +176,7 @@ describe('a drawing that is being painted', () => {
   it('brings the painted sketch back with undo, beneath a line that was being drawn as it finished', async () => {
     const { result } = await renderDrawings();
     await act(async () => result.current.fresh.draw(stroke('#000000')));
-    await act(async () => result.current.fresh.send(result.current.fresh.paths, WORDS));
+    await act(async () => result.current.fresh.send(result.current.fresh.paths, result.current.fresh.words));
     await paint(() => result.current.fresh);
     await act(async () => result.current.fresh.draw(stroke('#FF0000')));
 
@@ -191,7 +191,7 @@ describe('a drawing that is being painted', () => {
   it('keeps everything when more was drawn in the meantime, with its undo steps', async () => {
     const { result } = await renderDrawings();
     await act(async () => result.current.fresh.draw(stroke('#000000')));
-    await act(async () => result.current.fresh.send(result.current.fresh.paths, WORDS));
+    await act(async () => result.current.fresh.send(result.current.fresh.paths, result.current.fresh.words));
 
     await act(async () => result.current.fresh.draw(stroke('#FF0000')));
     await paint(() => result.current.fresh);
@@ -214,13 +214,13 @@ describe('a drawing that is being painted', () => {
     const { result } = await renderDrawings();
     await act(async () => result.current.edit.start([stroke('#000000')]));
     await act(async () => result.current.edit.draw(stroke('#FF0000')));
-    await act(async () => result.current.edit.send(result.current.edit.paths, WORDS));
+    await act(async () => result.current.edit.send(result.current.edit.paths, result.current.edit.words));
 
     await paint(() => result.current.edit);
     expect(result.current.edit.paths).toHaveLength(2);
     expect(result.current.edit.changed).toBe(false);
 
-    await act(async () => result.current.edit.send(result.current.edit.paths, WORDS));
+    await act(async () => result.current.edit.send(result.current.edit.paths, result.current.edit.words));
     await act(async () => result.current.edit.draw(stroke('#0000FF')));
     await paint(() => result.current.edit);
     expect(result.current.edit.paths).toHaveLength(3);
@@ -254,11 +254,35 @@ describe('the draft of a new drawing', () => {
     expect(storedValue(DRAFT)).toBeUndefined();
 
     await act(async () => jest.advanceTimersByTime(1000));
-    expect(storedValue(DRAFT)).toEqual([stroke('#000000')]);
+    expect(storedValue(DRAFT)).toMatchObject({ paths: [stroke('#000000')] });
+  });
+
+  it('comes back with its words when the app opens again', async () => {
+    const first = await renderWithDraft();
+    await act(async () => {
+      first.result.current.fresh.draw(stroke('#000000'));
+      first.result.current.fresh.describe(WORDS);
+    });
+    await act(async () => jest.advanceTimersByTime(1000));
+    await first.unmount();
+
+    const { result } = await renderWithDraft();
+
+    expect(result.current.fresh.paths).toEqual([stroke('#000000')]);
+    expect(result.current.fresh.words).toEqual(WORDS);
+  });
+
+  it('comes back without words from a version that kept only the strokes', async () => {
+    store(DRAFT, [stroke('#FF0000')]);
+
+    const { result } = await renderWithDraft();
+
+    expect(result.current.fresh.paths).toEqual([stroke('#FF0000')]);
+    expect(result.current.fresh.words).toEqual({ description: '', title: '', style: null });
   });
 
   it('comes back when the app opens again, without its undo steps', async () => {
-    store(DRAFT, [stroke('#FF0000')]);
+    store(DRAFT, { paths: [stroke('#FF0000')], words: WORDS });
 
     const { result } = await renderWithDraft();
 
@@ -285,7 +309,7 @@ describe('the draft of a new drawing', () => {
     await act(async () => result.current.fresh.draw(stroke('#000000')));
     await act(async () => (onChange as (state: AppStateStatus) => void)('background'));
 
-    expect(storedValue(DRAFT)).toEqual([stroke('#000000')]);
+    expect(storedValue(DRAFT)).toMatchObject({ paths: [stroke('#000000')] });
   });
 
   it("is ignored when it can't be read, or isn't a drawing", async () => {
@@ -326,6 +350,24 @@ describe('the draft of a new drawing', () => {
   });
 });
 
+describe('what is unsaved', () => {
+  it('is a line or a word that differs, not a space, nor what was sent', async () => {
+    const { result } = await renderDrawings();
+    const edit = () => result.current.edit;
+    await act(async () => edit().start([stroke('#000000')], WORDS));
+    await act(async () => edit().describe({ ...WORDS, description: 'a comfy couch ' }));
+    expect(edit().unsaved).toBe(false);
+
+    await act(async () => edit().describe({ ...WORDS, title: 'Red couch' }));
+    expect(edit().unsaved).toBe(true);
+
+    await act(async () => edit().send(edit().paths, edit().words));
+    expect(edit().unsaved).toBe(false);
+    await act(async () => edit().draw(stroke('#FF0000')));
+    expect(edit().unsaved).toBe(true);
+  });
+});
+
 describe('signing out', () => {
   beforeEach(async () => {
     jest.useFakeTimers();
@@ -345,7 +387,7 @@ describe('signing out', () => {
       rendered.result.current.edit.draw(stroke('#00FF00'));
     });
     await act(async () => jest.advanceTimersByTime(1000));
-    expect(storedValue('drawing-draft')).toEqual([stroke('#000000')]);
+    expect(storedValue('drawing-draft')).toMatchObject({ paths: [stroke('#000000')] });
     return rendered;
   }
 
@@ -366,6 +408,6 @@ describe('signing out', () => {
     await act(async () => session.expire(session.tokens()!.refresh));
 
     expect(result.current.fresh.paths).toEqual([stroke('#000000')]);
-    expect(storedValue('drawing-draft')).toEqual([stroke('#000000')]);
+    expect(storedValue('drawing-draft')).toMatchObject({ paths: [stroke('#000000')] });
   });
 });

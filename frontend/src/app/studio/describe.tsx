@@ -14,7 +14,7 @@ import { useStyles } from '@/hooks/use-styles';
 import { errorMessage } from '@/lib/alerts';
 import { type Words } from '@/lib/drawing';
 import { useSession } from '@/lib/session';
-import { useCloseStudio, useStudio } from '@/lib/studio';
+import { useLeaveStudio, useStudio } from '@/lib/studio';
 import { suggestTitle, TITLE_MAX_LENGTH } from '@/lib/title';
 import { artworkWords } from '@/lib/validation';
 import { radii } from '@/theme/tokens';
@@ -25,7 +25,7 @@ const SMALL_PHONE = { width: 360, height: 640 };
 export default function DescribeScreen() {
   const studio = useStudio();
   const { drawing, words, artwork } = studio;
-  const close = useCloseStudio();
+  const leave = useLeaveStudio();
   const queryClient = useQueryClient();
   const signedIn = useSession().status === 'signedIn';
 
@@ -81,7 +81,7 @@ export default function DescribeScreen() {
       try {
         await updateArtwork(artwork.id, { title: words.title.trim(), description: words.description.trim() });
         await queryClient.invalidateQueries({ queryKey: artworkKeys.all });
-        close();
+        leave();
       } catch (error) {
         setFailure(errorMessage(error));
       } finally {
