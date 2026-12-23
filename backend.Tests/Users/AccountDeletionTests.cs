@@ -118,7 +118,8 @@ public class AccountDeletionTests : IClassFixture<ApiFactory>
         var userId = await UserIdAsync(client);
         using var scope = _factory.Services.CreateScope();
         var generations = scope.ServiceProvider.GetRequiredService<IGenerationRepository>();
-        var generation = new Generation { UserId = userId, Title = "Couch", Prompt = "couch", SketchImage = "couch.png" };
+        var generation = new Generation
+        { UserId = userId, Title = "Couch", Prompt = "couch", SketchImage = "couch.png", CreatedAt = DateTime.UtcNow };
         Assert.True(await generations.TryInsertAsync(generation));
 
         (await client.DeleteAsJsonAsync(DeleteAccount, new { password = Password })).EnsureSuccessStatusCode();
