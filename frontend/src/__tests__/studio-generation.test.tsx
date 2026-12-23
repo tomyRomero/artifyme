@@ -1,6 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import React from 'react';
 import { AccessibilityInfo } from 'react-native';
+import { focusManager } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import * as Haptics from 'expo-haptics';
@@ -182,6 +183,48 @@ describe('the artwork made', () => {
     await finish();
 
     expect(studio().drawing.paths).toEqual([]);
+  });
+
+  it('stays on screen while it is fetched again', async () => {
+    await send();
+    await finish();
+
+    let release = () => {};
+    api.artworkHeld = new Promise((resolve) => (release = resolve));
+    api.fetch.mockClear();
+    await act(async () => {
+      focusManager.setFocused(false);
+      focusManager.setFocused(true);
+    });
+    await act(async () => jest.advanceTimersByTime(100));
+    expect(api.fetch.mock.calls.map(([url]) => url)).toContain('https://api.test/api/v1/artworks/a1');
+
+    expect(screen.getByText('Saved to your gallery')).toBeTruthy();
+    release();
+    focusManager.setFocused(undefined);
+  });
+
+  it("says when it can't be loaded, and tries again", async () => {
+    await send();
+    api.artworkFailure = new TypeError('Network request failed');
+    api.artwork = couch;
+    api.generation = generation({ status: 'succeeded', position: null, step: 25, artworkId: 'a1' });
+
+    await waitFor(
+      () => expect(screen.getByText("Your artwork is saved, but it can't be shown yet")).toBeTruthy(),
+      nextPoll,
+    );
+    api.artworkFailure = null;
+    await fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
+
+    expect(await screen.findByText('Saved to your gallery')).toBeTruthy();
+  });
+
+  it('says when it was deleted before it could be shown', async () => {
+    await send();
+    api.generation = generation({ status: 'succeeded', position: null, step: 25, artworkId: 'a1' });
+
+    await waitFor(() => expect(screen.getByText("This artwork isn't here")).toBeTruthy(), nextPoll);
   });
 
   it('gets a new image from the same sketch and words when tried again', async () => {

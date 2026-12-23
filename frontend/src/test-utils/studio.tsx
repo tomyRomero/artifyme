@@ -95,6 +95,10 @@ export function fakeStudioApi() {
       return fakeResponse(204);
     }
     if (pathname.startsWith('/api/v1/artworks/')) {
+      await api.artworkHeld;
+      if (api.artworkFailure) {
+        throw api.artworkFailure;
+      }
       return api.artwork ? fakeResponse(200, api.artwork) : fakeResponse(404);
     }
     throw new Error(`The studio sent an unexpected ${method} ${pathname}`);

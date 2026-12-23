@@ -7,8 +7,9 @@ import type { ArtworkDetails, Generation } from '@/api/types';
 import { CompareSlider } from '@/components/artwork/CompareSlider';
 import { Reveal } from '@/components/artwork/Reveal';
 import { Sketch } from '@/components/canvas/Sketch';
-import { AppText, Banner, Button, Icon, IconButton, ProgressBar, Screen } from '@/components/ui';
-import { useArtwork } from '@/hooks/use-artworks';
+import { LoadError } from '@/components/shared/LoadError';
+import { AppText, Banner, Button, EmptyState, Icon, IconButton, ProgressBar, Screen } from '@/components/ui';
+import { useGenerationArtwork } from '@/hooks/use-generation-flow';
 import { alertError } from '@/lib/alerts';
 import { useHaptics } from '@/lib/haptics';
 import { useNotificationSupport, useTurnOnNotifications } from '@/lib/notifications';
@@ -24,9 +25,7 @@ export default function GenerationScreen() {
   const studio = useStudio();
   const close = useCloseStudio();
   const stage = stageOf(studio.flow.generation, studio.startError);
-  const made = useArtwork(stage.kind === 'done' ? stage.artworkId : null);
-  // A redrawn artwork is refetched; until then the cached one has the old image
-  const artwork = made.data && !made.isFetching ? made.data : null;
+  const artwork = useGenerationArtwork(studio.flow.generation);
 
   const leave = useEffectEvent(() => {
     studio.flow.reset();
@@ -38,7 +37,7 @@ export default function GenerationScreen() {
     }
   }, [stage.kind]);
 
-  useMilestones(stage, artwork !== null);
+  useMilestones(stage, Boolean(artwork.data));
 
   return (
     <Screen
@@ -50,8 +49,20 @@ export default function GenerationScreen() {
         </View>
       }
     >
-      {artwork ? (
-        <Result artwork={artwork} />
+      {artwork.data ? (
+        <Result artwork={artwork.data} />
+      ) : artwork.data === null ? (
+        <EmptyState
+          title="This artwork isn't here"
+          body="It was deleted after it was painted."
+          action={{ label: 'Close', onPress: close }}
+        />
+      ) : artwork.isError ? (
+        <LoadError
+          title="Your artwork is saved, but it can't be shown yet"
+          error={artwork.error}
+          onRetry={() => artwork.refetch()}
+        />
       ) : stage.kind === 'failed' ? (
         <ProblemCard problem={stage.problem} />
       ) : (

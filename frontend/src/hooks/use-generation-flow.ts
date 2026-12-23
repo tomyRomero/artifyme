@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { getArtwork } from '@/api/artworks';
 import { cancelGeneration, getActiveGeneration, getGeneration, isInProgress, startGeneration } from '@/api/generations';
 import type { Generation, GenerationRequest } from '@/api/types';
 import { useSession } from '@/lib/session';
@@ -11,6 +12,7 @@ const ACTIVE_POLL_INTERVAL_MS = 2000;
 export const generationKeys = {
   active: ['generations', 'active'] as const,
   detail: (id: string) => ['generations', 'detail', id] as const,
+  artwork: (id: string) => ['generations', 'artwork', id] as const,
 };
 
 export interface GenerationFlow {
@@ -87,6 +89,17 @@ export function useGenerationFlow(artworkId?: string): GenerationFlow {
       cancelling.reset();
     },
   };
+}
+
+// Kept by generation, since a redrawn artwork's own cache still has its old image
+export function useGenerationArtwork(generation: Generation | null) {
+  const signedIn = useSession().status === 'signedIn';
+  const artworkId = generation?.status === 'succeeded' ? generation.artworkId : null;
+  return useQuery({
+    queryKey: generationKeys.artwork(generation?.id ?? ''),
+    queryFn: ({ signal }) => getArtwork(artworkId!, signal),
+    enabled: signedIn && artworkId !== null,
+  });
 }
 
 export function useActiveGeneration(): Generation | null {
