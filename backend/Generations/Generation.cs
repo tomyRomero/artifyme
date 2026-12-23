@@ -39,7 +39,7 @@ public class Generation
     [StringLength(255)]
     public string SketchImage { get; set; } = string.Empty;
 
-    // How often it was sent to the image service, and when to try next
+    // How often it was sent to the image service, busy answers aside, and when to try next
     public int Attempts { get; set; }
     public DateTime? RetryAt { get; set; }
 

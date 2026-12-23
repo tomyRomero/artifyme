@@ -83,10 +83,18 @@ public class GenerationProcessor
             await FinishAsync(generation, GenerationStatus.Failed, GenerationError.GenerationFailed);
             return;
         }
+        catch (InferenceBusyException e)
+        {
+            _logger.LogInformation("The image service is busy, so generation {GenerationId} waits", generation.Id);
+            // Its turn will come, however often it has to ask
+            generation.Attempts--;
+            await RetryLaterAsync(generation, e.RetryAfter);
+            return;
+        }
         catch (Exception e) when (e is not OperationCanceledException)
         {
             _logger.LogWarning(e, "Couldn't send generation {GenerationId}", generation.Id);
-            await RetryLaterAsync(generation, (e as InferenceBusyException)?.RetryAfter);
+            await RetryLaterAsync(generation);
             return;
         }
 

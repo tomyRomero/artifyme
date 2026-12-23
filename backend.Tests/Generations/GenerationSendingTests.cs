@@ -79,6 +79,24 @@ public sealed class GenerationSendingTests : IDisposable
     }
 
     [Fact]
+    public async Task A_busy_service_never_uses_up_the_attempts()
+    {
+        var client = await SignedInAsync();
+        var id = await client.StartGenerationAsync();
+
+        for (var answer = 1; answer <= 2 * new GenerationSettings().MaxAttempts; answer++)
+        {
+            Inference.NextSubmitError = new InferenceBusyException(TimeSpan.FromSeconds(30));
+            await WorkAsync(after: TimeSpan.FromMinutes(1));
+            Assert.Equal((answer, "queued"), (Inference.SubmitRequests.Count, await StatusAsync(client, id)));
+        }
+
+        await WorkAsync(after: TimeSpan.FromMinutes(1));
+        await FinishAsync(id);
+        await AssertPaintedOnceAsync(client, id);
+    }
+
+    [Fact]
     public async Task When_the_answer_is_lost_the_same_job_is_found_again()
     {
         var client = await SignedInAsync();
