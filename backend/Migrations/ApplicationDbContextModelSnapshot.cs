@@ -260,11 +260,15 @@ namespace ArtifyMe.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("CreatedAt");
+
                     b.HasIndex("Status");
 
                     b.HasIndex("UserId")
                         .IsUnique()
                         .HasFilter("[Status] IN ('Queued', 'Running')");
+
+                    b.HasIndex("UserId", "CreatedAt");
 
                     b.ToTable("Generations");
                 });

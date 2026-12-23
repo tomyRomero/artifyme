@@ -88,6 +88,10 @@ public class ApplicationDbContext : DbContext
 
             entity.HasIndex(g => g.Status);
 
+            // For the daily limits
+            entity.HasIndex(g => new { g.UserId, g.CreatedAt });
+            entity.HasIndex(g => g.CreatedAt);
+
             entity.OwnsMany(g => g.Paths, p =>
             {
                 p.ToJson("Paths");

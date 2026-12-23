@@ -9,7 +9,11 @@ public interface IGenerationRepository
     Task<Generation?> FindByIdAsync(Guid id);
 
     Task<Generation?> FindActiveAsync(int ownerId);
+
     Task<List<Guid>> ListActiveIdsAsync();
+
+    // When the nth newest was started, of the owner's or of everyone's. Null when there are fewer.
+    Task<DateTime?> FindStartOfNthNewestAsync(int n, int? ownerId = null);
 
     // False when the owner already has a generation in progress
     Task<bool> TryInsertAsync(Generation generation);

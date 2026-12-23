@@ -35,6 +35,12 @@ public class GenerationsController : ControllerBase
             return Problem(statusCode: StatusCodes.Status409Conflict, title: e.Message,
                 extensions: new Dictionary<string, object?> { ["activeGenerationId"] = e.ActiveGenerationId });
         }
+        catch (DailyLimitReachedException e)
+        {
+            Response.Headers.RetryAfter = ((int)Math.Ceiling(e.RetryAfter.TotalSeconds)).ToString();
+            return Problem(statusCode: StatusCodes.Status429TooManyRequests, title: e.Message,
+                extensions: new Dictionary<string, object?> { ["code"] = "daily_limit" });
+        }
     }
 
     [HttpGet("{id:guid}")]

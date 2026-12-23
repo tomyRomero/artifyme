@@ -472,6 +472,7 @@ public class GenerationTests : IClassFixture<ApiFactory>
         public Task<Generation?> FindByIdAsync(Guid id, int ownerId) => inner.FindByIdAsync(id, ownerId);
         public Task<Generation?> FindByIdAsync(Guid id) => inner.FindByIdAsync(id);
         public Task<Generation?> FindActiveAsync(int ownerId) => inner.FindActiveAsync(ownerId);
+        public Task<DateTime?> FindStartOfNthNewestAsync(int n, int? ownerId) => inner.FindStartOfNthNewestAsync(n, ownerId);
         public Task<List<Guid>> ListActiveIdsAsync() => inner.ListActiveIdsAsync();
         public Task<bool> TryInsertAsync(Generation generation) => inner.TryInsertAsync(generation);
 

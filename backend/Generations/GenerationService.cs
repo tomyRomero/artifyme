@@ -2,6 +2,7 @@ using ArtifyMe.Artworks;
 using ArtifyMe.Images;
 using ArtifyMe.Inference;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 
 namespace ArtifyMe.Generations;
 
@@ -14,16 +15,18 @@ public class GenerationService : IGenerationService
     private readonly IImageStorage _imageStorage;
     private readonly IInferenceClient _inference;
     private readonly TimeProvider _time;
+    private readonly GenerationSettings _settings;
     private readonly ILogger<GenerationService> _logger;
 
     public GenerationService(IGenerationRepository generations, IArtworkRepository artworks, IImageStorage imageStorage,
-        IInferenceClient inference, TimeProvider time, ILogger<GenerationService> logger)
+        IInferenceClient inference, TimeProvider time, IOptions<GenerationSettings> settings, ILogger<GenerationService> logger)
     {
         _generations = generations;
         _artworks = artworks;
         _imageStorage = imageStorage;
         _inference = inference;
         _time = time;
+        _settings = settings.Value;
         _logger = logger;
     }
 
@@ -43,6 +46,7 @@ public class GenerationService : IGenerationService
 
         if (await _generations.FindActiveAsync(ownerId) is { } active)
             throw new GenerationInProgressException(active.Id);
+        await EnsureWithinDailyLimitsAsync(ownerId);
 
         var now = Now();
         var generation = new Generation
@@ -109,6 +113,35 @@ public class GenerationService : IGenerationService
                 return await GetAsync(id, ownerId);
         }
     }
+
+    private async Task EnsureWithinDailyLimitsAsync(int ownerId)
+    {
+        if (await WaitForDailyLimitAsync(_settings.DailyLimitPerPerson, ownerId) is { } wait)
+        {
+            throw new DailyLimitReachedException(
+                $"You've had {_settings.DailyLimitPerPerson} paintings in the last 24 hours. You can start another in {InWords(wait)}.", wait);
+        }
+        if (await WaitForDailyLimitAsync(_settings.DailyLimit) is { } waitForAll)
+        {
+            throw new DailyLimitReachedException(
+                $"The studio has no paintings left for today. Try again in {InWords(waitForAll)}.", waitForAll);
+        }
+    }
+
+    // A limit is reached while the generation that many places back is less than a day old
+    private async Task<TimeSpan?> WaitForDailyLimitAsync(int limit, int? ownerId = null)
+    {
+        var oldest = await _generations.FindStartOfNthNewestAsync(limit, ownerId);
+        var wait = oldest + TimeSpan.FromDays(1) - Now();
+        return wait > TimeSpan.Zero ? wait : null;
+    }
+
+    private static string InWords(TimeSpan wait) => wait switch
+    {
+        { TotalMinutes: <= 1 } => "a minute",
+        { TotalMinutes: <= 60 } => $"{Math.Ceiling(wait.TotalMinutes)} minutes",
+        _ => $"{Math.Ceiling(wait.TotalHours)} hours",
+    };
 
     private DateTime Now() => _time.GetUtcNow().UtcDateTime;
 }

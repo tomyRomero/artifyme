@@ -34,6 +34,14 @@ public class GenerationRepository : IGenerationRepository
             .Select(g => g.Id)
             .ToListAsync();
 
+    public Task<DateTime?> FindStartOfNthNewestAsync(int n, int? ownerId = null) =>
+        _context.Generations
+            .Where(g => ownerId == null || g.UserId == ownerId)
+            .OrderByDescending(g => g.CreatedAt)
+            .Skip(n - 1)
+            .Select(g => (DateTime?)g.CreatedAt)
+            .FirstOrDefaultAsync();
+
     public async Task<bool> TryInsertAsync(Generation generation)
     {
         _context.Generations.Add(generation);
