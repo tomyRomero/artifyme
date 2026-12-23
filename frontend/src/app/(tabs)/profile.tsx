@@ -131,9 +131,9 @@ function BiometricRows() {
         icon="lock"
         label={`Lock with ${name}`}
         detail="Asks when you open the app"
-        value={preferences.appLock && available}
+        value={preferences.appLock}
         onValueChange={turnOn(preferences.setAppLock)}
-        disabled={!available}
+        disabled={!available && !preferences.appLock}
       />
     </>
   );

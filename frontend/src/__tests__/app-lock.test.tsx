@@ -40,6 +40,7 @@ async function launch(initialUrl: string) {
 beforeEach(async () => {
   auth.hasHardwareAsync.mockResolvedValue(true);
   auth.isEnrolledAsync.mockResolvedValue(true);
+  auth.getEnrolledLevelAsync.mockResolvedValue(LocalAuthentication.SecurityLevel.BIOMETRIC_STRONG);
   auth.supportedAuthenticationTypesAsync.mockResolvedValue([LocalAuthentication.AuthenticationType.FACIAL_RECOGNITION]);
   auth.authenticateAsync.mockResolvedValue({ success: false, error: 'user_cancel' });
   store('installed', 'yes');

@@ -23,7 +23,7 @@ export async function biometricSupport(): Promise<BiometricSupport> {
     ]);
     return { available: hardware && enrolled, name: biometricName(types) };
   } catch {
-    // A failed check must not lock anyone out
+    // Nothing is offered that may not work
     return { available: false, name: biometricName([]) };
   }
 }
@@ -50,6 +50,15 @@ export async function promptBiometrics(promptMessage = 'Unlock ArtifyMe'): Promi
   }
 }
 
+// Face ID can be off for the app alone, and the passcode still opens it
+async function canUnlock(): Promise<boolean> {
+  const { NONE } = LocalAuthentication.SecurityLevel;
+  return LocalAuthentication.getEnrolledLevelAsync().then(
+    (level) => level !== NONE,
+    () => true,
+  );
+}
+
 export type LockState = 'checking' | 'locked' | 'open';
 
 // Away for this long, and the app locks again
@@ -74,9 +83,9 @@ export function useAppLock({ ready, signedIn, enabled }: { ready: boolean; signe
       return;
     }
     let cancelled = false;
-    biometricSupport().then(({ available }) => {
+    canUnlock().then((lockable) => {
       if (!cancelled) {
-        setState(available ? 'locked' : 'open');
+        setState(lockable ? 'locked' : 'open');
       }
     });
     return () => {

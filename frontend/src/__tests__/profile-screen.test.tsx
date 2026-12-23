@@ -9,7 +9,7 @@ import * as SecureStore from 'expo-secure-store';
 import ProfileScreen from '@/app/(tabs)/profile';
 import { PreferencesProvider } from '@/lib/preferences';
 import { session } from '@/lib/session';
-import { fakeResponse, fakeTokens, setUpNotifications, storedValue, testQueryClient } from '@/test-utils';
+import { fakeResponse, fakeTokens, setUpNotifications, store, storedValue, testQueryClient } from '@/test-utils';
 
 jest.mock('expo-router', () => require('@/test-utils/router').expoRouter);
 
@@ -116,6 +116,18 @@ describe('the profile, signed in', () => {
     const lock = await screen.findByRole('switch', { name: 'Lock with Face ID' });
     expect(lock).toBeDisabled();
     expect(await screen.findByText('Set up Face ID in Settings first')).toBeTruthy();
+  });
+
+  it('can still turn off the lock when Face ID is switched off for the app', async () => {
+    store('preferences', { appLock: true });
+    auth.isEnrolledAsync.mockResolvedValue(false);
+    await renderProfile();
+    const lock = await screen.findByRole('switch', { name: 'Lock with Face ID' });
+    await waitFor(() => expect(lock).toBeChecked());
+
+    await fireEvent.press(lock);
+
+    expect(lock).not.toBeChecked();
   });
 
   it('with Face ID sign-in on, signs out but keeps the session behind Face ID', async () => {
