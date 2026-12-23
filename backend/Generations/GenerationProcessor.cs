@@ -80,7 +80,7 @@ public class GenerationProcessor
         catch (InferenceBusyException e)
         {
             _logger.LogInformation("The image service is busy, so generation {GenerationId} waits", generation.Id);
-            // Its turn will come, however often it has to ask
+            // A busy answer is not a failed attempt
             generation.Attempts--;
             await RetryLaterAsync(generation, e.RetryAfter);
             return;

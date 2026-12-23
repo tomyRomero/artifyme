@@ -46,8 +46,9 @@ var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get
 builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
     policy.WithOrigins(allowedOrigins).AllowAnyHeader().AllowAnyMethod().WithExposedHeaders(HeaderNames.RetryAfter)));
 
-// The sign-in limit counts by address. Behind a proxy the caller's address is in a header anyone
-// can write: only the proxies named in the settings are believed.
+// Sign-ins and new accounts are limited by address. Behind a proxy the caller's address is in a
+// header anyone can write, so it is read only from the proxies named here. The alternative,
+// ASPNETCORE_FORWARDEDHEADERS_ENABLED, reads it from every sender.
 var knownProxies = builder.Configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>() ?? [];
 var knownNetworks = builder.Configuration.GetSection("ForwardedHeaders:KnownNetworks").Get<string[]>() ?? [];
 var hasKnownProxies = knownProxies.Length + knownNetworks.Length > 0;
