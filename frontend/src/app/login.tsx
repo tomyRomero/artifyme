@@ -97,7 +97,7 @@ export default function SignInScreen() {
   };
 
   return (
-    <Screen title="Sign in" sheet scroll header={<ScreenHeader close />}>
+    <Screen title="Sign in" sheet scroll header={<ScreenHeader close />} below={<CrayonRow />}>
       <AppText variant="display" accessibilityRole="header" style={styles.title}>
         Welcome back
       </AppText>
@@ -161,7 +161,6 @@ export default function SignInScreen() {
           />
         )}
       </View>
-      <CrayonRow />
     </Screen>
   );
 }
