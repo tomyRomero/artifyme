@@ -4,6 +4,7 @@ import { isInProgress } from '@/api/generations';
 import type { ArtworkDetails, GenerationRequest } from '@/api/types';
 import { useArtwork } from '@/hooks/use-artworks';
 import { useGenerationFlow, type GenerationFlow } from '@/hooks/use-generation-flow';
+import { showAlert } from '@/lib/alerts';
 import { useDrawing, type Drawing } from '@/lib/drawing';
 
 export interface Words {
@@ -125,5 +126,19 @@ export function useStudio(): Studio {
 
 export function useCloseStudio(): () => void {
   const navigation = useNavigation();
-  return () => navigation.getParent()?.goBack();
+  const { artwork, drawing, painting } = useStudio();
+  const close = () => navigation.getParent()?.goBack();
+  // A new drawing is kept as a draft, and what is being painted will be the artwork's drawing
+  const unsaved = artwork !== null && (painting ? drawing.changedSinceSent : drawing.changed);
+
+  return () => {
+    if (!unsaved) {
+      close();
+      return;
+    }
+    showAlert('Discard your changes?', 'The artwork keeps the drawing it has.', [
+      { text: 'Keep editing', style: 'cancel' },
+      { text: 'Discard', style: 'destructive', onPress: close },
+    ]);
+  };
 }

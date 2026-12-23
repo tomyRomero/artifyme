@@ -5,7 +5,6 @@ import type { Stroke } from '@/api/types';
 import { Artboard } from '@/components/canvas/Artboard';
 import { Toolbar } from '@/components/canvas/Toolbar';
 import { Banner, Button, IconButton, Screen, Toast } from '@/components/ui';
-import { showAlert } from '@/lib/alerts';
 import { isShape, useBrush } from '@/lib/brush';
 import { useHaptics } from '@/lib/haptics';
 import { usePreferences } from '@/lib/preferences';
@@ -41,17 +40,6 @@ export default function CanvasScreen() {
       navigation.navigate('generation');
     }
   }, [ended, navigation]);
-
-  const leave = () => {
-    if (!studio.artwork || !drawing.changed) {
-      close();
-      return;
-    }
-    showAlert('Discard your changes?', 'The artwork keeps the drawing it has.', [
-      { text: 'Keep editing', style: 'cancel' },
-      { text: 'Discard', style: 'destructive', onPress: close },
-    ]);
-  };
 
   const draw = (stroke: Stroke) => {
     drawing.draw(stroke);
@@ -89,7 +77,7 @@ export default function CanvasScreen() {
   return (
     <Screen edges={['top', 'bottom']}>
       <View style={styles.header}>
-        <IconButton icon="close" accessibilityLabel="Close" onPress={leave} />
+        <IconButton icon="close" accessibilityLabel="Close" onPress={close} />
         <IconButton
           icon="trash-outline"
           accessibilityLabel="Clear canvas"

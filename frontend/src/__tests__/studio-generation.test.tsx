@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import React from 'react';
-import { AccessibilityInfo, Platform } from 'react-native';
+import { AccessibilityInfo, Alert, Platform } from 'react-native';
 import { focusManager } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
@@ -10,6 +10,7 @@ import type { Studio } from '@/lib/studio';
 import { durations } from '@/theme/motion';
 import { session } from '@/lib/session';
 import { fakeResponse, fakeTokens, setUpNotifications, storedValue } from '@/test-utils';
+import { goBack } from '@/test-utils/router';
 import { couch, fakeStudioApi, generation, line, renderInStudio } from '@/test-utils/studio';
 
 jest.mock('expo-router', () => require('@/test-utils/router').expoRouter);
@@ -268,6 +269,49 @@ describe('the artwork made', () => {
     await finish();
 
     expect(studio().drawing.paths).toEqual([line('#FF0000'), line('#0000FF')]);
+  });
+});
+
+describe('leaving the redraw of an artwork', () => {
+  let ask: jest.SpiedFunction<typeof Alert.alert>;
+
+  beforeEach(async () => {
+    ask = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    api.artwork = couch;
+    studio = await renderInStudio(<GenerationScreen />, 'a1');
+    await waitFor(() => expect(studio().drawing.paths).toEqual(couch.paths));
+    await act(async () => studio().drawing.draw(line('#FF0000')));
+    await act(async () => studio().generate('data:image/png;base64,AAAA'));
+  });
+
+  it('asks before discarding lines drawn while it was painted', async () => {
+    await act(async () => studio().drawing.draw(line('#0000FF')));
+    await finish();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Done' }));
+
+    expect(goBack).not.toHaveBeenCalled();
+    const [title, , buttons] = ask.mock.calls[0];
+    expect(title).toBe('Discard your changes?');
+    await act(async () => buttons!.find((button) => button.text === 'Discard')!.onPress!());
+    expect(goBack).toHaveBeenCalled();
+  });
+
+  it('asks before discarding a drawing that failed to be painted', async () => {
+    api.generation = generation({ status: 'failed', error: 'interrupted', position: null });
+    await waitFor(() => expect(screen.getByText('It stopped partway')).toBeTruthy(), nextPoll);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+
+    expect(ask).toHaveBeenCalled();
+    expect(goBack).not.toHaveBeenCalled();
+  });
+
+  it('closes without asking when everything drawn is being painted', async () => {
+    await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+
+    expect(goBack).toHaveBeenCalled();
+    expect(ask).not.toHaveBeenCalled();
   });
 });
 

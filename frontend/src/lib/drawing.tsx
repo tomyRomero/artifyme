@@ -179,6 +179,7 @@ export function DrawingProvider({ children }: { children: ReactNode }) {
 export interface Drawing {
   paths: Stroke[];
   changed: boolean;
+  changedSinceSent: boolean;
   canUndo: boolean;
   canRedo: boolean;
   draw: (stroke: Stroke) => void;
@@ -216,6 +217,7 @@ export function useDrawing(id: string = NEW_DRAWING): Drawing {
   return {
     paths: entry.paths,
     changed: !sameStrokes(entry.paths, entry.original),
+    changedSinceSent: !sameStrokes(entry.paths, entry.sent ?? entry.original),
     canUndo: entry.done.length > 0,
     canRedo: entry.undone.length > 0,
     ...actions,
