@@ -34,6 +34,8 @@ interface PairProps {
 }
 
 const MARGIN = 7;
+// How far a tilted sheet reaches past its place
+const CORNERS = 11;
 
 // A sketch and its painting, side by side on the wall
 export const Pair = memo(function Pair({ artwork, width, flipped, onSaved }: PairProps) {
@@ -63,6 +65,7 @@ export const Pair = memo(function Pair({ artwork, width, flipped, onSaved }: Pai
         { name: 'delete', label: 'Delete' },
       ]}
       onAccessibilityAction={(event) => run[event.nativeEvent.actionName]?.()}
+      style={styles.card}
     >
       {({ pressed }) => (
         <PairLayout
@@ -235,6 +238,11 @@ function describe(artwork: ArtworkSummary): string {
 }
 
 const styles = StyleSheet.create({
+  // iOS lifts this view's own box on a long press, so it reaches around the tilted corners
+  card: {
+    margin: -CORNERS,
+    padding: CORNERS,
+  },
   pressed: {
     opacity: 0.8,
   },
