@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Http.Json;
 using ArtifyMe.Generations;
 using Microsoft.Extensions.DependencyInjection;
@@ -23,6 +24,24 @@ public class ImageCleanupTests : IClassFixture<ApiFactory>
         Assert.False(_factory.R2.Contains(stored.AiImage!));
         Assert.False(_factory.R2.Contains(stored.ThumbnailImage!));
         Assert.False(_factory.R2.Contains(stored.OutlineImage!));
+    }
+
+    [Fact]
+    public async Task An_artwork_that_was_deleted_while_the_answer_got_lost_leaves_no_images()
+    {
+        var client = await _factory.CreateSignedInClientAsync("cleanup.lost@example.com");
+        var id = await _factory.CreateArtworkAsync(client);
+        var stored = await _factory.StoredArtworkAsync(id);
+        using var api = _factory.With(new CommandFault("DELETE FROM \"Artworks\"", new TransientFault(), onceItHasRun: true));
+        var retrying = api.CreateClient();
+        retrying.DefaultRequestHeaders.Authorization = client.DefaultRequestHeaders.Authorization;
+
+        var response = await retrying.DeleteAsync($"/api/v1/artworks/{id}");
+
+        Assert.Equal(HttpStatusCode.NoContent, response.StatusCode);
+        Assert.All([stored.SketchedImage, stored.AiImage, stored.ThumbnailImage, stored.OutlineImage],
+            image => Assert.False(_factory.R2.Contains(image!)));
+        Assert.Equal(HttpStatusCode.NotFound, (await client.DeleteAsync($"/api/v1/artworks/{id}")).StatusCode);
     }
 
     // A save that is refused, and one that fails for as long as it is tried again

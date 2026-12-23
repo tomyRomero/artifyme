@@ -83,16 +83,20 @@ public class ArtworkService
 
     public async Task<bool> DeleteAsync(string id, int ownerId)
     {
+        Artwork? deleted = null;
         while (await _artworkRepository.FindByIdAsync(id, ownerId) is { } artwork)
         {
-            if (!await _artworkRepository.TryDeleteAsync(artwork))
-                continue;
-
-            await _imageStorage.DeleteQuietlyAsync(
-                [artwork.SketchedImage, artwork.AiImage, artwork.ThumbnailImage, artwork.OutlineImage], _logger);
-            return true;
+            deleted = artwork;
+            // Also false when a first try deleted it and only the answer was lost
+            if (await _artworkRepository.TryDeleteAsync(artwork))
+                break;
         }
-        return false;
+        if (deleted is null)
+            return false;
+
+        await _imageStorage.DeleteQuietlyAsync(
+            [deleted.SketchedImage, deleted.AiImage, deleted.ThumbnailImage, deleted.OutlineImage], _logger);
+        return true;
     }
 
     private async Task<string?> LinkTo(string? imageKey) =>

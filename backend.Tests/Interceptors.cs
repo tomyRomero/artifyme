@@ -49,6 +49,22 @@ public sealed class CommandFault(string sql, Exception error, bool onceItHasRun 
         return result;
     }
 
+    public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(DbCommand command, CommandEventData eventData,
+        InterceptionResult<int> result, CancellationToken cancellationToken = default)
+    {
+        if (!onceItHasRun)
+            Fail(command);
+        return ValueTask.FromResult(result);
+    }
+
+    public override ValueTask<int> NonQueryExecutedAsync(DbCommand command, CommandExecutedEventData eventData,
+        int result, CancellationToken cancellationToken = default)
+    {
+        if (onceItHasRun)
+            Fail(command);
+        return ValueTask.FromResult(result);
+    }
+
     private void Fail(DbCommand command)
     {
         if (_failures == times || !command.CommandText.Contains(sql))
