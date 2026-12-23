@@ -32,6 +32,7 @@ public class Generation
     [StringLength(1000)]
     public string Prompt { get; set; } = string.Empty;
 
+    // Only until it finishes; the artwork has its own copy
     public ICollection<PathData> Paths { get; set; } = new List<PathData>();
 
     [Required]
@@ -84,6 +85,7 @@ public class Generation
         Error = error;
         Position = null;
         Preview = null;
+        Paths.Clear();
         CompletedAt = now;
         Touch(now);
     }

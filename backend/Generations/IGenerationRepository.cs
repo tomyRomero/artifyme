@@ -8,7 +8,10 @@ public interface IGenerationRepository
 
     Task<Generation?> FindByIdAsync(Guid id);
 
-    Task<Generation?> FindActiveAsync(int ownerId);
+    // Without the strokes, which can be large; the app asks every second or so
+    Task<GenerationView?> FindViewAsync(Guid id, int ownerId);
+
+    Task<GenerationView?> FindActiveViewAsync(int ownerId);
 
     Task<List<Guid>> ListActiveIdsAsync();
 

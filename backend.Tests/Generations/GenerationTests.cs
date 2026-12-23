@@ -248,6 +248,48 @@ public class GenerationTests : IClassFixture<ApiFactory>
     }
 
     [Fact]
+    public async Task Checking_on_a_generation_does_not_read_its_strokes()
+    {
+        var client = await _factory.CreateSignedInClientAsync("gen.poll@example.com");
+        var id = await StartAsync(client);
+        var log = new CommandLog();
+        var app = _factory.With(log).CreateClient();
+        app.DefaultRequestHeaders.Authorization = client.DefaultRequestHeaders.Authorization;
+
+        await GetAsync(app, id);
+        (await app.GetAsync($"{Generations}/active")).EnsureSuccessStatusCode();
+
+        Assert.Equal(2, log.Commands.Count);
+        Assert.DoesNotContain(log.Commands, sql => sql.Contains("Paths"));
+    }
+
+    [Theory]
+    [InlineData("succeeded")]
+    [InlineData("failed")]
+    [InlineData("cancelled")]
+    public async Task A_finished_generation_keeps_no_copy_of_the_strokes(string outcome)
+    {
+        var client = await _factory.CreateSignedInClientAsync($"gen.strokes.{outcome}@example.com");
+        var id = await client.StartGenerationAsync();
+        await _factory.ProcessGenerationsAsync();
+        Assert.Equal(2, (await StoredGenerationAsync(id)).Paths.Count);
+
+        if (outcome == "succeeded")
+            Inference.Succeed(Guid.Parse(id));
+        else if (outcome == "failed")
+            Inference.Fail(Guid.Parse(id), InferenceJobError.GenerationFailed);
+        else
+            await client.DeleteAsync($"{Generations}/{id}");
+        await _factory.ProcessGenerationsAsync();
+
+        Assert.Equal(outcome, (await GetAsync(client, id)).GetProperty("status").GetString());
+        var stored = await StoredGenerationAsync(id);
+        Assert.Empty(stored.Paths);
+        if (stored.ArtworkId is { } artworkId)
+            Assert.Equal(2, (await _factory.StoredArtworkAsync(artworkId)).Paths.Count);
+    }
+
+    [Fact]
     public async Task The_generation_in_progress_can_be_picked_up_again()
     {
         var client = await _factory.CreateSignedInClientAsync("gen.active@example.com");
@@ -471,7 +513,8 @@ public class GenerationTests : IClassFixture<ApiFactory>
 
         public Task<Generation?> FindByIdAsync(Guid id, int ownerId) => inner.FindByIdAsync(id, ownerId);
         public Task<Generation?> FindByIdAsync(Guid id) => inner.FindByIdAsync(id);
-        public Task<Generation?> FindActiveAsync(int ownerId) => inner.FindActiveAsync(ownerId);
+        public Task<GenerationView?> FindViewAsync(Guid id, int ownerId) => inner.FindViewAsync(id, ownerId);
+        public Task<GenerationView?> FindActiveViewAsync(int ownerId) => inner.FindActiveViewAsync(ownerId);
         public Task<DateTime?> FindStartOfNthNewestAsync(int n, int? ownerId) => inner.FindStartOfNthNewestAsync(n, ownerId);
         public Task<List<Guid>> ListActiveIdsAsync() => inner.ListActiveIdsAsync();
         public Task<bool> TryInsertAsync(Generation generation) => inner.TryInsertAsync(generation);

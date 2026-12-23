@@ -24,8 +24,18 @@ public class GenerationRepository : IGenerationRepository
     public Task<Generation?> FindByIdAsync(Guid id) =>
         _context.Generations.FirstOrDefaultAsync(g => g.Id == id);
 
-    public Task<Generation?> FindActiveAsync(int ownerId) =>
-        _context.Generations.Where(InProgress).FirstOrDefaultAsync(g => g.UserId == ownerId);
+    public Task<GenerationView?> FindViewAsync(Guid id, int ownerId) =>
+        _context.Generations
+            .Where(g => g.Id == id && g.UserId == ownerId)
+            .Select(GenerationView.FromGeneration)
+            .FirstOrDefaultAsync();
+
+    public Task<GenerationView?> FindActiveViewAsync(int ownerId) =>
+        _context.Generations
+            .Where(InProgress)
+            .Where(g => g.UserId == ownerId)
+            .Select(GenerationView.FromGeneration)
+            .FirstOrDefaultAsync();
 
     public Task<List<Guid>> ListActiveIdsAsync() =>
         _context.Generations
@@ -55,7 +65,7 @@ public class GenerationRepository : IGenerationRepository
             _context.ChangeTracker.Clear();
             // Refused by the unique index, either for another generation or, when a lost answer made
             // the save run twice, for this one
-            if (await FindActiveAsync(generation.UserId) is { } active)
+            if (await FindActiveViewAsync(generation.UserId) is { } active)
                 return active.Id == generation.Id;
             throw;
         }

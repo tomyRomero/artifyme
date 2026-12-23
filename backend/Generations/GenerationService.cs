@@ -44,7 +44,7 @@ public class GenerationService : IGenerationService
         if (request.ArtworkId is not null && await _artworks.FindByIdAsync(request.ArtworkId, ownerId) is null)
             return null;
 
-        if (await _generations.FindActiveAsync(ownerId) is { } active)
+        if (await _generations.FindActiveViewAsync(ownerId) is { } active)
             throw new GenerationInProgressException(active.Id);
         await EnsureWithinDailyLimitsAsync(ownerId);
 
@@ -68,7 +68,7 @@ public class GenerationService : IGenerationService
         try
         {
             if (!await _generations.TryInsertAsync(generation))
-                throw new GenerationInProgressException((await _generations.FindActiveAsync(ownerId))?.Id);
+                throw new GenerationInProgressException((await _generations.FindActiveViewAsync(ownerId))?.Id);
         }
         catch (Exception e) when (e is GenerationInProgressException or DbUpdateException)
         {
@@ -79,17 +79,9 @@ public class GenerationService : IGenerationService
         return GenerationView.From(generation);
     }
 
-    public async Task<GenerationView?> GetAsync(Guid id, int ownerId)
-    {
-        var generation = await _generations.FindByIdAsync(id, ownerId);
-        return generation is null ? null : GenerationView.From(generation);
-    }
+    public Task<GenerationView?> GetAsync(Guid id, int ownerId) => _generations.FindViewAsync(id, ownerId);
 
-    public async Task<GenerationView?> GetActiveAsync(int ownerId)
-    {
-        var generation = await _generations.FindActiveAsync(ownerId);
-        return generation is null ? null : GenerationView.From(generation);
-    }
+    public Task<GenerationView?> GetActiveAsync(int ownerId) => _generations.FindActiveViewAsync(ownerId);
 
     public async Task<GenerationView?> CancelAsync(Guid id, int ownerId)
     {
