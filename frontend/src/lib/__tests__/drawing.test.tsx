@@ -127,7 +127,7 @@ describe('useDrawing', () => {
     expect(result.current.edit.canUndo).toBe(false);
   });
 
-  it("keeps the Create tab's drawing apart from an edit, and forgets the edit when it closes", async () => {
+  it('keeps a new drawing apart from an edit, and forgets the edit when it closes', async () => {
     const { result } = await renderDrawings();
     await act(async () => result.current.fresh.draw(stroke('#00FF00')));
 

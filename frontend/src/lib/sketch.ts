@@ -83,7 +83,7 @@ export function startTrail(point: Point): Trail {
   return { segments: [`M${xy(point)}`], length: 1, last: point };
 }
 
-// Adds to the segments in place, so a point costs the same however long the stroke is
+// Adds to the trail's segments in place
 export function extendTrail(trail: Trail, next: Point): Trail {
   const { segments, length, last } = trail;
   if (length > 1) {
