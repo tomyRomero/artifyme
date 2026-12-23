@@ -30,6 +30,38 @@ public class RateLimitTests : IClassFixture<ApiFactory>
     }
 
     [Theory]
+    [InlineData("203.0.113.1", "203.0.113.1", "203.0.113.2")]
+    [InlineData("::ffff:203.0.113.3", "203.0.113.3", "::ffff:203.0.113.4")]
+    // The first half of an IPv6 address is one home's network
+    [InlineData("2001:db8:0:1::1", "2001:db8:0:1:ffff::2", "2001:db8:0:2::1")]
+    public async Task One_address_can_only_make_so_many_accounts_a_day(string address, string sameCaller, string otherCaller)
+    {
+        using var api = BehindAProxy(newAccountsPerDay: 2);
+
+        for (var account = 1; account <= 2; account++)
+            Assert.Equal(HttpStatusCode.Created, (await RegisterAsync(api, address)).StatusCode);
+        var refused = await RegisterAsync(api, sameCaller);
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, refused.StatusCode);
+        Assert.InRange(refused.Headers.RetryAfter!.Delta!.Value, TimeSpan.FromHours(23), TimeSpan.FromHours(24));
+        Assert.Equal("Too many accounts were made from your network today. Try again tomorrow.",
+            (await refused.ReadJsonAsync()).GetProperty("title").GetString());
+        Assert.Equal(HttpStatusCode.Created, (await RegisterAsync(api, otherCaller)).StatusCode);
+    }
+
+    [Fact]
+    public async Task A_registration_that_makes_no_account_does_not_count()
+    {
+        using var api = BehindAProxy(newAccountsPerDay: 2);
+        var email = $"counted.{Guid.NewGuid():N}@example.com";
+
+        Assert.Equal(HttpStatusCode.Created, (await RegisterAsync(api, "203.0.113.1", email)).StatusCode);
+        Assert.Equal(HttpStatusCode.Conflict, (await RegisterAsync(api, "203.0.113.1", email)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await RegisterAsync(api, "203.0.113.1", "not an email")).StatusCode);
+        Assert.Equal(HttpStatusCode.Created, (await RegisterAsync(api, "203.0.113.1")).StatusCode);
+    }
+
+    [Theory]
     [InlineData("ForwardedHeaders:KnownProxies:0", "10.0.0.7")]
     [InlineData("ForwardedHeaders:KnownNetworks:0", "10.0.0.0/24")]
     public async Task Behind_a_proxy_named_in_the_settings_each_caller_has_their_own_limit(string setting, string proxy)
@@ -55,20 +87,31 @@ public class RateLimitTests : IClassFixture<ApiFactory>
     }
 
     private WebApplicationFactory<Program> LimitedToOneAttempt(string connectionFrom, (string? Setting, string? Value) proxy) =>
+        ApiWith(connectionFrom, ("RateLimiting:AuthPermitLimit", "1"), proxy);
+
+    private WebApplicationFactory<Program> BehindAProxy(int newAccountsPerDay) =>
+        ApiWith("10.0.0.7", ("RateLimiting:NewAccountsPerDay", newAccountsPerDay.ToString()), ("ForwardedHeaders:KnownProxies:0", "10.0.0.7"));
+
+    private WebApplicationFactory<Program> ApiWith(string connectionFrom, params (string? Name, string? Value)[] settings) =>
         _factory.WithWebHostBuilder(builder =>
         {
-            builder.UseSetting("RateLimiting:AuthPermitLimit", "1");
-            if (proxy.Setting is not null)
-                builder.UseSetting(proxy.Setting, proxy.Value);
+            foreach (var (name, value) in settings.Where(s => s.Name is not null))
+                builder.UseSetting(name!, value);
             builder.ConfigureTestServices(services =>
                 services.AddSingleton<IStartupFilter>(new ConnectionsFrom(IPAddress.Parse(connectionFrom))));
         });
 
-    private static async Task<HttpStatusCode> GuessAsync(WebApplicationFactory<Program> api, string forwardedFor)
+    private static async Task<HttpStatusCode> GuessAsync(WebApplicationFactory<Program> api, string forwardedFor) =>
+        (await ClientFrom(api, forwardedFor).SignInAsync("guesser@example.com", "a guess")).StatusCode;
+
+    private static Task<HttpResponseMessage> RegisterAsync(WebApplicationFactory<Program> api, string forwardedFor, string? email = null) =>
+        ClientFrom(api, forwardedFor).RegisterAsync(email ?? $"new.{Guid.NewGuid():N}@example.com");
+
+    private static HttpClient ClientFrom(WebApplicationFactory<Program> api, string forwardedFor)
     {
         var client = api.CreateClient();
         client.DefaultRequestHeaders.Add("X-Forwarded-For", forwardedFor);
-        return (await client.SignInAsync("guesser@example.com", "a guess")).StatusCode;
+        return client;
     }
 
     // The test server has no real connection, so it has no address either

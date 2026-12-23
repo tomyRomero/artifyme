@@ -64,8 +64,9 @@ public class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Inference:BaseUrl", "http://inference.test");
         // Tests run the worker themselves (ProcessGenerationsAsync) so each step is deterministic
         builder.UseSetting("Generation:WorkerEnabled", "false");
-        // RateLimitTests lowers this
+        // RateLimitTests lowers these
         builder.UseSetting("RateLimiting:AuthPermitLimit", "10000");
+        builder.UseSetting("RateLimiting:NewAccountsPerDay", "10000");
 
         builder.ConfigureTestServices(services =>
         {
