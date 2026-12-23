@@ -1,13 +1,15 @@
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import * as SecureStore from 'expo-secure-store';
 import { session } from '@/lib/session';
-import { fakeTokens } from '@/test-utils';
+import { fakeTokens, store } from '@/test-utils';
 
 beforeEach(async () => {
   await session.signOut();
 });
 
 describe('restoring the session at launch', () => {
+  beforeEach(() => store('installed', 'yes'));
+
   it('picks up the tokens saved by an earlier launch', async () => {
     const tokens = fakeTokens();
     await session.save(tokens);
@@ -31,6 +33,23 @@ describe('restoring the session at launch', () => {
     await session.restore();
 
     expect(session.get()).toEqual({ status: 'signedOut', expired: false });
+  });
+});
+
+describe('the first launch of an install', () => {
+  it('forgets the tokens left by an earlier one, and only then', async () => {
+    await session.save(fakeTokens());
+    await session.signOutAndSave('ada@example.com');
+    await session.save(fakeTokens());
+
+    await session.restore();
+
+    expect(session.get().status).toBe('signedOut');
+    expect(await session.saved()).toBeNull();
+
+    await session.save(fakeTokens());
+    await session.restore();
+    expect(session.get().status).toBe('signedIn');
   });
 });
 

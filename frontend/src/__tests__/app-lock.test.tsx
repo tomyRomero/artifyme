@@ -41,6 +41,7 @@ beforeEach(async () => {
   auth.isEnrolledAsync.mockResolvedValue(true);
   auth.supportedAuthenticationTypesAsync.mockResolvedValue([LocalAuthentication.AuthenticationType.FACIAL_RECOGNITION]);
   auth.authenticateAsync.mockResolvedValue({ success: false, error: 'user_cancel' });
+  store('installed', 'yes');
   await session.save(fakeTokens());
 });
 

@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from 'react';
 import type { SessionTokens } from '@/api/types';
 import * as SecureStore from '@/lib/secure-store';
+import { readText, writeText } from '@/lib/text-files';
 
 // Outside React, where the API client can reach the tokens. On the web they last as long as the tab.
 export type Session =
@@ -42,6 +43,18 @@ function inTurn(change: () => Promise<unknown>): Promise<unknown> {
   return turn;
 }
 
+const INSTALLED = 'installed';
+
+// The keychain outlives the app, so a new install finds the tokens of the one before
+async function forgetEarlierInstall() {
+  if ((await readText(INSTALLED)) !== null) {
+    return;
+  }
+  const kept = [...Object.values(KEYS), ...Object.values(SAVED)];
+  await Promise.all(kept.map((key) => SecureStore.deleteItemAsync(key)));
+  writeText(INSTALLED, 'yes');
+}
+
 async function store(next: SessionTokens) {
   await SecureStore.setItemAsync(KEYS.sessionId, next.sessionId);
   await SecureStore.setItemAsync(KEYS.refreshToken, next.refreshToken);
@@ -68,6 +81,7 @@ export const session = {
 
   async restore() {
     try {
+      await forgetEarlierInstall();
       const [sessionId, refresh, access] = await Promise.all([
         SecureStore.getItemAsync(KEYS.sessionId),
         SecureStore.getItemAsync(KEYS.refreshToken),
