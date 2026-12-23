@@ -22,18 +22,25 @@ import { SUNFLOWERS, SUNFLOWERS_WORDS } from '@/lib/samples';
 import { paint, palettes, type Wall } from '@/theme/colors';
 import { durations } from '@/theme/motion';
 import { gutter, radii } from '@/theme/tokens';
+import { typography } from '@/theme/type';
 import { useTheme, WallProvider } from '@/theme/use-theme';
 
 const SHEET_RATIO = 1.5;
 const SHEET_WIDTH = 270;
-const TABLET_SHEET_WIDTH = 400;
+// Of the width of a tablet
+const TABLET_SHARE = 0.66;
+const BESIDE_SHARE = 0.36;
+// With its tilt and its shadow
+const TILTED_RATIO = 1.56;
 // What the words, the dots and the button take on a small phone
 const ROOM_FOR_WORDS = 373;
-// And next to the words
-const ROOM_BESIDE = 160;
+// The header, and the dots and the button below the words
+const ROOM_BESIDE = 214;
 const PAINTING_MS = 6000;
 const TYPING_PAUSE_MS = 600;
 const LETTER_MS = 90;
+const BUBBLE_WIDTH = 346;
+const BUBBLE_HEIGHT = 62;
 
 interface PageProps {
   // Of the sheet of paper
@@ -104,7 +111,9 @@ export default function WelcomeScreen() {
   const beside = useBeside();
   const words = ROOM_FOR_WORDS + (useLargeText() ? 140 : 0);
   const space = height - insets.top - insets.bottom - (beside ? ROOM_BESIDE : words);
-  const sheet = Math.min(useTablet() ? TABLET_SHEET_WIDTH : SHEET_WIDTH, Math.max(120, space / SHEET_RATIO));
+  const tablet = useTablet();
+  const largest = tablet ? width * (beside ? BESIDE_SHARE : TABLET_SHARE) : SHEET_WIDTH;
+  const sheet = Math.min(largest, Math.max(120, space / (tablet ? TILTED_RATIO : SHEET_RATIO)));
 
   const finish = (startDrawing: boolean) => {
     preferences.finishWelcome();
@@ -222,6 +231,9 @@ function SayingWhatItIs({ width, showing }: PageProps) {
   const words = useTyped(SUNFLOWERS_WORDS, showing);
   const window = useWindowDimensions();
   const paper = width * (240 / SHEET_WIDTH);
+  const room = (useBeside() ? window.width / 2 : window.width) - 56;
+  const bubble = Math.min(room / BUBBLE_WIDTH, Math.max(1, width / SHEET_WIDTH), 1.5);
+  const { fontSize, lineHeight } = typography.title2;
 
   return (
     <View
@@ -230,14 +242,25 @@ function SayingWhatItIs({ width, showing }: PageProps) {
       accessibilityRole="image"
       accessibilityLabel={`The sketch, and the words typed for it: ${SUNFLOWERS_WORDS}`}
     >
-      <View style={[styles.bubble, { width: Math.min(346, window.width - 56) }]}>
-        <AppText variant="title2" maxFontSizeMultiplier={1.3} numberOfLines={1} style={styles.typed}>
+      <View
+        style={[
+          styles.bubble,
+          { width: BUBBLE_WIDTH * bubble, minHeight: BUBBLE_HEIGHT * bubble, paddingHorizontal: 26 * bubble },
+        ]}
+      >
+        {/* Part of the picture, so it keeps the size that fits the bubble */}
+        <AppText
+          variant="title2"
+          allowFontScaling={false}
+          numberOfLines={1}
+          style={[styles.typed, { fontSize: fontSize * bubble, lineHeight: lineHeight * bubble }]}
+        >
           {words}
         </AppText>
-        <View style={styles.caret} />
+        <View style={[styles.caret, { height: 21 * bubble }]} />
         <View style={styles.tail} />
       </View>
-      <Sheet tilt={2} style={{ marginTop: width * (28 / SHEET_WIDTH) }}>
+      <Sheet tilt={2} style={{ marginTop: BUBBLE_HEIGHT * bubble - 8 - width * (26 / SHEET_WIDTH) }}>
         <Sketch strokes={SUNFLOWERS} width={paper} height={paper * SHEET_RATIO} />
       </Sheet>
     </View>
@@ -316,10 +339,8 @@ const styles = StyleSheet.create({
     position: 'absolute',
     zIndex: 1,
     top: -8,
-    minHeight: 62,
     flexDirection: 'row',
     alignItems: 'center',
-    paddingHorizontal: 26,
     borderRadius: radii.full,
     backgroundColor: paint.onPaper,
   },
@@ -328,7 +349,6 @@ const styles = StyleSheet.create({
   },
   caret: {
     width: 2.5,
-    height: 21,
     marginLeft: 2,
     backgroundColor: paint.paper,
   },
