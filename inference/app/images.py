@@ -4,13 +4,14 @@ import base64
 import binascii
 import io
 
-from PIL import Image, ImageFilter, ImageOps, UnidentifiedImageError
+from PIL import Image, ImageFilter, ImageOps
 
 # The artboard is a 2:3 portrait, so the model works at that shape too
 WIDTH, HEIGHT = 512, 768
 THUMBNAIL_WIDTH = 384
 PREVIEW_SIZE = (256, 384)
 MAX_SKETCH_PIXELS = 4096 * 4096
+SKETCH_FORMATS = ("PNG", "JPEG", "WEBP")
 
 
 class InvalidImage(ValueError):
@@ -22,12 +23,14 @@ def decode_sketch(data: str) -> Image.Image:
     encoded = data.split(",", 1)[1] if data.startswith("data:") else data
     try:
         raw = base64.b64decode(encoded, validate=True)
-        image = Image.open(io.BytesIO(raw))
+        # Pillow would open dozens of formats, some of them with a history of security bugs
+        image = Image.open(io.BytesIO(raw), formats=SKETCH_FORMATS)
         if image.width * image.height > MAX_SKETCH_PIXELS:
             raise InvalidImage("The sketch is too large.")
         image.load()
         return image
-    except (binascii.Error, UnidentifiedImageError, OSError) as error:
+    # Pillow raises SyntaxError for a damaged PNG
+    except (binascii.Error, OSError, SyntaxError, Image.DecompressionBombError) as error:
         raise InvalidImage("The sketch must be a base64-encoded PNG, JPEG or WebP image.") from error
 
 
