@@ -5,15 +5,22 @@ import { useRoom } from '@/hooks/use-room';
 import { paint } from '@/theme/colors';
 
 const WIDTH = 278;
+// The words are on the sheet, so only the button and the tab bar need their own
+const BUTTON_AND_TABS = 140;
 
 export function FirstSheet({ onStart }: { onStart: () => void }) {
-  const scale = useRoom();
+  const scale = useRoom(BUTTON_AND_TABS);
+  const fontSize = Math.max(18, 24 * scale);
 
   return (
     <View style={styles.container}>
       <View style={{ width: WIDTH * scale }}>
         <Sheet tilt={-2.5} style={[styles.sheet, { height: WIDTH * 1.5 * scale, paddingBottom: 60 * scale }]}>
-          <AppText variant="title2" accessibilityRole="header" style={styles.words}>
+          <AppText
+            variant="title2"
+            accessibilityRole="header"
+            style={[styles.words, { fontSize, lineHeight: fontSize * 1.25 }]}
+          >
             Your first drawing goes here
           </AppText>
         </Sheet>
@@ -36,9 +43,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   words: {
-    maxWidth: 220,
-    fontSize: 24,
-    lineHeight: 30,
+    maxWidth: '79%',
     textAlign: 'center',
     color: paint.onPaper,
   },

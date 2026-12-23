@@ -1,5 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { AccessibilityInfo, StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { router, useIsFocused } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { isInProgress } from '@/api/generations';
@@ -226,7 +226,7 @@ function CannotCheck() {
   );
 }
 
-function Status({ title, style, children }: { title: string; style?: object; children: ReactNode }) {
+function Status({ title, style, children }: { title: string; style?: StyleProp<ViewStyle>; children: ReactNode }) {
   return (
     <View style={[styles.status, style]}>
       <AppText variant="title1" accessibilityRole="header" style={styles.centered}>
@@ -240,8 +240,10 @@ function Status({ title, style, children }: { title: string; style?: object; chi
 function Failed({ problem }: { problem: Problem }) {
   const { drawing, sent, flow } = useStudio();
   const { width, height } = useWindowDimensions();
-  // Smaller above three buttons
-  const paperWidth = Math.min(width * 0.62, height * 0.286) * (problem.reword ? 0.75 : 1);
+  const insets = useSafeAreaInsets();
+  // What the header, the words and two or three buttons leave
+  const space = height - insets.top - insets.bottom - (problem.reword ? 498 : 370);
+  const paperWidth = Math.max(90, Math.min(width * 0.62, height * 0.286, space / 1.5));
   const room = useRoom();
   const { generation } = flow;
   const broken = problem.picture === 'broken';
@@ -271,7 +273,7 @@ function Failed({ problem }: { problem: Problem }) {
           )}
         </View>
       )}
-      <Status title={problem.title} style={styles.problem}>
+      <Status title={problem.title} style={[styles.problem, { marginTop: 61 * room }]}>
         <AppText color="inkMuted" balanced style={styles.centered}>
           {problem.message}
         </AppText>
