@@ -25,7 +25,8 @@ if (string.IsNullOrWhiteSpace(connectionString))
         "dotnet user-secrets set \"ConnectionStrings:DefaultConnection\" " +
         "\"Server=localhost,14331;Database=ArtifyMe;User ID=sa;Password=<MSSQL_SA_PASSWORD from .env>;TrustServerCertificate=True\" --project backend");
 }
-builder.Services.AddDbContext<ApplicationDbContext>(options => options.UseSqlServer(connectionString));
+builder.Services.AddDbContext<ApplicationDbContext>(options => options.UseSqlServer(connectionString,
+    sqlServer => sqlServer.EnableRetryOnFailure()));
 builder.Services.AddHealthChecks().AddDbContextCheck<ApplicationDbContext>("database");
 
 builder.Services.AddJwtAuth(builder.Configuration);

@@ -70,7 +70,8 @@ public class ApiFactory : WebApplicationFactory<Program>
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<IDbContextOptionsConfiguration<ApplicationDbContext>>();
-            services.AddDbContext<ApplicationDbContext>(options => options.UseSqlite(_connectionString));
+            services.AddDbContext<ApplicationDbContext>(options => options.UseSqlite(_connectionString,
+                sqlite => sqlite.ExecutionStrategy(dependencies => new RetryAfterTransientFaults(dependencies))));
             services.AddSingleton<TimeProvider>(Clock);
             services.AddSingleton<IInferenceClient>(Inference);
             services.RemoveAll<IPushSender>();

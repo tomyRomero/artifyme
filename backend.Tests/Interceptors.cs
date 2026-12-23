@@ -1,3 +1,4 @@
+using System.Data.Common;
 using ArtifyMe.Data;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -22,6 +23,54 @@ public sealed class BeforeSaving<T>(Func<DbContext, Task> action) : SaveChangesI
             await action(eventData.Context);
         }
         return result;
+    }
+}
+
+// Fails the first command that contains the given SQL, either before it runs or once it has
+public sealed class CommandFault(string sql, Exception error, bool onceItHasRun = false) : DbCommandInterceptor
+{
+    private bool _failed;
+
+    public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData eventData,
+        InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
+    {
+        if (!onceItHasRun)
+            FailOnce(command);
+        return ValueTask.FromResult(result);
+    }
+
+    public override async ValueTask<DbDataReader> ReaderExecutedAsync(DbCommand command, CommandExecutedEventData eventData,
+        DbDataReader result, CancellationToken cancellationToken = default)
+    {
+        if (onceItHasRun && command.CommandText.Contains(sql))
+        {
+            await result.DisposeAsync();
+            FailOnce(command);
+        }
+        return result;
+    }
+
+    private void FailOnce(DbCommand command)
+    {
+        if (_failed || !command.CommandText.Contains(sql))
+            return;
+        _failed = true;
+        throw error;
+    }
+}
+
+// The first commit goes through, but the connection breaks before the answer arrives
+public sealed class LostCommitAnswer : DbTransactionInterceptor
+{
+    private bool _lost;
+
+    public override Task TransactionCommittedAsync(DbTransaction transaction, TransactionEndEventData eventData,
+        CancellationToken cancellationToken = default)
+    {
+        if (_lost)
+            return Task.CompletedTask;
+        _lost = true;
+        throw new TransientFault();
     }
 }
 

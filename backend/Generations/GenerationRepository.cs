@@ -45,31 +45,40 @@ public class GenerationRepository : IGenerationRepository
         catch (DbUpdateException)
         {
             _context.ChangeTracker.Clear();
-            // The filtered unique index rejected a second generation in progress
-            if (await FindActiveAsync(generation.UserId) is not null)
-                return false;
+            // Refused by the unique index, either for another generation or, when a lost answer made
+            // the save run twice, for this one
+            if (await FindActiveAsync(generation.UserId) is { } active)
+                return active.Id == generation.Id;
             throw;
         }
     }
 
     public async Task<bool> TrySaveAsync(Generation generation, Artwork? createdArtwork = null)
     {
-        // Save the generation first, so a cancelled or deleted one fails before its artwork is added
-        await using var transaction = await _context.Database.BeginTransactionAsync();
+        var versionBefore = _context.Entry(generation).OriginalValues.GetValue<Guid>(nameof(Generation.Version));
+        if (createdArtwork is not null)
+            _context.Artworks.Add(createdArtwork);
         try
         {
             await _context.SaveChangesAsync();
-            if (createdArtwork is not null)
-            {
-                _context.Artworks.Add(createdArtwork);
-                await _context.SaveChangesAsync();
-            }
-            await transaction.CommitAsync();
             return true;
         }
-        catch (DbUpdateConcurrencyException)
+        catch (DbUpdateException)
         {
+            var storedVersion = await _context.Generations
+                .Where(g => g.Id == generation.Id)
+                .Select(g => (Guid?)g.Version)
+                .FirstOrDefaultAsync();
+            if (storedVersion == generation.Version)
+            {
+                // It was saved, but the answer was lost and the save ran twice
+                _context.ChangeTracker.AcceptAllChanges();
+                return true;
+            }
+
             _context.ChangeTracker.Clear();
+            if (storedVersion == versionBefore)
+                throw;
             return false;
         }
     }

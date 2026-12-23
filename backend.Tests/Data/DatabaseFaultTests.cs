@@ -1,0 +1,105 @@
+using System.Net;
+using ArtifyMe.Data;
+using ArtifyMe.Generations;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace ArtifyMe.Tests.Data;
+
+public class DatabaseFaultTests : IClassFixture<ApiFactory>
+{
+    private readonly ApiFactory _factory;
+
+    public DatabaseFaultTests(ApiFactory factory) => _factory = factory;
+
+    [Fact]
+    public void The_API_retries_after_a_short_fault_of_SQL_Server()
+    {
+        using var api = new WebApplicationFactory<Program>().WithWebHostBuilder(builder => builder
+            .UseEnvironment("Testing")
+            .UseSetting("ConnectionStrings:DefaultConnection", "Server=never-reached")
+            .UseSetting("JwtSettings:Secret", ApiFactory.JwtSecret)
+            .UseSetting("Generation:WorkerEnabled", "false"));
+        using var scope = api.Services.CreateScope();
+
+        var database = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Database;
+
+        Assert.True(database.IsSqlServer());
+        Assert.True(database.CreateExecutionStrategy().RetriesOnFailure);
+    }
+
+    public static TheoryData<IInterceptor> SignInFaults => new()
+    {
+        new CommandFault("INSERT INTO \"Sessions\"", new TransientFault()),
+        new CommandFault("INSERT INTO \"RefreshTokens\"", new TransientFault()),
+        new LostCommitAnswer(),
+    };
+
+    [Theory]
+    [MemberData(nameof(SignInFaults), DisableDiscoveryEnumeration = true)]
+    public async Task Signing_in_survives_a_short_fault(IInterceptor fault)
+    {
+        var email = $"fault.{Guid.NewGuid():N}@example.com";
+        await _factory.CreateClient().RegisterAsync(email);
+        await _factory.CreateClient().SignInAsync(email);
+
+        var response = await _factory.With(fault).CreateClient().SignInAsync(email);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var sessionId = (await response.ReadJsonAsync()).GetProperty("sessionId").GetGuid();
+        Assert.Equal(sessionId, Assert.Single(await ActiveSessionsAsync(email)));
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task Starting_a_generation_survives_a_short_fault(bool onceItHasRun)
+    {
+        using var api = _factory.With(new CommandFault("INSERT INTO \"Generations\"", new TransientFault(), onceItHasRun));
+        var client = await api.CreateSignedInClientAsync($"fault.start.{onceItHasRun}@example.com");
+
+        var id = await client.StartGenerationAsync();
+
+        var active = await (await client.GetAsync("/api/v1/generations/active")).ReadJsonAsync();
+        Assert.Equal(id, active.GetProperty("id").GetString());
+        Assert.True(_factory.R2.Contains((await StoredGenerationAsync(id)).SketchImage));
+    }
+
+    [Fact]
+    public async Task A_result_that_was_saved_while_the_answer_got_lost_counts_as_saved()
+    {
+        var client = await _factory.CreateSignedInClientAsync("fault.finish@example.com");
+        var id = await client.StartGenerationAsync();
+        await _factory.ProcessGenerationsAsync();
+        _factory.Inference.Succeed(Guid.Parse(id));
+
+        await _factory.With(new LostCommitAnswer()).Services.GetRequiredService<GenerationWorker>().RunOnceAsync();
+
+        var generation = await StoredGenerationAsync(id);
+        Assert.Equal(GenerationStatus.Succeeded, generation.Status);
+        var artwork = await _factory.StoredArtworkAsync(generation.ArtworkId!);
+        Assert.All([artwork.SketchedImage, artwork.AiImage, artwork.ThumbnailImage, artwork.OutlineImage],
+            image => Assert.True(_factory.R2.Contains(image!)));
+    }
+
+    private async Task<Generation> StoredGenerationAsync(string id)
+    {
+        using var scope = _factory.Services.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Generations
+            .AsNoTracking()
+            .SingleAsync(g => g.Id == Guid.Parse(id));
+    }
+
+    private async Task<List<Guid>> ActiveSessionsAsync(string email)
+    {
+        using var scope = _factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await db.Sessions
+            .Where(s => s.RevokedAt == null && db.Users.Any(u => u.UserId == s.UserId && u.Email == email))
+            .Select(s => s.Id)
+            .ToListAsync();
+    }
+}
