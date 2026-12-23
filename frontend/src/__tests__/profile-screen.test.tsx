@@ -7,9 +7,11 @@ import { router } from 'expo-router';
 import * as LocalAuthentication from 'expo-local-authentication';
 import * as SecureStore from 'expo-secure-store';
 import ProfileScreen from '@/app/(tabs)/profile';
+import { DrawingProvider } from '@/lib/drawing';
 import { PreferencesProvider } from '@/lib/preferences';
 import { session } from '@/lib/session';
 import { fakeResponse, fakeTokens, setUpNotifications, store, storedValue, testQueryClient } from '@/test-utils';
+import { line } from '@/test-utils/studio';
 
 jest.mock('expo-router', () => require('@/test-utils/router').expoRouter);
 
@@ -74,7 +76,9 @@ async function renderProfile() {
   await render(
     <QueryClientProvider client={testQueryClient()}>
       <PreferencesProvider>
-        <ProfileScreen />
+        <DrawingProvider>
+          <ProfileScreen />
+        </DrawingProvider>
       </PreferencesProvider>
     </QueryClientProvider>,
   );
@@ -195,6 +199,25 @@ describe('the profile, signed in', () => {
     profileFails = false;
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByLabelText('Signed in as Ada Lovelace, ada@example.com')).toBeTruthy();
+  });
+
+  it('asks before signing out drops a drawing that was never painted', async () => {
+    store('drawing-draft', [line('#FF0000')]);
+    const ask = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    await renderProfile();
+    await act(async () => {});
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign out' }));
+
+    const [title, message, buttons] = ask.mock.calls[0];
+    expect(title).toBe('Sign out without your drawing?');
+    expect(message).toBe('The drawing you haven’t colored in yet will be gone.');
+    expect(session.get().status).toBe('signedIn');
+    expect(storedValue('drawing-draft')).toEqual([line('#FF0000')]);
+
+    await act(async () => buttons!.find((button) => button.text === 'Sign out')!.onPress!());
+    await waitFor(() => expect(session.get().status).toBe('signedOut'));
+    expect(storedValue('drawing-draft')).toBeUndefined();
   });
 
   it('signs out, here and on the server', async () => {

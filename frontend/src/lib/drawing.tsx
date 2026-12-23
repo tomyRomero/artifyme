@@ -349,3 +349,9 @@ export function useUnpainted(): Unpainted | null {
   }
   return null;
 }
+
+// Whether a drawing would be gone after signing out. What is being painted won't.
+export function useUnfinished(): boolean {
+  const { drawings } = useDrawings();
+  return Object.values(drawings).some(({ paths, sent, original }) => !sameStrokes(paths, sent?.paths ?? original));
+}

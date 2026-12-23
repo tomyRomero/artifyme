@@ -1,6 +1,5 @@
 import { StyleSheet, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { router } from 'expo-router';
-import { signOut } from '@/api/account';
 import type { UserProfile } from '@/api/types';
 import {
   AppText,
@@ -16,6 +15,7 @@ import {
   SwitchRow,
 } from '@/components/ui';
 import { useProfile } from '@/hooks/use-profile';
+import { useSignOut } from '@/hooks/use-sign-out';
 import { promptBiometrics, useBiometrics } from '@/lib/biometrics';
 import { appVersion, inExpoGo, onWeb } from '@/lib/device';
 import { useNotificationSupport, useTurnOffNotifications, useTurnOnNotifications } from '@/lib/notifications';
@@ -167,6 +167,7 @@ function notificationsDetail(support: ReturnType<typeof useNotificationSupport>[
 }
 
 function Identity() {
+  const signOut = useSignOut();
   const { data: profile, isError, refetch } = useProfile();
   const preferences = usePreferences();
   const biometrics = useBiometrics();

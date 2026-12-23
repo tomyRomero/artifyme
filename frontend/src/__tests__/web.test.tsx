@@ -13,6 +13,7 @@ import { showAlert } from '@/lib/alerts';
 import { deviceModel, getInstallId } from '@/lib/device';
 import { notificationSupport } from '@/lib/notifications';
 import * as webImages from '@/lib/images.web';
+import { DrawingProvider } from '@/lib/drawing';
 import { PreferencesProvider } from '@/lib/preferences';
 import * as secureStore from '@/lib/secure-store.web';
 import { session, useSession } from '@/lib/session';
@@ -77,7 +78,9 @@ async function renderSignedIn(screenElement: React.ReactElement) {
   }) as typeof fetch;
   await render(
     <QueryClientProvider client={testQueryClient()}>
-      <PreferencesProvider>{screenElement}</PreferencesProvider>
+      <PreferencesProvider>
+        <DrawingProvider>{screenElement}</DrawingProvider>
+      </PreferencesProvider>
     </QueryClientProvider>,
   );
 }
