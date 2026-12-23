@@ -60,6 +60,9 @@ public class GenerationRepository : IGenerationRepository
         _context.GenerationStarts.Add(new GenerationStart { StartedAt = generation.CreatedAt });
         try
         {
+            // The limit looks back one day
+            var dayBefore = generation.CreatedAt.AddDays(-1);
+            await _context.GenerationStarts.Where(s => s.StartedAt < dayBefore).ExecuteDeleteAsync();
             await _context.SaveChangesAsync();
             return true;
         }

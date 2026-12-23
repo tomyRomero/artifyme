@@ -78,6 +78,20 @@ public sealed class DailyLimitTests : IDisposable
     }
 
     [Fact]
+    public async Task Starts_that_no_longer_count_are_not_kept()
+    {
+        var api = WithLimits(perPerson: 10, inAll: 10);
+        var client = await api.CreateSignedInClientAsync("old.starts@example.com");
+        await StartedAsync("old.starts@example.com", hoursAgo: 24.1);
+        await StartedAsync("old.starts@example.com", hoursAgo: 23.9);
+
+        await client.StartGenerationAsync();
+
+        using var scope = _factory.Services.CreateScope();
+        Assert.Equal(2, await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().GenerationStarts.CountAsync());
+    }
+
+    [Fact]
     public void The_limits_are_30_for_each_person_and_500_in_all_unless_set()
     {
         var settings = _factory.Services.GetRequiredService<IOptions<GenerationSettings>>().Value;
