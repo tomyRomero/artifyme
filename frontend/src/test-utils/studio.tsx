@@ -53,6 +53,10 @@ export function fakeStudioApi() {
     started: [] as GenerationRequest[],
     edits: [] as unknown[],
     refuseStart: null as Response | Error | null,
+    pollFailure: null as Error | null,
+    artworkFailure: null as Error | null,
+    // Holds the artwork back until it resolves
+    artworkHeld: null as Promise<void> | null,
     fetch: jest.fn<(url: string, init: RequestInit) => Promise<Response>>(),
   };
 
@@ -85,6 +89,9 @@ export function fakeStudioApi() {
       return fakeResponse(200, api.generation);
     }
     if (pathname.startsWith('/api/v1/generations/')) {
+      if (api.pollFailure) {
+        throw api.pollFailure;
+      }
       return fakeResponse(200, api.active ?? api.generation);
     }
     if (pathname === '/api/v1/auth/sessions/refresh') {

@@ -128,6 +128,12 @@ function Progress({ stage }: { stage: Stage }) {
             : 'You can close this. The painting carries on, and the artwork will be in your gallery.'}
         </AppText>
       </View>
+      {studio.flow.pollFailed && (
+        <Banner
+          tone="offline"
+          message="Can't check on your painting right now. It carries on, and shows here once ArtifyMe answers."
+        />
+      )}
       {generation && isInProgress(generation) && <NotificationOffer />}
       {cancelFailed && <Banner tone="error" message="Couldn't cancel. It may be about to finish." />}
       {generation && isInProgress(generation) && (

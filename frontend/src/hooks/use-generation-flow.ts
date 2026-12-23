@@ -17,6 +17,7 @@ export const generationKeys = {
 
 export interface GenerationFlow {
   generation: Generation | null;
+  pollFailed: boolean;
   start: (request: GenerationRequest, callbacks?: { onError?: (error: unknown) => void }) => void;
   isStarting: boolean;
   cancel: (callbacks?: { onError?: (error: unknown) => void }) => void;
@@ -44,8 +45,9 @@ export function useGenerationFlow(artworkId?: string): GenerationFlow {
   const followed = useQuery({
     queryKey: generationKeys.detail(id ?? ''),
     queryFn: ({ signal }) => getGeneration(id!, signal),
+    initialData: found?.id === id ? found : undefined,
     enabled: signedIn && id !== null,
-    refetchInterval: (query) => (query.state.data && isInProgress(query.state.data) ? POLL_INTERVAL_MS : false),
+    refetchInterval: (query) => (query.state.data && !isInProgress(query.state.data) ? false : POLL_INTERVAL_MS),
   });
   const generation = id === null ? null : (followed.data ?? null);
 
@@ -75,6 +77,7 @@ export function useGenerationFlow(artworkId?: string): GenerationFlow {
 
   return {
     generation,
+    pollFailed: followed.isError,
     start: (request, callbacks) => starting.mutate(request, { onError: (error) => callbacks?.onError?.(error) }),
     isStarting: starting.isPending,
     cancel: (callbacks) => {

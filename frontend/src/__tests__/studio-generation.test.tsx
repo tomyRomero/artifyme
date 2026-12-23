@@ -92,6 +92,21 @@ describe('while the artwork is painted', () => {
     expect(announce).toHaveBeenCalledWith('Your artwork is ready');
   });
 
+  it("says when it can't check on the painting, until it can again", async () => {
+    const lost = "Can't check on your painting right now. It carries on, and shows here once ArtifyMe answers.";
+    await send();
+    expect(await screen.findByText('In line: 2 ahead of you')).toBeTruthy();
+
+    api.pollFailure = new TypeError('Network request failed');
+    await waitFor(() => expect(screen.getByText(lost)).toBeTruthy(), nextPoll);
+    expect(screen.getByText('In line: 2 ahead of you')).toBeTruthy();
+
+    api.pollFailure = null;
+    api.generation = generation({ status: 'running', position: null, step: 10 });
+    await waitFor(() => expect(screen.getByText('Painting… 10 of 25')).toBeTruthy(), nextPoll);
+    expect(screen.queryByText(lost)).toBeNull();
+  });
+
   it('cancels, back to the words', async () => {
     await send();
 
