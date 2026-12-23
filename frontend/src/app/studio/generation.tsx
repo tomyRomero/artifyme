@@ -24,7 +24,7 @@ import {
   SideBySide,
 } from '@/components/ui';
 import { useBackButton } from '@/hooks/use-back-button';
-import { useBeside, useLargeText, useRoom, useTablet } from '@/hooks/use-room';
+import { useBeside, useLargeText, useRoom, useTablet, useUprightTablet } from '@/hooks/use-room';
 import { POLL_INTERVAL_MS, useGenerationArtwork } from '@/hooks/use-generation-flow';
 import { useHaptics } from '@/lib/haptics';
 import { useNotificationSupport, useTurnOnNotifications } from '@/lib/notifications';
@@ -32,7 +32,7 @@ import { usePreferences } from '@/lib/preferences';
 import { stageOf, stageProgress, stageText, type Problem, type Stage } from '@/lib/generation-stage';
 import { useCloseStudio, useStudio } from '@/lib/studio';
 import { paint } from '@/theme/colors';
-import { columnWidth, gutter, minTouchTarget } from '@/theme/tokens';
+import { gutter, minTouchTarget } from '@/theme/tokens';
 
 export default function GenerationScreen() {
   const studio = useStudio();
@@ -43,6 +43,7 @@ export default function GenerationScreen() {
   const stage = stageOf(flow.generation, studio.startError);
   const artwork = useGenerationArtwork(flow.generation);
   const failed = stage.kind === 'failed';
+  const beside = useBeside();
 
   const leave = useEffectEvent(() => {
     flow.reset();
@@ -81,7 +82,7 @@ export default function GenerationScreen() {
           )}
         </ScreenHeader>
       }
-      footer={failed && <WaysOn problem={stage.problem} />}
+      footer={failed && !beside && <WaysOn problem={stage.problem} />}
       over={
         stopFailed && (
           <View pointerEvents="box-none" style={[styles.strip, { top: screenTop(insets) + minTouchTarget + 8 }]}>
@@ -121,32 +122,41 @@ function Waiting({ stage }: { stage: Stage }) {
   const { artworkNotifications } = usePreferences();
   const turnOn = useTurnOnNotifications();
   const notifying = support?.available === true && support.allowed && artworkNotifications;
-  const sketchHeight = height * 0.3947;
-  const sketchWidth = (sketchHeight * 2) / 3;
+  const beside = useBeside();
+  // Next to the words it is where the painting will be, and as large
+  const besideWidth = usePaperWidth();
+  const upright = useUprightTablet();
+  const aboveWidth = ((upright ? height - 550 : height * 0.3947) * 2) / 3;
+  const sketchWidth = beside ? besideWidth : aboveWidth;
+  const line = <WaitingLine ahead={stage.kind === 'queued' ? (stage.ahead ?? 0) : 0} />;
+
+  const picture = (
+    <>
+      <Sheet tilt={beside ? 0 : -2} style={[!beside && styles.waitingSketch, { width: sketchWidth }]}>
+        <Sketch strokes={sent?.paths ?? drawing.paths} width={sketchWidth} height={sketchWidth * 1.5} />
+      </Sheet>
+      {!beside && line}
+    </>
+  );
 
   return (
-    <View style={styles.fill}>
-      <Sheet tilt={-2} style={[styles.waitingSketch, { width: sketchWidth }]}>
-        <Sketch strokes={sent?.paths ?? drawing.paths} width={sketchWidth} height={sketchHeight} />
-      </Sheet>
-      <WaitingLine ahead={stage.kind === 'queued' ? (stage.ahead ?? 0) : 0} />
-      <View style={styles.waitingWords}>
-        <Status title={stageText(stage)} style={styles.waitingStatus}>
-          {flow.pollFailed ? (
-            <CannotCheck />
-          ) : (
-            <AppText variant="callout" style={styles.centered}>
-              {notifying ? 'You’ll get a notification when it’s ready.' : 'Yours starts by itself. You can leave.'}
-            </AppText>
-          )}
-        </Status>
-        {support?.available === true && support.canAsk && !notifying && (
-          <View style={styles.action}>
-            <Button size="lg" icon="bell" label="Notify me when it’s ready" onPress={turnOn} />
-          </View>
+    <SideBySide padded picture={picture}>
+      {beside && line}
+      <Status title={stageText(stage)} aside={beside} style={[styles.waitingStatus, beside && styles.underShelf]}>
+        {flow.pollFailed ? (
+          <CannotCheck />
+        ) : (
+          <AppText variant="callout" style={!beside && styles.centered}>
+            {notifying ? 'You’ll get a notification when it’s ready.' : 'Yours starts by itself. You can leave.'}
+          </AppText>
         )}
-      </View>
-    </View>
+      </Status>
+      {support?.available === true && support.canAsk && !notifying && (
+        <View style={[styles.action, beside && styles.actionBeside]}>
+          <Button size="lg" icon="bell" label="Notify me when it’s ready" onPress={turnOn} />
+        </View>
+      )}
+    </SideBySide>
   );
 }
 
@@ -233,10 +243,9 @@ function Painting({ stage, artwork }: { stage: Stage; artwork: ArtworkDetails | 
 function usePaperWidth(): number {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  if (useBeside()) {
-    return Math.min(width * 0.4, (height - insets.top - insets.bottom - 140) / 1.5);
-  }
-  return Math.min(width * 0.8, Math.max(height * 0.3685, (height - 391) / 1.5));
+  const beside = useBeside();
+  const space = height - insets.top - insets.bottom - (beside ? 140 : 295);
+  return Math.min(width * (beside ? 0.4 : 0.8), Math.max(120, space / 1.5));
 }
 
 function CannotCheck() {
@@ -258,7 +267,7 @@ interface StatusProps {
 
 function Status({ title, aside = false, style, children }: StatusProps) {
   return (
-    <View style={[styles.status, style, aside && styles.statusBeside]}>
+    <View style={[styles.status, aside && styles.statusBeside, style]}>
       <AppText variant="title1" accessibilityRole="header" style={!aside && styles.centered}>
         {title}
       </AppText>
@@ -308,11 +317,12 @@ function Failed({ problem }: { problem: Problem }) {
 
   return (
     <SideBySide padded picture={picture}>
-      <Status title={problem.title} aside={beside} style={[styles.problem, { marginTop: 61 * room }]}>
+      <Status title={problem.title} aside={beside} style={[styles.problem, !beside && { marginTop: 61 * room }]}>
         <AppText color="inkMuted" balanced style={!beside && styles.centered}>
           {problem.message}
         </AppText>
       </Status>
+      {beside && <WaysOn problem={problem} />}
     </SideBySide>
   );
 }
@@ -380,9 +390,6 @@ function useMilestones(stage: Stage, ready: boolean) {
 }
 
 const styles = StyleSheet.create({
-  fill: {
-    flexGrow: 1,
-  },
   stop: {
     marginRight: -4,
   },
@@ -408,6 +415,7 @@ const styles = StyleSheet.create({
   },
   statusBeside: {
     marginTop: 0,
+    marginBottom: 24,
   },
   steps: {
     fontVariant: ['tabular-nums'],
@@ -420,16 +428,12 @@ const styles = StyleSheet.create({
     marginTop: 18,
     marginBottom: 35,
   },
-  waitingWords: {
-    flexGrow: 1,
-    alignSelf: 'center',
-    width: '100%',
-    maxWidth: columnWidth + gutter * 2,
-    paddingHorizontal: gutter,
-  },
   waitingStatus: {
     gap: 8,
     marginTop: 24,
+  },
+  underShelf: {
+    marginTop: 28,
   },
   // At the bottom, unless large text pushes it further down
   action: {
