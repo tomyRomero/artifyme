@@ -60,9 +60,28 @@ async function drag(...points: [number, number][]) {
 // The gesture's own callbacks, for moments the test helper can't stop at
 function drawCallbacks() {
   const { handlers } = getByGestureTestId('draw') as unknown as {
-    handlers: Record<'onBegin' | 'onUpdate' | 'onFinalize' | 'onTouchesDown', (event: object) => void>;
+    handlers: Record<
+      'onBegin' | 'onUpdate' | 'onFinalize' | 'onTouchesDown' | 'onTouchesMove' | 'onTouchesUp',
+      (event: object) => void
+    >;
   };
   return handlers;
+}
+
+const touch = (id: number, x: number, y: number) => ({ id, x, y });
+
+function touches(down: ReturnType<typeof touch>[], changed = down) {
+  return { numberOfTouches: down.length, allTouches: down, changedTouches: changed };
+}
+
+async function twoFingerTap() {
+  await act(async () =>
+    fireGestureHandler(getByGestureTestId('two-finger-tap'), [
+      { state: State.BEGAN },
+      { state: State.ACTIVE },
+      { state: State.END },
+    ]),
+  );
 }
 
 describe('the canvas', () => {
@@ -88,7 +107,7 @@ describe('the canvas', () => {
     const finger = drawCallbacks();
 
     await act(async () => {
-      finger.onTouchesDown({ numberOfTouches: 1 });
+      finger.onTouchesDown(touches([touch(1, 100, 100)]));
       finger.onBegin({ x: 100, y: 100 });
       finger.onUpdate({ x: 120, y: 100 });
     });
@@ -132,9 +151,9 @@ describe('the canvas', () => {
     const finger = drawCallbacks();
 
     await act(async () => {
-      finger.onTouchesDown({ numberOfTouches: 1 });
+      finger.onTouchesDown(touches([touch(1, 10, 10)]));
       finger.onBegin({ x: 10, y: 10 });
-      finger.onTouchesDown({ numberOfTouches: 2 });
+      finger.onTouchesDown(touches([touch(1, 10, 10), touch(2, 80, 10)], [touch(2, 80, 10)]));
       finger.onUpdate({ x: 60, y: 10 });
     });
     expect(screen.queryAllByTestId('stroke')).toHaveLength(0);
@@ -151,15 +170,61 @@ describe('the canvas', () => {
     await drag([5, 5], [50, 5]);
     await drag([5, 50], [50, 50]);
 
-    await act(async () =>
-      fireGestureHandler(getByGestureTestId('two-finger-tap'), [
-        { state: State.BEGAN },
-        { state: State.ACTIVE },
-        { state: State.END },
-      ]),
-    );
+    await twoFingerTap();
 
     expect(drawn()).toHaveLength(1);
+  });
+
+  describe('when a second finger lands on a stroke that has started', () => {
+    // A palm at the bottom, while the first finger draws along the top
+    const palm = touch(2, 200, 300);
+
+    async function startStroke() {
+      await renderCanvas();
+      const finger = drawCallbacks();
+      await act(async () => {
+        finger.onTouchesDown(touches([touch(1, 10, 10)]));
+        finger.onBegin({ x: 10, y: 10, numberOfPointers: 1 });
+        finger.onUpdate({ x: 60, y: 10, numberOfPointers: 1 });
+        finger.onTouchesDown(touches([touch(1, 60, 10), palm], [palm]));
+        // With two fingers down, the point is halfway between them
+        finger.onUpdate({ x: 130, y: 155, numberOfPointers: 2 });
+      });
+      return finger;
+    }
+
+    it('keeps drawing with the first one, and undoes nothing', async () => {
+      const finger = await startStroke();
+
+      await act(async () => {
+        finger.onTouchesMove(touches([touch(1, 100, 10), palm], [touch(1, 100, 10)]));
+        finger.onTouchesUp(touches([touch(1, 100, 10)], [palm]));
+        finger.onUpdate({ x: 110, y: 10, numberOfPointers: 1 });
+        finger.onTouchesUp(touches([], [touch(1, 110, 10)]));
+        finger.onFinalize({});
+      });
+      await twoFingerTap();
+
+      expect(drawn().map((stroke) => stroke.path)).toEqual([
+        ['M20,20', 'Q90,20 128.5,20', 'Q167,20 185.6,20', 'Q204.1,20 212.1,20', 'L220,20'],
+      ]);
+    });
+
+    it('ends the stroke when the first one lifts, and draws nothing with the second', async () => {
+      const finger = await startStroke();
+
+      await act(async () => {
+        finger.onTouchesUp(touches([palm], [touch(1, 60, 10)]));
+        finger.onUpdate({ x: 200, y: 300, numberOfPointers: 1 });
+      });
+      expect(drawn()).toHaveLength(1);
+      await act(async () => {
+        finger.onTouchesUp(touches([], [palm]));
+        finger.onFinalize({});
+      });
+
+      expect(drawn().map((stroke) => stroke.path)).toEqual([['M20,20', 'Q90,20 105,20', 'L120,20']]);
+    });
   });
 
   it('tells screen readers what the canvas is and how much is on it', async () => {

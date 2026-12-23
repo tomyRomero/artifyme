@@ -36,7 +36,12 @@ interface ArtboardProps {
 interface Recording extends Pen {
   points: Point[];
   finger: Point;
+  // Past the wobble of a finger held still
+  moved: boolean;
 }
+
+// In artboard units
+const WOBBLE = 20;
 
 const DRAG_TO_DRAW: Record<Shape, string> = {
   line: 'Drag to draw a line',
@@ -64,6 +69,8 @@ export function Artboard({ strokes, pen, grid = false, onStroke, onUndo, onResiz
   const recording = useRef<Recording | null>(null);
   const [live, setLive] = useState<Stroke | null>(null);
   const secondFinger = useRef(false);
+  const drawingTouch = useRef<number | null>(null);
+  const undoBlocked = useRef(false);
 
   // The gesture is created once and reads the latest props from here
   const latest = useRef({ pen, onStroke, onUndo, scale: 0 });
@@ -76,13 +83,47 @@ export function Artboard({ strokes, pen, grid = false, onStroke, onUndo, onResiz
     const toArtboard = ({ x, y }: Point): Point => ({ x: x * latest.current.scale, y: y * latest.current.scale });
     const show = (current: Recording | null) => setLive(current && recorded(current, current.finger));
 
+    const moveTo = (position: Point) => {
+      const current = recording.current;
+      if (!current) {
+        return;
+      }
+      current.finger = toArtboard(position);
+      const [start] = current.points;
+      current.moved ||= Math.hypot(current.finger.x - start.x, current.finger.y - start.y) > WOBBLE;
+      if (current.shape) {
+        show(current);
+        return;
+      }
+      const next = smoothPoint(current.points.at(-1), current.finger);
+      if (next) {
+        current.points.push(next);
+        show(current);
+      }
+    };
+
+    const finish = () => {
+      const current = recording.current;
+      recording.current = null;
+      show(null);
+      if (current) {
+        const points = current.shape ? current.points : endStroke(current.points, current.finger);
+        latest.current.onStroke(recorded({ ...current, points }, current.finger));
+      }
+    };
+
     const draw = Gesture.Pan()
       .minDistance(0)
       .runOnJS(true)
-      // A second finger cancels the stroke and becomes a two-finger tap
       .onTouchesDown((event) => {
         secondFinger.current = event.numberOfTouches > 1;
-        if (secondFinger.current) {
+        if (!secondFinger.current) {
+          drawingTouch.current = event.changedTouches[0].id;
+          undoBlocked.current = false;
+        } else if (recording.current?.moved) {
+          // A palm or a stray finger: the stroke goes on, and lifting both isn't an undo
+          undoBlocked.current = true;
+        } else {
           recording.current = null;
           show(null);
         }
@@ -92,35 +133,31 @@ export function Artboard({ strokes, pen, grid = false, onStroke, onUndo, onResiz
           return;
         }
         const finger = toArtboard(event);
-        recording.current = { ...latest.current.pen, points: [finger], finger };
+        recording.current = { ...latest.current.pen, points: [finger], finger, moved: false };
         show(recording.current);
       })
       .onUpdate((event) => {
-        const current = recording.current;
-        if (!current) {
+        // With more fingers down, this is the point between them
+        if (event.numberOfPointers > 1) {
           return;
         }
-        current.finger = toArtboard(event);
-        if (current.shape) {
-          show(current);
-          return;
+        moveTo(event);
+      })
+      .onTouchesMove((event) => {
+        const finger = event.allTouches.find((touch) => touch.id === drawingTouch.current);
+        if (event.numberOfTouches > 1 && finger) {
+          moveTo(finger);
         }
-        const next = smoothPoint(current.points.at(-1), current.finger);
-        if (next) {
-          current.points.push(next);
-          show(current);
+      })
+      .onTouchesUp((event) => {
+        if (event.changedTouches.some((touch) => touch.id === drawingTouch.current)) {
+          finish();
         }
       })
       // Also runs when the system cancels the touch, so the stroke is kept
       .onFinalize(() => {
-        const current = recording.current;
-        recording.current = null;
         secondFinger.current = false;
-        show(null);
-        if (current) {
-          const points = current.shape ? current.points : endStroke(current.points, current.finger);
-          latest.current.onStroke(recorded({ ...current, points }, current.finger));
-        }
+        finish();
       })
       .withTestId('draw');
 
@@ -128,7 +165,7 @@ export function Artboard({ strokes, pen, grid = false, onStroke, onUndo, onResiz
       .minPointers(2)
       .runOnJS(true)
       .onEnd((_event, success) => {
-        if (success) {
+        if (success && !undoBlocked.current) {
           latest.current.onUndo();
         }
       })
