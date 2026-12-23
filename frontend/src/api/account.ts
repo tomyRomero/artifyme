@@ -1,4 +1,4 @@
-import { ApiError, request } from './client';
+import { ApiError, renewalSettled, request } from './client';
 import { appVersion, deviceModel, getInstallId, platform } from '@/lib/device';
 import { session } from '@/lib/session';
 import type { DeviceSession, Registration, SessionTokens, UserProfile } from './types';
@@ -57,6 +57,7 @@ export async function signOut(keepFor?: { email: string }): Promise<void> {
   if (keepFor) {
     // No notifications for a kept session. Renewing would replace the refresh token being kept.
     request(PUSH_TOKEN, { method: 'DELETE', renew: false }).catch(() => {});
+    await renewalSettled();
     if (await session.signOutAndSave(keepFor.email)) {
       return;
     }

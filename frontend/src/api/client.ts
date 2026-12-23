@@ -102,6 +102,11 @@ async function renewTokens(staleRefreshToken: string): Promise<Tokens | null> {
   return renewal;
 }
 
+// Waits for a refresh in flight, whatever comes of it
+export async function renewalSettled(): Promise<void> {
+  await renewal?.catch(() => {});
+}
+
 async function send(path: string, options: RequestOptions, accessToken: string | null): Promise<Response> {
   const { method = 'GET', query, body, signal } = options;
 
