@@ -1,6 +1,6 @@
 import React from 'react';
 import { Image, type ImageProps } from 'expo-image';
-import { imageCacheKey } from '@/lib/images';
+import { imageCacheKey } from '@/lib/image-cache-key';
 
 interface SignedImageProps extends Omit<ImageProps, 'source'> {
   url: string | null;

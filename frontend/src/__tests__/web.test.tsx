@@ -4,11 +4,12 @@ import { Alert, Appearance, Platform } from 'react-native';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react-native';
 import ProfileScreen from '@/app/(tabs)/profile';
-import ArtworkScreen from '@/app/artwork/[id]';
+import ArtworkScreen from '@/app/artwork/[id]/index';
 import { useReduceMotion, useScreenReader } from '@/hooks/use-accessibility';
 import { showAlert } from '@/lib/alerts';
 import { deviceModel } from '@/lib/device';
 import { notificationSupport } from '@/lib/notifications';
+import * as webImages from '@/lib/images.web';
 import { PreferencesProvider } from '@/lib/preferences';
 import * as secureStore from '@/lib/secure-store.web';
 import { session, useSession } from '@/lib/session';
@@ -21,6 +22,7 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ id: 'a1' }),
 }));
 
+jest.mock('@/lib/images', () => jest.requireActual('@/lib/images.web'));
 // Has no web version, and fails as soon as it's loaded
 jest.mock('expo-media-library', () => {
   throw new TypeError('Class extends value undefined is not a constructor or null');
@@ -164,12 +166,33 @@ describe('in a browser', () => {
     expect(setColorScheme).not.toHaveBeenCalled();
   });
 
-  it("leaves out what needs the phone's share sheet and photos", async () => {
+  it('saves the painting where there is no share sheet', async () => {
     await renderSignedIn(<ArtworkScreen />);
 
-    expect(await screen.findByRole('button', { name: 'Edit' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Delete' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Redraw' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Share' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Save to Photos' })).toBeNull();
+  });
+
+  it('shares and saves the full image', async () => {
+    global.fetch = (async () => ({ ok: true, blob: async () => ({ type: 'image/webp' }) })) as unknown as typeof fetch;
+    const share = jest.fn(async (_: { files: File[] }) => {});
+    Object.assign(navigator, { share });
+    const link = { click: jest.fn(), href: '', download: '' };
+    class NamedFile {
+      constructor(
+        readonly parts: unknown[],
+        readonly name: string,
+      ) {}
+    }
+    Object.assign(globalThis, { document: { createElement: () => link }, File: NamedFile });
+    Object.assign(URL, { createObjectURL: () => 'blob:1' });
+
+    await webImages.shareImage('https://images.test/a.webp?signature=s');
+    expect(share.mock.calls[0][0].files[0].name).toBe('a.webp');
+
+    expect(await webImages.saveImage('https://images.test/a.webp?signature=s')).toBe(true);
+    expect(link).toMatchObject({ href: 'blob:1', download: 'a.webp' });
+    expect(link.click).toHaveBeenCalled();
   });
 });

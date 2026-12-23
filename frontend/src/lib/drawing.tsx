@@ -136,7 +136,7 @@ function isStrokes(value: unknown): value is Stroke[] {
   );
 }
 
-// Compared by identity: strokes are never changed in place
+// Strokes are never changed in place, so comparing them by identity is enough
 function sameStrokes(a: Stroke[], b: Stroke[]): boolean {
   return a.length === b.length && a.every((stroke, index) => stroke === b[index]);
 }
@@ -189,6 +189,8 @@ export function DrawingProvider({ children }: { children: ReactNode }) {
 
 export interface Drawing {
   paths: Stroke[];
+  // The strokes being painted, which stay when more is drawn
+  sent: Stroke[] | null;
   // Once the draft has been read
   loaded: boolean;
   changed: boolean;
@@ -229,6 +231,7 @@ export function useDrawing(id: string = NEW_DRAWING): Drawing {
   const entry = drawings[id] ?? BLANK;
   return {
     paths: entry.paths,
+    sent: entry.sent,
     loaded,
     changed: !sameStrokes(entry.paths, entry.original),
     changedSinceSent: !sameStrokes(entry.paths, entry.sent ?? entry.original),

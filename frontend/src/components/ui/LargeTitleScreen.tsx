@@ -5,13 +5,15 @@ import { nativeDriver } from '@/theme/motion';
 import { gutter, spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 import { AppText } from './AppText';
+import { useTabBarSpace } from './TabBar';
 
 const BAR_HEIGHT = 44;
 
-// Like iOS Settings: the big title scrolls away and a small one fades into the bar above
+// The big title scrolls away and a small one fades into the bar above, as in iOS Settings
 export function LargeTitleScreen({ title, children }: { title: string; children: ReactNode }) {
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
+  const bottom = useTabBarSpace();
   const [scrollY] = useState(() => new Animated.Value(0));
   const [titleHeight, setTitleHeight] = useState(0);
 
@@ -43,7 +45,7 @@ export function LargeTitleScreen({ title, children }: { title: string; children:
           useNativeDriver: nativeDriver,
         })}
         scrollEventThrottle={16}
-        contentContainerStyle={styles.content}
+        contentContainerStyle={[styles.content, { paddingBottom: bottom }]}
       >
         <AppText
           variant="display"

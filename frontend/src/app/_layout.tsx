@@ -112,7 +112,7 @@ function useWelcome() {
   }, [loaded, welcomed, navigationReady]);
 }
 
-// The stack waits for the lock: iOS shows a modal above anything drawn beside it
+// The stack waits for the lock, since iOS shows a modal above anything drawn beside it
 function LockableApp() {
   const { colors } = useTheme();
   const { loaded, appLock } = usePreferences();
@@ -148,7 +148,6 @@ function AppStack() {
     <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.wall } }}>
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="about" options={{ presentation: 'modal' }} />
-      <Stack.Screen name="artwork/[id]" options={{ presentation: 'modal' }} />
       {/* A stray swipe would lose the sketch */}
       <Stack.Screen name="studio" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
       <Stack.Screen name="welcome" options={{ presentation: 'fullScreenModal', gestureEnabled: false }} />
@@ -160,10 +159,12 @@ function AppStack() {
             : { presentation: 'formSheet', sheetAllowedDetents: 'fitToContents', sheetCornerRadius: 47 }
         }
       />
-      <Stack.Screen name="devices" />
       <Stack.Screen name="contact" options={{ presentation: 'modal' }} />
       <Stack.Screen name="login" options={{ presentation: 'modal' }} />
       <Stack.Screen name="signup" options={{ presentation: 'modal' }} />
+      <Stack.Screen name="artwork/[id]/index" />
+      <Stack.Screen name="artwork/[id]/made" />
+      <Stack.Screen name="devices" />
       <Stack.Screen name="password" options={{ presentation: 'modal' }} />
       <Stack.Screen name="delete-account" options={{ presentation: 'modal' }} />
     </Stack>

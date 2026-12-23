@@ -6,7 +6,7 @@ import { screen } from '@testing-library/react-native';
 import { renderRouter } from 'expo-router/testing-library';
 import { PreferencesProvider } from '@/lib/preferences';
 import { testQueryClient } from '@/test-utils';
-import { ArtworkCard } from '../ArtworkCard';
+import { Pair } from '../Pair';
 
 // The long-press menu is only drawn on the new architecture, which Jest doesn't report
 jest.mock('expo-router/build/link/preview/native', () => {
@@ -17,7 +17,7 @@ jest.mock('expo-router/build/link/preview/native', () => {
   return native;
 });
 
-const WIDTH = 160;
+const WIDTH = 360;
 
 function Row() {
   return (
@@ -25,9 +25,11 @@ function Row() {
       <PreferencesProvider>
         <View testID="row">
           {['Couch', 'Harbour'].map((title) => (
-            <ArtworkCard
+            <Pair
               key={title}
               width={WIDTH}
+              flipped={false}
+              onSaved={() => {}}
               artwork={{
                 id: title,
                 title,
@@ -43,9 +45,9 @@ function Row() {
   );
 }
 
-describe('ArtworkCard', () => {
+describe('Pair', () => {
   it('takes one place in its row, with the long-press menu inside it', async () => {
-    await renderRouter({ index: Row, 'artwork/[id]': () => null });
+    await renderRouter({ index: Row, 'artwork/[id]/index': () => null });
     const places = screen.getByTestId('row').children;
     expect(places).toHaveLength(2);
     for (const place of places) {

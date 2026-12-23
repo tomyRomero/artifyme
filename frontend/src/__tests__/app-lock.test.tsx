@@ -2,12 +2,13 @@ import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import React from 'react';
 import { Text } from 'react-native';
 import * as LocalAuthentication from 'expo-local-authentication';
-import { router, Slot } from 'expo-router';
+import * as Notifications from 'expo-notifications';
+import { Slot } from 'expo-router';
 import { renderRouter, screen } from 'expo-router/testing-library';
 import { act, fireEvent } from '@testing-library/react-native';
 import RootLayout, { unstable_settings } from '@/app/_layout';
 import { session } from '@/lib/session';
-import { fakeTokens, store } from '@/test-utils';
+import { fakeTokens, setUpNotifications, store } from '@/test-utils';
 
 jest.mock('expo-font', () => ({ ...jest.requireActual<object>('expo-font'), useFonts: () => [true, null] }));
 
@@ -26,7 +27,8 @@ async function launch(initialUrl: string) {
       _layout: { default: RootLayout, unstable_settings },
       '(tabs)/_layout': () => <Slot />,
       '(tabs)/index': page('Gallery'),
-      'artwork/[id]': page('A private artwork'),
+      'artwork/[id]/index': page('A private artwork'),
+      'artwork/[id]/made': page('How it was made'),
       welcome: page('Welcome'),
       ...Object.fromEntries(OTHERS.map((name) => [name, page(name)])),
     },
@@ -59,11 +61,14 @@ describe('with the app lock on', () => {
     expect(screen.queryByText('ArtifyMe is locked')).toBeNull();
   });
 
-  it('keeps a link opened at the lock for after it', async () => {
+  it('keeps the notification that opened the app for after it', async () => {
+    setUpNotifications({ allowed: true });
+    jest.mocked(Notifications.getLastNotificationResponse).mockReturnValueOnce({
+      notification: { request: { content: { data: { url: '/artwork/a1' } } } },
+    } as unknown as Notifications.NotificationResponse);
     await launch('/');
-    await screen.findByRole('header', { name: 'ArtifyMe is locked' });
 
-    await act(async () => router.push('/artwork/a1'));
+    await screen.findByRole('header', { name: 'ArtifyMe is locked' });
     expect(screen.queryByText('A private artwork', { includeHiddenElements: true })).toBeNull();
 
     auth.authenticateAsync.mockResolvedValue({ success: true });

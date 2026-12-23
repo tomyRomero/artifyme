@@ -20,7 +20,16 @@ export function Glass({ children, style }: GlassProps) {
     );
   }
   return (
-    <View style={[styles.sheet, { backgroundColor: colors.glass, borderColor: colors.glassEdge }, style]}>
+    <View
+      style={[
+        styles.sheet,
+        {
+          backgroundColor: colors.glass,
+          boxShadow: `inset 0 0 0 0.5px ${colors.glassEdge}, inset 0 1px 0 ${colors.glassEdge}`,
+        },
+        style,
+      ]}
+    >
       {children}
     </View>
   );
@@ -28,7 +37,6 @@ export function Glass({ children, style }: GlassProps) {
 
 const styles = StyleSheet.create({
   sheet: {
-    borderWidth: StyleSheet.hairlineWidth,
     ...(Platform.OS === 'web' && ({ backdropFilter: 'blur(18px) saturate(1.7)' } as ViewStyle)),
   },
 });

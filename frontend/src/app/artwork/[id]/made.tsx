@@ -1,0 +1,158 @@
+import { StyleSheet, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
+import type { ArtworkDetails, HowItWasMade } from '@/api/types';
+import { PainterNote } from '@/components/artwork/PainterNote';
+import { LoadError } from '@/components/shared/LoadError';
+import SignedImage from '@/components/shared/SignedImage';
+import { AppText, EmptyState, Screen, ScreenHeader, Sheet } from '@/components/ui';
+import { useArtwork } from '@/hooks/use-artworks';
+import { useStyles } from '@/hooks/use-styles';
+import { duration } from '@/lib/time';
+import { useTheme } from '@/theme/use-theme';
+
+const DEVICES: Record<string, string> = { mps: 'Apple GPU', cuda: 'NVIDIA GPU', cpu: 'CPU' };
+
+export default function MadeScreen() {
+  const { id } = useLocalSearchParams<{ id: string }>();
+  const query = useArtwork(id);
+  const artwork = query.data;
+  // Reloaded in a browser, there is no artwork beneath to go back to
+  const leave = () => router.dismissTo({ pathname: '/artwork/[id]', params: { id } });
+
+  return (
+    <Screen wall="artwork" scroll edges={['top', 'bottom']} header={<ScreenHeader onLeave={leave} />}>
+      <View style={styles.content}>
+        <AppText variant="display" accessibilityRole="header" style={styles.title}>
+          How it was made
+        </AppText>
+        {artwork?.howItWasMade ? (
+          <Making artwork={artwork} making={artwork.howItWasMade} />
+        ) : query.isError ? (
+          <LoadError title="Can't load this drawing" error={query.error} onRetry={() => query.refetch()} />
+        ) : query.isPending && query.fetchStatus === 'fetching' ? null : (
+          <EmptyState
+            title="Nobody wrote it down"
+            body="This one was made before ArtifyMe kept notes."
+            action={{ label: 'Back', onPress: leave }}
+          />
+        )}
+      </View>
+    </Screen>
+  );
+}
+
+function Making({ artwork, making }: { artwork: ArtworkDetails; making: HowItWasMade }) {
+  const { colors } = useTheme();
+  const style = useStyles().data?.find((option) => option.id === artwork.style)?.name ?? artwork.style;
+  const seconds = making.startedAt ? (Date.parse(making.finishedAt) - Date.parse(making.startedAt)) / 1000 : null;
+  const description = artwork.description?.trim() ?? '';
+  // The words can have been changed since
+  const added = making.prompt.startsWith(description) ? making.prompt.slice(description.length) : null;
+
+  const facts: [string, string | null][] = [
+    ['Style', style],
+    ['Model', making.model],
+    ['Steps', String(making.steps)],
+    ['Seed', String(making.seed)],
+    ['Painted in', seconds === null ? null : duration(seconds)],
+    ['Ran on', making.device ? (DEVICES[making.device] ?? making.device) : null],
+  ];
+  const known = facts.filter((fact): fact is [string, string] => Boolean(fact[1]));
+
+  return (
+    <View>
+      <View style={styles.pictures}>
+        <Picture caption="Your sketch" url={artwork.sketchImageUrl} tilt={-2} />
+        <Picture caption="The outline" url={making.outlineImageUrl} tilt={1} />
+        <Picture caption="The painting" url={artwork.aiImageUrl} tilt={-1} margin={5} />
+      </View>
+      <View style={styles.section}>
+        <PainterNote verb="read" description={added === null ? making.prompt : description} added={added || null} />
+      </View>
+      <View style={styles.section}>
+        {known.map(([label, value], index) => (
+          <View
+            key={label}
+            accessible
+            accessibilityLabel={`${label}: ${value}`}
+            style={[styles.fact, index > 0 && { borderTopWidth: 1, borderTopColor: colors.line }]}
+          >
+            <AppText color="inkMuted" style={styles.label}>
+              {label}
+            </AppText>
+            <AppText variant="strong" style={styles.value}>
+              {value}
+            </AppText>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+interface PictureProps {
+  caption: string;
+  url: string | null;
+  tilt: number;
+  margin?: number;
+}
+
+function Picture({ caption, url, tilt, margin }: PictureProps) {
+  return (
+    <View accessible accessibilityRole="image" accessibilityLabel={caption} style={styles.picture}>
+      <Sheet tilt={tilt} margin={margin} style={styles.sheet}>
+        <SignedImage url={url} style={styles.image} />
+      </Sheet>
+      <AppText variant="label" style={styles.caption}>
+        {caption}
+      </AppText>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: {
+    flex: 1,
+    width: '100%',
+    maxWidth: 640,
+    alignSelf: 'center',
+  },
+  title: {
+    marginTop: 8,
+  },
+  pictures: {
+    flexDirection: 'row',
+    gap: 20,
+    marginTop: 20,
+    marginHorizontal: 2,
+    maxWidth: 480,
+  },
+  picture: {
+    flex: 1,
+  },
+  sheet: {
+    aspectRatio: 2 / 3,
+  },
+  image: {
+    flex: 1,
+  },
+  caption: {
+    marginTop: 14,
+    textAlign: 'center',
+  },
+  section: {
+    marginTop: 20,
+  },
+  fact: {
+    flexDirection: 'row',
+    gap: 14,
+    paddingVertical: 8,
+  },
+  label: {
+    width: 92,
+  },
+  value: {
+    flex: 1,
+    fontVariant: ['tabular-nums'],
+  },
+});

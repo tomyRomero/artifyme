@@ -6,8 +6,8 @@ import type { Generation, GenerationRequest } from '@/api/types';
 import { useSession } from '@/lib/session';
 import { artworkKeys } from './use-artworks';
 
-const POLL_INTERVAL_MS = 1000;
-const ACTIVE_POLL_INTERVAL_MS = 2000;
+export const POLL_INTERVAL_MS = 1000;
+export const ACTIVE_POLL_INTERVAL_MS = 2000;
 
 // In a browser that is offline, React Query would wait without a word; a failed request can be shown
 const EVEN_OFFLINE = { networkMode: 'always' } as const;
@@ -112,7 +112,7 @@ function lostGeneration(queryClient: QueryClient, id: string): Generation {
   return { ...known, status: 'failed', error: 'generation_failed', position: null };
 }
 
-// Keyed by the generation: a redrawn artwork's own cache still has the old image
+// Keyed by the generation, since a redrawn artwork's own cache still has the old image
 export function useGenerationArtwork(generation: Generation | null) {
   const signedIn = useSession().status === 'signedIn';
   const artworkId = generation?.status === 'succeeded' ? generation.artworkId : null;

@@ -29,15 +29,15 @@ describe('stageOf', () => {
 
     expect([sending, queued, painting, done].map(stageText)).toEqual([
       'Sending your sketch…',
-      'In line: 2 ahead of you',
-      'Painting… 12 of 25',
-      'Saving to your gallery…',
+      '2 ahead of you',
+      'Coloring it in, step 12 of 25',
+      'All colored in',
     ]);
-    expect([sending, queued, painting, done].map(stageProgress)).toEqual([undefined, undefined, 0.48, 1]);
+    expect([sending, queued, painting, done].map(stageProgress)).toEqual([0, 0, 0.48, 1]);
   });
 
-  it('says a generation is starting once nothing is ahead of it', () => {
-    expect(stageText(stageOf(generation({ status: 'queued', position: 0 }), null))).toBe('Starting…');
+  it('says when nothing is ahead of a generation', () => {
+    expect(stageText(stageOf(generation({ status: 'queued', position: 0 }), null))).toBe('You are next');
   });
 
   it('turns a failure into a problem with a way forward', () => {

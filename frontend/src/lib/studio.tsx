@@ -53,7 +53,7 @@ export function StudioProvider({ artworkId, children }: StudioProviderProps) {
   const [sent, setSent] = useState<GenerationRequest | null>(null);
   const [startError, setStartError] = useState<unknown>(null);
 
-  // Once per artwork: a refetch must not overwrite the edits
+  // Only once per artwork, or a refetch would overwrite the edits
   const [wordsFor, setWordsFor] = useState<string | null>(null);
   if (artwork && wordsFor !== artwork.id) {
     setWordsFor(artwork.id);
@@ -139,7 +139,7 @@ export function useOpenPainting(): void {
   const ended = status === 'succeeded' || status === 'failed' || Boolean(startError);
   const reason = ended ? 'ended' : resumed ? 'resumed' : null;
 
-  // Not router.push: with the colors open on top, that opens a second studio
+  // With the colors open on top, router.push would open a second studio
   const open = useEffectEvent(() => navigation.navigate('generation', artwork ? { artwork: artwork.id } : undefined));
   useEffect(() => {
     if (reason) {
@@ -170,10 +170,11 @@ export function useStartAtCanvas(): void {
   }, [settled]);
 }
 
-export function useCloseStudio(): () => void {
+// Asks first when a change would be lost. Leaves for `next`, or back to where the studio was opened.
+export function useCloseStudio(next?: () => void): () => void {
   const navigation = useNavigation();
   const { artwork, drawing, painting } = useStudio();
-  const close = () => navigation.getParent()?.goBack();
+  const close = next ?? (() => navigation.getParent()?.goBack());
   // A new drawing is kept as a draft, and what is being painted will be the artwork's drawing
   const unsaved = artwork !== null && (painting ? drawing.changedSinceSent : drawing.changed);
 

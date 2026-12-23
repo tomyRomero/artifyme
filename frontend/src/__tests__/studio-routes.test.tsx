@@ -94,7 +94,7 @@ describe('a painting still running from before', () => {
 
     await act(async () => router.push('/studio'));
 
-    expect(await screen.findByText('Painting… 5 of 25')).toBeTruthy();
+    expect(await screen.findByText('Step 5 of 25')).toBeTruthy();
     expect(path()).toBe('/studio/generation');
   });
 
@@ -103,7 +103,7 @@ describe('a painting still running from before', () => {
     api.active = generation({ status: 'running', step: 5, artworkId: 'a1' });
     const { path } = await open('/studio?artwork=a1');
 
-    expect(await screen.findByText('Painting… 5 of 25')).toBeTruthy();
+    expect(await screen.findByText('Step 5 of 25')).toBeTruthy();
     expect(path()).toBe('/studio/generation?artwork=a1');
   });
 
@@ -116,7 +116,7 @@ describe('a painting still running from before', () => {
     await act(async () => answer());
 
     const hidden = { includeHiddenElements: true };
-    await waitFor(() => expect(screen.getByText('Painting… 5 of 25', hidden)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Step 5 of 25', hidden)).toBeTruthy());
     expect(path()).toBe('/studio/generation');
     await act(async () => router.back());
     expect(path()).toBe('/studio');
@@ -138,7 +138,7 @@ describe('the studio reloaded in a browser', () => {
     api.active = generation({ status: 'running', step: 5 });
     const { path } = await open('/studio/generation');
 
-    expect(await screen.findByText('Painting… 5 of 25')).toBeTruthy();
+    expect(await screen.findByText('Step 5 of 25')).toBeTruthy();
     expect(path()).toBe('/studio/generation');
     await act(async () => router.back());
     expect(path()).toBe('/studio');

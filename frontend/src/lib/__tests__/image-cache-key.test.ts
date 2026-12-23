@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { imageCacheKey } from '@/lib/images';
+import { imageCacheKey } from '@/lib/image-cache-key';
 
 describe('imageCacheKey', () => {
   it('is the same for two signed links to one image', () => {

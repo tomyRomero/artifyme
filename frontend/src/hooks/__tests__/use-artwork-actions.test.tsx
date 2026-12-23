@@ -62,7 +62,7 @@ describe('useArtworkActions', () => {
 
     let saved = false;
     await act(async () => {
-      saved = await result.current.saveToPhotos('a1');
+      saved = await result.current.save('a1');
     });
 
     expect(saved).toBe(true);
@@ -78,7 +78,7 @@ describe('useArtworkActions', () => {
     const { result } = await renderActions();
 
     await act(async () => {
-      await result.current.saveToPhotos('a1');
+      await result.current.save('a1');
     });
 
     expect(MediaLibrary.Asset.create).not.toHaveBeenCalled();

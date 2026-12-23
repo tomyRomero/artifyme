@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -11,19 +11,31 @@ import {
 import { router, useIsFocused } from 'expo-router';
 import { ApiError } from '@/api/client';
 import type { GalleryFilters } from '@/api/types';
-import { ArtworkCard, ArtworkCardSkeleton } from '@/components/artwork/ArtworkCard';
-import { PaintingCard } from '@/components/artwork/PaintingCard';
+import { BlankPair, BusyPair, Pair } from '@/components/artwork/Pair';
 import { LoadError } from '@/components/shared/LoadError';
-import { AppText, Banner, Button, Chip, EmptyState, Entrance, Screen, SearchField, PaperStrip } from '@/components/ui';
+import {
+  AppText,
+  Banner,
+  Chip,
+  EmptyState,
+  Entrance,
+  IconButton,
+  PaperStrip,
+  Screen,
+  SearchField,
+  useTabBarSpace,
+} from '@/components/ui';
 import { useGallery } from '@/hooks/use-artworks';
 import { useDebounced } from '@/hooks/use-debounced';
 import { useActiveGeneration } from '@/hooks/use-generation-flow';
 import { useStyles } from '@/hooks/use-styles';
+import { SAVED_MESSAGE } from '@/lib/images';
 import { useSession } from '@/lib/session';
-import { spacing } from '@/theme/tokens';
+import { gutter } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
-const MAX_WIDTH = 1000;
+const MAX_WIDTH = 1240;
+const COLUMN_GAP = 48;
 // Delay so a new card animates in after the studio has closed
 const ARRIVAL_DELAY_MS = 350;
 // Waits for a pause in typing before searching
@@ -35,7 +47,7 @@ export default function GalleryScreen() {
 
   if (!signedIn) {
     return (
-      <Screen wall="gallery" scroll edges={[]}>
+      <Screen wall="gallery" scroll edges={['top', 'bottom']}>
         <EmptyState
           title="Sign in to keep your art"
           body="Your artworks are saved to your account, ready on any phone you sign in on."
@@ -51,6 +63,8 @@ export default function GalleryScreen() {
 function Gallery() {
   const { colors } = useTheme('gallery');
   const { width } = useWindowDimensions();
+  const bottom = useTabBarSpace();
+  const [searching, setSearching] = useState(false);
   const [search, setSearch] = useState('');
   const [style, setStyle] = useState<string | null>(null);
   const [sort, setSort] = useState<GalleryFilters['sort']>('newest');
@@ -69,20 +83,23 @@ function Gallery() {
   const painting = useActiveGeneration();
   const [refreshing, setRefreshing] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [saved, setSaved] = useState<number | null>(null);
+  const [saved, setSaved] = useState(false);
+  const showSaved = useCallback(() => setSaved(true), []);
 
-  const columns = width >= 900 ? 4 : width >= 600 ? 3 : 2;
-  const contentWidth = Math.min(width, MAX_WIDTH) - spacing.lg * 2;
-  const cardWidth = (contentWidth - spacing.lg * (columns - 1)) / columns;
+  const columns = width >= 1000 ? 3 : width >= 640 ? 2 : 1;
+  const contentWidth = Math.min(width, MAX_WIDTH);
+  const pairWidth = (contentWidth - gutter * 2 - COLUMN_GAP * (columns - 1)) / columns;
 
   const loading = gallery.isPending && gallery.fetchStatus === 'fetching';
   const offline = gallery.error instanceof ApiError && gallery.error.status === 0;
-  // Nothing to search or sort until there's art
-  const showFilters = loading || filtered || gallery.artworks.length > 0;
+  // Nothing to search until there's art
+  const searchable = loading || filtered || gallery.artworks.length > 0;
 
-  const clearFilters = () => {
+  const closeSearch = () => {
+    setSearching(false);
     setSearch('');
     setStyle(null);
+    setSort('newest');
   };
 
   const refresh = async () => {
@@ -94,75 +111,90 @@ function Gallery() {
     }
   };
 
-  const title = (
-    <View style={[styles.title, { width: contentWidth }]}>
-      <AppText variant="display" accessibilityRole="header" style={styles.titleText}>
-        Gallery
+  const header = searching ? (
+    <View>
+      <View style={styles.bar}>
+        <SearchField
+          value={search}
+          onChangeText={setSearch}
+          accessibilityLabel="Search your drawings"
+          placeholder="Search your drawings"
+          maxLength={SEARCH_MAX_LENGTH}
+          autoFocus
+          busy={gallery.isPlaceholderData}
+        />
+        <IconButton icon="close" variant="glass" accessibilityLabel="Close the search" onPress={closeSearch} />
+      </View>
+      <Filters
+        style={style}
+        onStyle={setStyle}
+        oldestFirst={sort === 'oldest'}
+        onOldestFirst={(oldest) => setSort(oldest ? 'oldest' : 'newest')}
+      />
+    </View>
+  ) : (
+    <View style={styles.bar}>
+      <AppText variant="display" accessibilityRole="header" style={styles.title}>
+        My drawings
       </AppText>
-      {showFilters && (
-        <Button
-          variant="text"
-          icon="forward"
-          label={sort === 'newest' ? 'Newest first' : 'Oldest first'}
-          maxFontSizeMultiplier={1.6}
-          onPress={() => setSort((current) => (current === 'newest' ? 'oldest' : 'newest'))}
+      {searchable && (
+        <IconButton
+          icon="search"
+          variant="glass"
+          accessibilityLabel="Search your drawings"
+          onPress={() => setSearching(true)}
         />
       )}
     </View>
   );
 
-  const header = (
-    <View style={styles.header}>
-      {showFilters && (
-        <>
-          <SearchField
-            value={search}
-            onChangeText={setSearch}
-            accessibilityLabel="Search your gallery"
-            placeholder="Search titles and descriptions"
-            maxLength={SEARCH_MAX_LENGTH}
-            busy={gallery.isPlaceholderData}
-          />
-          <StyleFilter selected={style} onSelect={setStyle} />
-        </>
-      )}
-      {gallery.isError && gallery.artworks.length > 0 && (
+  const outdated = gallery.isError && gallery.artworks.length > 0;
+  const busy = searching ? null : painting;
+  // An empty header would still get a gap below it
+  const above = (outdated || busy) && (
+    <View style={styles.above}>
+      {outdated && (
         <Banner
           tone={offline ? 'offline' : 'error'}
           message={
-            offline ? "Can't reach ArtifyMe. Showing the artworks already loaded." : "Couldn't refresh your gallery."
+            offline ? "Can't reach ArtifyMe. Showing the drawings already loaded." : "Couldn't refresh your drawings."
           }
           action={{ label: 'Retry', onPress: () => gallery.refetch() }}
         />
       )}
-      {painting && <PaintingCard generation={painting} />}
+      {busy && <BusyPair generation={busy} width={pairWidth} />}
     </View>
   );
 
   const empty = loading ? (
-    <View accessible accessibilityLabel="Loading your gallery" style={[styles.row, styles.skeletons]}>
+    <View accessible accessibilityLabel="Loading your drawings" style={styles.blanks}>
       {Array.from({ length: columns * 2 }, (_, index) => (
-        <ArtworkCardSkeleton key={index} width={cardWidth} />
+        <BlankPair key={index} width={pairWidth} flipped={index % 2 === 1} />
       ))}
     </View>
   ) : gallery.isError ? (
-    <LoadError title="Can't load your gallery" error={gallery.error} onRetry={() => gallery.refetch()} />
+    <LoadError title="Can't load your drawings" error={gallery.error} onRetry={() => gallery.refetch()} />
   ) : filtered ? (
     <EmptyState
       title="No matches"
       body={noMatches(filters.search, styleName)}
-      action={{ label: 'Clear filters', onPress: clearFilters }}
+      action={{ label: 'Clear filters', onPress: closeSearch }}
     />
   ) : painting ? null : (
     <EmptyState
-      title="Your gallery is empty"
+      title="No drawings yet"
       body="Draw something and we'll turn it into art."
       action={{ label: 'Start drawing', onPress: () => router.push('/studio') }}
     />
   );
 
   return (
-    <Screen wall="gallery" edges={[]} padded={false} header={title} scrolled={scrolled}>
+    <Screen
+      wall="gallery"
+      padded={false}
+      header={<View style={[styles.header, { width: contentWidth - gutter * 2 }]}>{header}</View>}
+      scrolled={scrolled}
+    >
       <FlatList
         // FlatList can't change numColumns on the fly
         key={columns}
@@ -170,24 +202,29 @@ function Gallery() {
         data={gallery.artworks}
         numColumns={columns}
         keyExtractor={(artwork) => artwork.id}
-        renderItem={({ item }) => {
-          const card = <ArtworkCard artwork={item} width={cardWidth} onSavedToPhotos={() => setSaved(Date.now())} />;
+        renderItem={({ item, index }) => {
+          const pair = (
+            <Pair artwork={item} width={pairWidth} flipped={index % 2 === (busy ? 0 : 1)} onSaved={showSaved} />
+          );
           return arrivals.has(item.id) ? (
             <Entrance testID="arriving" delay={ARRIVAL_DELAY_MS}>
-              {card}
+              {pair}
             </Entrance>
           ) : (
-            card
+            pair
           );
         }}
         columnWrapperStyle={columns > 1 ? styles.row : undefined}
-        contentContainerStyle={[styles.content, { width: contentWidth + spacing.lg * 2 }]}
+        contentContainerStyle={[
+          styles.content,
+          { width: contentWidth, paddingTop: searching ? 24 : 16, paddingBottom: bottom },
+        ]}
         style={styles.list}
-        ListHeaderComponent={header}
+        ListHeaderComponent={above || null}
         ListEmptyComponent={empty}
         ListFooterComponent={
           gallery.isFetchingNextPage ? (
-            <ActivityIndicator color={colors.button} accessibilityLabel="Loading more artworks" />
+            <ActivityIndicator color={colors.ink} accessibilityLabel="Loading more drawings" />
           ) : null
         }
         onEndReached={() => {
@@ -200,39 +237,45 @@ function Gallery() {
         scrollEventThrottle={16}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.button} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.ink} />}
       />
-      {saved !== null && (
-        <View style={styles.toast}>
-          <PaperStrip key={saved} message="Saved to Photos" onHide={() => setSaved(null)} />
+      {saved && (
+        <View pointerEvents="box-none" style={[styles.strip, { bottom }]}>
+          <PaperStrip done message={SAVED_MESSAGE} onHide={() => setSaved(false)} />
         </View>
       )}
     </Screen>
   );
 }
 
-function StyleFilter({ selected, onSelect }: { selected: string | null; onSelect: (id: string | null) => void }) {
-  const options = useStyles().data;
-  if (!options?.length) {
-    return null;
-  }
+interface FiltersProps {
+  style: string | null;
+  onStyle: (id: string | null) => void;
+  oldestFirst: boolean;
+  onOldestFirst: (oldest: boolean) => void;
+}
+
+function Filters({ style, onStyle, oldestFirst, onOldestFirst }: FiltersProps) {
+  const options = useStyles().data ?? [];
 
   return (
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
       style={styles.chips}
       contentContainerStyle={styles.chipRow}
     >
-      <Chip label="All styles" selected={selected === null} onPress={() => onSelect(null)} />
+      {options.length > 0 && <Chip label="All styles" selected={style === null} onPress={() => onStyle(null)} />}
       {options.map((option) => (
         <Chip
           key={option.id}
           label={option.name}
-          selected={option.id === selected}
-          onPress={() => onSelect(option.id === selected ? null : option.id)}
+          selected={option.id === style}
+          onPress={() => onStyle(option.id === style ? null : option.id)}
         />
       ))}
+      <Chip label="Oldest first" selected={oldestFirst} onPress={() => onOldestFirst(!oldestFirst)} />
     </ScrollView>
   );
 }
@@ -284,44 +327,45 @@ const styles = StyleSheet.create({
   content: {
     alignSelf: 'center',
     flexGrow: 1,
-    padding: spacing.lg,
-    gap: spacing.xl,
+    paddingHorizontal: gutter,
+    gap: 23,
   },
-  // The sort button drops below the title when large text leaves no room beside it
-  title: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    alignItems: 'center',
-    alignSelf: 'center',
-    columnGap: spacing.sm,
-    paddingVertical: spacing.xs,
-  },
-  titleText: {
-    flexGrow: 1,
+  above: {
+    gap: 23,
   },
   header: {
-    gap: spacing.lg,
+    alignSelf: 'center',
   },
-  // Runs edge to edge, past the list's padding
+  bar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    marginRight: -4,
+  },
+  title: {
+    flex: 1,
+  },
+  // Runs edge to edge, past the header's padding
   chips: {
-    marginHorizontal: -spacing.lg,
+    marginTop: 12,
+    marginHorizontal: -gutter,
   },
   chipRow: {
-    gap: spacing.sm,
-    paddingHorizontal: spacing.lg,
+    gap: 8,
+    paddingHorizontal: gutter,
   },
   row: {
-    gap: spacing.lg,
+    gap: COLUMN_GAP,
   },
-  skeletons: {
+  blanks: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    rowGap: spacing.xl,
+    columnGap: COLUMN_GAP,
+    rowGap: 26,
   },
-  toast: {
+  strip: {
     position: 'absolute',
-    left: spacing.lg,
-    right: spacing.lg,
-    bottom: spacing.lg,
+    left: gutter,
+    right: gutter,
   },
 });

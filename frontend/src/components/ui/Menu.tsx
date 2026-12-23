@@ -39,10 +39,7 @@ export function Menu({ onClose, style, children }: MenuProps) {
       style={styles.layer}
     >
       <Pressable accessibilityLabel="Close the menu" onPress={onClose} style={styles.dim} />
-      <View
-        role="menu"
-        style={[styles.panel, { backgroundColor: colors.menu, boxShadow: `0 4px 0 ${colors.shadow}` }, style]}
-      >
+      <View style={[styles.panel, { backgroundColor: colors.menu, boxShadow: `0 4px 0 ${colors.shadow}` }, style]}>
         {children}
       </View>
     </Animated.View>

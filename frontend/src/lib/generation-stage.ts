@@ -47,11 +47,11 @@ export function stageText(stage: Stage): string {
     case 'sending':
       return 'Sending your sketch…';
     case 'queued':
-      return stage.ahead ? `In line: ${stage.ahead} ahead of you` : 'Starting…';
+      return stage.ahead ? `${stage.ahead} ahead of you` : 'You are next';
     case 'painting':
-      return stage.total > 0 ? `Painting… ${stage.step} of ${stage.total}` : 'Painting…';
+      return stage.total > 0 ? `Coloring it in, step ${stage.step} of ${stage.total}` : 'Coloring it in';
     case 'done':
-      return 'Saving to your gallery…';
+      return 'All colored in';
     case 'failed':
       return stage.problem.title;
     case 'cancelled':
@@ -59,14 +59,14 @@ export function stageText(stage: Stage): string {
   }
 }
 
-export function stageProgress(stage: Stage): number | undefined {
+export function stageProgress(stage: Stage): number {
   switch (stage.kind) {
     case 'painting':
-      return stage.total > 0 ? stage.step / stage.total : undefined;
+      return stage.total > 0 ? stage.step / stage.total : 0;
     case 'done':
       return 1;
     default:
-      return undefined;
+      return 0;
   }
 }
 

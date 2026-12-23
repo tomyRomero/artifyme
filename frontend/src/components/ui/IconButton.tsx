@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { paint, type ColorToken } from '@/theme/colors';
 import { minTouchTarget, radii } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -56,7 +56,10 @@ export function IconButton({
       ]}
     >
       {variant === 'glass' && <Glass style={styles.glass} />}
-      <Icon name={icon} size={size} color={selected ? paint.onPaper : colors[color]} />
+      {/* In a view of its own, or a browser draws it under the glass */}
+      <View>
+        <Icon name={icon} size={size} color={selected ? paint.onPaper : colors[color]} />
+      </View>
     </Pressable>
   );
 }
