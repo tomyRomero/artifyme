@@ -71,7 +71,7 @@ public class SecurityTests : IClassFixture<ApiFactory>
             userId = bobsId,
             userEmail = "bob.owner@example.com",
         })).EnsureSuccessStatusCode();
-        _factory.Inference.Succeed(_factory.Inference.LastJobId!);
+        _factory.Inference.Succeed(_factory.Inference.LastJobId!.Value);
         await _factory.ProcessGenerationsAsync();
 
         var alicesGallery = await (await alice.GetAsync("/api/v1/artworks")).ReadJsonAsync();

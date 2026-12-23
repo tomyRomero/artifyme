@@ -1,13 +1,12 @@
 """A small in-memory job queue with one worker thread: the model runs one image at a time,
-callers get a job id straight away and poll for progress."""
+callers name their job, get an answer straight away and poll for progress."""
 
 import logging
 import random
 import threading
 import time
-import uuid
 from collections import deque
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from enum import StrEnum
 
 from PIL import Image
@@ -40,10 +39,10 @@ class QueueFull(Exception):
 
 @dataclass
 class Job:
+    id: str
     prompt: str
     seed: int
     sketch: Image.Image | None
-    id: str = field(default_factory=lambda: uuid.uuid4().hex)
     status: JobStatus = JobStatus.QUEUED
     step: int = 0
     total_steps: int = 0
@@ -79,13 +78,16 @@ class JobQueue:
             self._work_available.notify()
         self._worker.join(timeout=5)
 
-    def submit(self, sketch: Image.Image, prompt: str, seed: int | None = None) -> Job:
+    def submit(self, job_id: str, sketch: Image.Image, prompt: str, seed: int | None = None) -> Job:
+        """Queues a job, or returns the one already known by this id, so a caller can safely send it again."""
         with self._lock:
             self._forget_expired()
+            if known := self._jobs.get(job_id):
+                return known
             if len(self._waiting) >= self._max_waiting:
                 raise QueueFull()
-            job = Job(prompt=prompt, seed=seed if seed is not None else random.randrange(2**32), sketch=sketch)
-            self._jobs[job.id] = job
+            job = Job(job_id, prompt, seed if seed is not None else random.randrange(2**32), sketch)
+            self._jobs[job_id] = job
             self._waiting.append(job)
             self._work_available.notify()
             return job

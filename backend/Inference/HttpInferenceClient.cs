@@ -17,10 +17,10 @@ public class HttpInferenceClient : IInferenceClient
 
     public HttpInferenceClient(HttpClient http) => _http = http;
 
-    public async Task<InferenceJob> SubmitAsync(byte[] sketch, string prompt, long? seed, CancellationToken cancellationToken = default)
+    public async Task<InferenceJob> SubmitAsync(Guid id, byte[] sketch, string prompt, long? seed, CancellationToken cancellationToken = default)
     {
         var body = new { Sketch = Convert.ToBase64String(sketch), Prompt = prompt, Seed = seed };
-        using var response = await SendAsync(() => _http.PostAsJsonAsync("jobs", body, Json, cancellationToken), cancellationToken);
+        using var response = await SendAsync(() => _http.PutAsJsonAsync(JobPath(id), body, Json, cancellationToken), cancellationToken);
 
         switch (response.StatusCode)
         {
@@ -35,9 +35,9 @@ public class HttpInferenceClient : IInferenceClient
         }
     }
 
-    public async Task<InferenceJob?> GetAsync(string jobId, CancellationToken cancellationToken = default)
+    public async Task<InferenceJob?> GetAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        using var response = await SendAsync(() => _http.GetAsync(JobPath(jobId), cancellationToken), cancellationToken);
+        using var response = await SendAsync(() => _http.GetAsync(JobPath(id), cancellationToken), cancellationToken);
 
         if (response.StatusCode == HttpStatusCode.NotFound)
             return null;
@@ -46,15 +46,15 @@ public class HttpInferenceClient : IInferenceClient
         return await ReadJobAsync(response, cancellationToken);
     }
 
-    public async Task CancelAsync(string jobId, CancellationToken cancellationToken = default)
+    public async Task CancelAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        using var response = await SendAsync(() => _http.DeleteAsync(JobPath(jobId), cancellationToken), cancellationToken);
+        using var response = await SendAsync(() => _http.DeleteAsync(JobPath(id), cancellationToken), cancellationToken);
 
         if (response.StatusCode != HttpStatusCode.NotFound && !response.IsSuccessStatusCode)
             throw Unexpected(response);
     }
 
-    private static string JobPath(string jobId) => $"jobs/{Uri.EscapeDataString(jobId)}";
+    private static string JobPath(Guid id) => $"jobs/{id}";
 
     private static async Task<HttpResponseMessage> SendAsync(Func<Task<HttpResponseMessage>> send, CancellationToken cancellationToken)
     {

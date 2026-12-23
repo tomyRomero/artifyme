@@ -107,7 +107,7 @@ public class AccountDeletionTests : IClassFixture<ApiFactory>
 
         (await client.DeleteAsJsonAsync(DeleteAccount, new { password = Password })).EnsureSuccessStatusCode();
 
-        Assert.Contains(_factory.Inference.LastJobId!, _factory.Inference.CancelRequests);
+        Assert.Contains(_factory.Inference.LastJobId!.Value, _factory.Inference.CancelRequests);
     }
 
     [Fact]

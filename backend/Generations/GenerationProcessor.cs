@@ -52,7 +52,7 @@ public class GenerationProcessor
         InferenceJob? job;
         try
         {
-            job = await _inference.GetAsync(generation.InferenceJobId, cancellationToken);
+            job = await _inference.GetAsync(generation.Id, cancellationToken);
         }
         catch (InferenceUnavailableException e)
         {
@@ -73,7 +73,7 @@ public class GenerationProcessor
                 await FinishAsync(generation, GenerationStatus.Failed, GenerationError.Interrupted);
                 break;
             case InferenceJobStatus.Queued or InferenceJobStatus.Running when TimedOut(generation):
-                await _inference.CancelQuietlyAsync(generation.InferenceJobId, _logger);
+                await _inference.CancelQuietlyAsync(generation.Id, _logger);
                 await FinishAsync(generation, GenerationStatus.Failed, GenerationError.Interrupted);
                 break;
             case InferenceJobStatus.Queued or InferenceJobStatus.Running:

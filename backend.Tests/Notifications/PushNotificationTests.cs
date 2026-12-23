@@ -97,7 +97,7 @@ public class PushNotificationTests : IClassFixture<ApiFactory>
         await KeepTokenAsync(client, "ExponentPushToken[failed-1]");
         await client.StartGenerationAsync();
 
-        _factory.Inference.Fail(_factory.Inference.LastJobId!, InferenceJobError.Filtered);
+        _factory.Inference.Fail(_factory.Inference.LastJobId!.Value, InferenceJobError.Filtered);
         await _factory.ProcessGenerationsAsync();
 
         var message = Assert.Single(Push.SentTo("ExponentPushToken[failed-1]"));
@@ -113,7 +113,7 @@ public class PushNotificationTests : IClassFixture<ApiFactory>
         await KeepTokenAsync(client, "ExponentPushToken[cancel-1]");
         await client.StartGenerationAsync();
 
-        await _factory.Inference.CancelAsync(_factory.Inference.LastJobId!);
+        await _factory.Inference.CancelAsync(_factory.Inference.LastJobId!.Value);
         await _factory.ProcessGenerationsAsync();
 
         Assert.Empty(Push.SentTo("ExponentPushToken[cancel-1]"));

@@ -6,6 +6,7 @@ import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Annotated
+from uuid import UUID
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, status
 from fastapi.responses import JSONResponse
@@ -96,13 +97,13 @@ def create_app(settings: Settings | None = None, generator: Generator | None = N
             device=generator.device,
         )
 
-    def submit(queue: JobQueue, body: JobRequest) -> Job:
+    def submit(queue: JobQueue, job_id: str, body: JobRequest) -> Job:
         try:
             sketch = prepare_sketch(decode_sketch(body.sketch))
         except InvalidImage as error:
             raise HTTPException(status.HTTP_400_BAD_REQUEST, str(error)) from error
         try:
-            return queue.submit(sketch, body.prompt, body.seed)
+            return queue.submit(job_id, sketch, body.prompt, body.seed)
         except QueueFull as error:
             raise HTTPException(
                 status.HTTP_429_TOO_MANY_REQUESTS,
@@ -120,9 +121,9 @@ def create_app(settings: Settings | None = None, generator: Generator | None = N
             "queue": queue_of(request).counts(),
         }
 
-    @app.post("/jobs", status_code=status.HTTP_202_ACCEPTED, dependencies=[Depends(require_api_key)])
-    def create_job(body: JobRequest, queue: Queue, request: Request) -> JobView:
-        return view(submit(queue, body), request)
+    @app.put("/jobs/{job_id}", status_code=status.HTTP_202_ACCEPTED, dependencies=[Depends(require_api_key)])
+    def create_job(job_id: UUID, body: JobRequest, queue: Queue, request: Request) -> JobView:
+        return view(submit(queue, str(job_id), body), request)
 
     @app.get("/jobs/{job_id}", dependencies=[Depends(require_api_key)])
     def get_job(job_id: str, queue: Queue, request: Request) -> JobView:

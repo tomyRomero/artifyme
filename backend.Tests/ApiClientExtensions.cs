@@ -67,7 +67,7 @@ public static class ApiClientExtensions
     {
         var generationId = await client.StartGenerationAsync(title, description, style);
 
-        factory.Inference.Succeed(factory.Inference.LastJobId!, withThumbnail);
+        factory.Inference.Succeed(factory.Inference.LastJobId!.Value, withThumbnail);
         await factory.ProcessGenerationsAsync();
 
         var generation = await (await client.GetAsync($"/api/v1/generations/{generationId}")).ReadJsonAsync();

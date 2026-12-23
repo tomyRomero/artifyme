@@ -1,6 +1,7 @@
 import base64
 import io
 import re
+import uuid
 
 import pytest
 from fastapi.routing import APIRoute
@@ -21,12 +22,16 @@ def client_for(generator=None, max_waiting=2):
     return TestClient(create_app(settings, generator or MockGenerator(step_delay=0)))
 
 
+def submit(client, body, job_id=None):
+    return client.put(f"/jobs/{job_id or uuid.uuid4()}", json=body, headers=HEADERS)
+
+
 def test_every_route_but_health_requires_the_right_api_key():
     with client_for() as client:
         routes = [r for r in client.app.routes if isinstance(r, APIRoute) and r.path != "/health"]
         assert routes
         for route in routes:
-            path = re.sub(r"\{[^}]+\}", "some-id", route.path)
+            path = re.sub(r"\{[^}]+\}", str(uuid.uuid4()), route.path)
             for method in route.methods:
                 for headers in ({}, {"X-API-Key": "wrong"}):
                     response = client.request(method, path, json={}, headers=headers)
@@ -35,11 +40,9 @@ def test_every_route_but_health_requires_the_right_api_key():
 
 def test_a_sketch_goes_in_and_a_portrait_webp_image_and_thumbnail_come_out():
     with client_for() as client:
-        created = client.post(
-            "/jobs", json={"sketch": sketch_data_uri(), "prompt": "a couch", "seed": 3}, headers=HEADERS
-        )
-        assert created.status_code == 202
-        job_id = created.json()["id"]
+        job_id = str(uuid.uuid4())
+        created = submit(client, {"sketch": sketch_data_uri(), "prompt": "a couch", "seed": 3}, job_id)
+        assert (created.status_code, created.json()["id"]) == (202, job_id)
 
         wait_until(lambda: client.get(f"/jobs/{job_id}", headers=HEADERS).json()["status"] == "succeeded")
         job = client.get(f"/jobs/{job_id}", headers=HEADERS).json()
@@ -56,9 +59,7 @@ def test_a_sketch_goes_in_and_a_portrait_webp_image_and_thumbnail_come_out():
 def test_a_running_job_shows_a_preview_of_its_latest_step():
     generator = GatedGenerator()
     with client_for(generator) as client:
-        job_id = client.post("/jobs", json={"sketch": sketch_data_uri(), "prompt": "a couch"}, headers=HEADERS).json()[
-            "id"
-        ]
+        job_id = submit(client, {"sketch": sketch_data_uri(), "prompt": "a couch"}).json()["id"]
         assert client.get(f"/jobs/{job_id}", headers=HEADERS).json()["preview"] is None
 
         generator.release(1)
@@ -82,28 +83,39 @@ def test_a_running_job_shows_a_preview_of_its_latest_step():
 )
 def test_bad_requests_are_rejected(body, expected):
     with client_for() as client:
-        assert client.post("/jobs", json=body, headers=HEADERS).status_code == expected
+        assert submit(client, body).status_code == expected
 
 
 def test_a_full_queue_answers_429_with_retry_after():
     generator = GatedGenerator()
     with client_for(generator, max_waiting=0) as client:
-        client.post("/jobs", json={"sketch": sketch_data_uri(), "prompt": "running"}, headers=HEADERS)
+        submit(client, {"sketch": sketch_data_uri(), "prompt": "running"})
         generator.started.wait(timeout=5)
 
-        response = client.post("/jobs", json={"sketch": sketch_data_uri(), "prompt": "no room"}, headers=HEADERS)
+        response = submit(client, {"sketch": sketch_data_uri(), "prompt": "no room"})
 
         assert response.status_code == 429
         assert response.headers["retry-after"] == "30"
         generator.release(3)
 
 
+def test_a_job_sent_twice_is_painted_once():
+    generator = GatedGenerator()
+    with client_for(generator) as client:
+        job_id = str(uuid.uuid4())
+        first = submit(client, {"sketch": sketch_data_uri(), "prompt": "a couch"}, job_id).json()
+        generator.started.wait(timeout=5)
+        second = submit(client, {"sketch": sketch_data_uri(), "prompt": "a couch"}, job_id).json()
+
+        assert (second["id"], second["seed"], second["status"]) == (job_id, first["seed"], "running")
+        assert client.get("/health").json()["queue"] == {"waiting": 0, "running": 1}
+        generator.release(3)
+
+
 def test_a_job_can_be_cancelled():
     generator = GatedGenerator()
     with client_for(generator) as client:
-        job_id = client.post("/jobs", json={"sketch": sketch_data_uri(), "prompt": "stop"}, headers=HEADERS).json()[
-            "id"
-        ]
+        job_id = submit(client, {"sketch": sketch_data_uri(), "prompt": "stop"}).json()["id"]
         generator.started.wait(timeout=5)
 
         client.delete(f"/jobs/{job_id}", headers=HEADERS)

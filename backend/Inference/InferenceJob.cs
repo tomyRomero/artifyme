@@ -2,7 +2,7 @@ namespace ArtifyMe.Inference;
 
 public record InferenceJob
 {
-    public string Id { get; init; } = string.Empty;
+    public Guid Id { get; init; }
     public InferenceJobStatus Status { get; init; }
     public int Step { get; init; }
     public int TotalSteps { get; init; }

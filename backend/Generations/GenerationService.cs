@@ -67,7 +67,7 @@ public class GenerationService : IGenerationService
         InferenceJob job;
         try
         {
-            job = await _inference.SubmitAsync(sketch, generation.Prompt, request.Seed);
+            job = await _inference.SubmitAsync(generation.Id, sketch, generation.Prompt, request.Seed);
         }
         catch (Exception e) when (e is InferenceBusyException or InferenceRejectedException or InferenceUnavailableException)
         {
@@ -77,14 +77,14 @@ public class GenerationService : IGenerationService
             throw;
         }
 
-        generation.InferenceJobId = job.Id;
+        generation.InferenceJobId = job.Id.ToString();
         generation.Seed = job.Seed;
         generation.Position = job.Position;
         generation.Touch(Now());
         if (!await _generations.TrySaveAsync(generation))
         {
             // Cancelled while it was being submitted, so stop the job too
-            await _inference.CancelQuietlyAsync(job.Id, _logger);
+            await _inference.CancelQuietlyAsync(generation.Id, _logger);
             return await GetAsync(generation.Id, ownerId);
         }
         return GenerationView.From(generation);
@@ -115,7 +115,7 @@ public class GenerationService : IGenerationService
             if (await _generations.TrySaveAsync(generation))
             {
                 if (generation.InferenceJobId is not null)
-                    await _inference.CancelQuietlyAsync(generation.InferenceJobId, _logger);
+                    await _inference.CancelQuietlyAsync(generation.Id, _logger);
                 await _imageStorage.DeleteQuietlyAsync([generation.SketchImage], _logger);
                 return GenerationView.From(generation);
             }

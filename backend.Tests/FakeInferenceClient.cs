@@ -12,7 +12,7 @@ public class FakeInferenceClient : IInferenceClient
     public const string Model = "Test model";
     public const string Device = "mps";
 
-    private readonly ConcurrentDictionary<string, InferenceJob> _jobs = new();
+    private readonly ConcurrentDictionary<Guid, InferenceJob> _jobs = new();
 
     // Thrown once, by the next SubmitAsync
     public Exception? NextSubmitError { get; set; }
@@ -20,12 +20,12 @@ public class FakeInferenceClient : IInferenceClient
     // Every call fails as if the service were down
     public bool Unreachable { get; set; }
 
-    public string? LastJobId { get; private set; }
+    public Guid? LastJobId { get; private set; }
     public string? LastPrompt { get; private set; }
     public long? LastSeed { get; private set; }
-    public ConcurrentBag<string> CancelRequests { get; } = [];
+    public ConcurrentBag<Guid> CancelRequests { get; } = [];
 
-    public Task<InferenceJob> SubmitAsync(byte[] sketch, string prompt, long? seed, CancellationToken cancellationToken = default)
+    public Task<InferenceJob> SubmitAsync(Guid id, byte[] sketch, string prompt, long? seed, CancellationToken cancellationToken = default)
     {
         ThrowIfUnreachable();
         if (NextSubmitError is { } error)
@@ -34,29 +34,28 @@ public class FakeInferenceClient : IInferenceClient
             throw error;
         }
 
-        var job = new InferenceJob { Id = Guid.NewGuid().ToString("N"), Status = InferenceJobStatus.Queued, Position = 0, Seed = seed ?? 1234 };
-        _jobs[job.Id] = job;
-        (LastJobId, LastPrompt, LastSeed) = (job.Id, prompt, seed);
-        return Task.FromResult(job);
+        (LastJobId, LastPrompt, LastSeed) = (id, prompt, seed);
+        return Task.FromResult(_jobs.GetOrAdd(id, new InferenceJob
+        { Id = id, Status = InferenceJobStatus.Queued, Position = 0, Seed = seed ?? 1234 }));
     }
 
-    public Task<InferenceJob?> GetAsync(string jobId, CancellationToken cancellationToken = default)
+    public Task<InferenceJob?> GetAsync(Guid id, CancellationToken cancellationToken = default)
     {
         ThrowIfUnreachable();
-        return Task.FromResult(_jobs.GetValueOrDefault(jobId));
+        return Task.FromResult(_jobs.GetValueOrDefault(id));
     }
 
-    public Task CancelAsync(string jobId, CancellationToken cancellationToken = default)
+    public Task CancelAsync(Guid id, CancellationToken cancellationToken = default)
     {
         ThrowIfUnreachable();
-        CancelRequests.Add(jobId);
-        if (_jobs.TryGetValue(jobId, out var job) && job.Status is InferenceJobStatus.Queued or InferenceJobStatus.Running)
-            _jobs[jobId] = job with { Status = InferenceJobStatus.Cancelled, Position = null };
+        CancelRequests.Add(id);
+        if (_jobs.TryGetValue(id, out var job) && job.Status is InferenceJobStatus.Queued or InferenceJobStatus.Running)
+            _jobs[id] = job with { Status = InferenceJobStatus.Cancelled, Position = null };
         return Task.CompletedTask;
     }
 
-    public void Run(string jobId, int step, int totalSteps = 21) =>
-        _jobs[jobId] = _jobs[jobId] with
+    public void Run(Guid id, int step, int totalSteps = 21) =>
+        _jobs[id] = _jobs[id] with
         {
             Status = InferenceJobStatus.Running,
             Step = step,
@@ -67,8 +66,8 @@ public class FakeInferenceClient : IInferenceClient
             Device = Device,
         };
 
-    public void Succeed(string jobId, bool withThumbnail = true) =>
-        _jobs[jobId] = _jobs[jobId] with
+    public void Succeed(Guid id, bool withThumbnail = true) =>
+        _jobs[id] = _jobs[id] with
         {
             Status = InferenceJobStatus.Succeeded,
             Step = 21,
@@ -82,11 +81,11 @@ public class FakeInferenceClient : IInferenceClient
             Device = Device,
         };
 
-    public void Fail(string jobId, InferenceJobError error) =>
-        _jobs[jobId] = _jobs[jobId] with { Status = InferenceJobStatus.Failed, Error = error, Position = null };
+    public void Fail(Guid id, InferenceJobError error) =>
+        _jobs[id] = _jobs[id] with { Status = InferenceJobStatus.Failed, Error = error, Position = null };
 
     // As if the service restarted and lost its jobs
-    public void Forget(string jobId) => _jobs.TryRemove(jobId, out _);
+    public void Forget(Guid id) => _jobs.TryRemove(id, out _);
 
     private void ThrowIfUnreachable()
     {
