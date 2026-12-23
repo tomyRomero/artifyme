@@ -124,6 +124,7 @@ function Waiting({ stage }: { stage: Stage }) {
   const { artworkNotifications } = usePreferences();
   const turnOn = useTurnOnNotifications();
   const notifying = support?.available === true && support.allowed && artworkNotifications;
+  const offering = support?.available === true && support.canAsk && !notifying;
   const beside = useBeside();
   // Next to the words it is where the painting will be, and as large
   const besideWidth = usePaperWidth();
@@ -142,7 +143,7 @@ function Waiting({ stage }: { stage: Stage }) {
   );
 
   return (
-    <SideBySide padded picture={picture}>
+    <SideBySide padded middle={support !== undefined && !offering} picture={picture}>
       {beside && line}
       <Status title={stageText(stage)} aside={beside} style={[styles.waitingStatus, beside && styles.underShelf]}>
         {flow.pollFailed ? (
@@ -153,7 +154,7 @@ function Waiting({ stage }: { stage: Stage }) {
           </AppText>
         )}
       </Status>
-      {support?.available === true && support.canAsk && !notifying && (
+      {offering && (
         <View style={[styles.action, beside && styles.actionBeside]}>
           <Button size="lg" icon="bell" label="Notify me when it’s ready" onPress={turnOn} />
         </View>

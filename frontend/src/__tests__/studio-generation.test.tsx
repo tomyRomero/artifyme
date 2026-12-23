@@ -1,6 +1,6 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import React from 'react';
-import { AccessibilityInfo, Alert } from 'react-native';
+import { AccessibilityInfo, Alert, StyleSheet } from 'react-native';
 import { focusManager, type QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
@@ -117,11 +117,14 @@ describe('notifications while it paints', () => {
     expect(storedValue('preferences')).toMatchObject({ artworkNotifications: true });
   });
 
-  it("isn't offered where notifications can't work", async () => {
+  it("isn't offered where notifications can't work, and the sketch stands in the middle", async () => {
     await send();
     expect(await screen.findByText('2 ahead of you')).toBeTruthy();
 
     expect(screen.queryByRole('button', offer)).toBeNull();
+    expect(StyleSheet.flatten(screen.getByTestId('side-by-side').props.style)).toMatchObject({
+      justifyContent: 'center',
+    });
   });
 });
 
