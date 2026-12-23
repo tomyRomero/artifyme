@@ -19,8 +19,8 @@ public static class ApiClientExtensions
         client.PostAsJsonAsync("/api/v1/users", new { firstName = "Test", lastName = "User", email, password });
 
     public static Task<HttpResponseMessage> SignInAsync(this HttpClient client, string email,
-        string password = "correct horse battery staple", string installId = "install-for-tests-0001") =>
-        client.PostAsJsonAsync("/api/v1/auth/sessions", new { email, password, installId, platform = "ios", appVersion = "1.0.0" });
+        string password = "correct horse battery staple", string installId = "install-for-tests-0001", string platform = "ios") =>
+        client.PostAsJsonAsync("/api/v1/auth/sessions", new { email, password, installId, platform, appVersion = "1.0.0" });
 
     public static Task<HttpResponseMessage> RefreshAsync(this HttpClient client, string refreshToken) =>
         client.PostAsJsonAsync("/api/v1/auth/sessions/refresh", new { refreshToken });

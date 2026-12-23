@@ -149,6 +149,31 @@ public class SessionTests : IClassFixture<ApiFactory>
         Assert.Equal("1.0.0", current.GetProperty("appVersion").GetString());
     }
 
+    [Theory]
+    [InlineData("ios")]
+    [InlineData("android")]
+    [InlineData("web")]
+    public async Task The_list_says_what_each_device_runs(string platform)
+    {
+        var email = $"sess.{platform}@example.com";
+        await RegisterAsync(email);
+
+        var tokens = await (await _client.SignInAsync(email, platform: platform)).ReadJsonAsync();
+
+        var list = await (await ClientWith(tokens).GetAsync(Sessions)).ReadJsonAsync();
+        Assert.Equal(platform, Assert.Single(list.EnumerateArray()).GetProperty("platform").GetString());
+    }
+
+    [Fact]
+    public async Task An_unknown_platform_is_refused()
+    {
+        await RegisterAsync("sess.unknown@example.com");
+
+        var response = await _client.SignInAsync("sess.unknown@example.com", platform: "windows");
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
     [Fact]
     public async Task Signing_out_another_device_ends_its_session()
     {
