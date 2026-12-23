@@ -54,6 +54,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  jest.useRealTimers();
   jest.restoreAllMocks();
   jest.clearAllMocks();
 });
@@ -175,6 +176,7 @@ describe('in a browser', () => {
   });
 
   it('shares and saves the full image', async () => {
+    jest.useFakeTimers();
     global.fetch = (async () => ({ ok: true, blob: async () => ({ type: 'image/webp' }) })) as unknown as typeof fetch;
     const share = jest.fn(async (_: { files: File[] }) => {});
     Object.assign(navigator, { share });
@@ -186,7 +188,8 @@ describe('in a browser', () => {
       ) {}
     }
     Object.assign(globalThis, { document: { createElement: () => link }, File: NamedFile });
-    Object.assign(URL, { createObjectURL: () => 'blob:1' });
+    const revokeObjectURL = jest.fn();
+    Object.assign(URL, { createObjectURL: () => 'blob:1', revokeObjectURL });
 
     await webImages.shareImage('https://images.test/a.webp?signature=s');
     expect(share.mock.calls[0][0].files[0].name).toBe('a.webp');
@@ -194,5 +197,9 @@ describe('in a browser', () => {
     expect(await webImages.saveImage('https://images.test/a.webp?signature=s')).toBe(true);
     expect(link).toMatchObject({ href: 'blob:1', download: 'a.webp' });
     expect(link.click).toHaveBeenCalled();
+
+    expect(revokeObjectURL).not.toHaveBeenCalled();
+    jest.runOnlyPendingTimers();
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:1');
   });
 });
