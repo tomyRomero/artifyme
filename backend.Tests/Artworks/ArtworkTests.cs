@@ -1,7 +1,9 @@
 using System.Net;
 using System.Net.Http.Json;
 using ArtifyMe.Artworks;
+using ArtifyMe.Data;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace ArtifyMe.Tests.Artworks;
@@ -83,6 +85,27 @@ public class ArtworkTests : IClassFixture<ApiFactory>
         var stored = await _factory.StoredArtworkAsync(id);
         Assert.Equal((title, description), (stored.Title, stored.Description));
         Assert.Contains("A blue couch", stored.Making!.Prompt);
+    }
+
+    // Old artworks can have no description
+    [Fact]
+    public async Task A_first_description_written_during_a_redraw_is_kept_when_it_finishes()
+    {
+        var client = await _factory.CreateSignedInClientAsync("edit.first@example.com");
+        var id = await _factory.CreateArtworkAsync(client);
+        using (var scope = _factory.Services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<ApplicationDbContext>().Artworks.Where(a => a.Id == id)
+                .ExecuteUpdateAsync(a => a.SetProperty(x => x.Description, (string?)null));
+        }
+        var redraw = await client.StartGenerationAsync("Blue couch", "A blue couch", artworkId: id);
+        await _factory.ProcessGenerationsAsync();
+
+        (await client.PatchAsJsonAsync($"/api/v1/artworks/{id}", new { description = "Our sofa" })).EnsureSuccessStatusCode();
+        _factory.Inference.Succeed(Guid.Parse(redraw));
+        await _factory.ProcessGenerationsAsync();
+
+        Assert.Equal("Our sofa", (await _factory.StoredArtworkAsync(id)).Description);
     }
 
     [Theory]
