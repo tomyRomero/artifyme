@@ -3,7 +3,7 @@ import { AccessibilityInfo } from 'react-native';
 
 type SettingEvent = 'reduceMotionChanged' | 'screenReaderChanged';
 
-// Shared app-wide: a component mounted later knows the setting on its first frame
+// Shared app-wide, so a component mounted later knows the setting on its first frame
 function followSetting(event: SettingEvent, read: () => Promise<boolean>): () => boolean {
   let enabled = false;
   const listeners = new Set<() => void>();

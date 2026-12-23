@@ -64,7 +64,7 @@ export async function signOut(keepFor?: { email: string }): Promise<void> {
   const refreshToken = session.tokens()?.refresh;
   await session.signOut();
   if (refreshToken) {
-    // Not awaited: offline, signing out would hang
+    // Not awaited, or signing out would hang offline
     request('/api/v1/auth/sessions/sign-out', { method: 'POST', body: { refreshToken }, auth: false }).catch(() => {});
   }
 }

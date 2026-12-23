@@ -59,7 +59,7 @@ export function shapePath(shape: Shape, from: Point, to: Point): string[] {
 
 // Filters the jitter of a finger held still
 const MIN_DISTANCE = 2;
-// Smoothing: how much of the previous point each new point keeps
+// How much of the previous point each new point keeps, to smooth the line
 const STREAMLINE = 0.3;
 
 export function smoothPoint(last: Point, finger: Point): Point | null {
@@ -72,7 +72,7 @@ export function smoothPoint(last: Point, finger: Point): Point | null {
   };
 }
 
-// A freehand path as far as it has got: quadratic curves through the midpoints of its points
+// A freehand path as far as it has got, in quadratic curves through the midpoints of its points
 export interface Trail {
   segments: string[];
   length: number;

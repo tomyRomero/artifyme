@@ -114,7 +114,7 @@ const styles = StyleSheet.create({
     borderWidth: RING,
     borderRadius: radii.card,
   },
-  // No lineHeight: on iOS it pushes single-line text off center
+  // A lineHeight would push single-line text off center on iOS
   input: {
     flex: 1,
     fontFamily: typography.body.fontFamily,

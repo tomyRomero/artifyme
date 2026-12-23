@@ -9,7 +9,7 @@ interface SheetProps extends ViewProps {
   margin?: number;
 }
 
-// A sheet of paper on the wall. It stays white in the dark: a sketch is drawn on it.
+// A sheet of paper on the wall. It stays white in the dark, for the sketch on it.
 export function Sheet({ tilt = 0, margin = 0, style, ...view }: SheetProps) {
   const { colors } = useTheme();
 

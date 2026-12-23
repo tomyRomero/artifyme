@@ -54,7 +54,7 @@ const styles = StyleSheet.create({
     width: 24,
     alignItems: 'center',
   },
-  // No lineHeight: on iOS it pushes single-line text off center
+  // A lineHeight would push single-line text off center on iOS
   input: {
     flex: 1,
     alignSelf: 'stretch',

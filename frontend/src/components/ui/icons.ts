@@ -1,4 +1,4 @@
-// Drawn on a 24 by 24 grid: the lines first, then what is filled in
+// Drawn on a 24 by 24 grid, the lines first and then what is filled in
 export const icons = {
   alert: [
     'M12 3.5a8.5 8.5 0 1 0 0 17a8.5 8.5 0 1 0 0-17zM12 7.8v4.7',

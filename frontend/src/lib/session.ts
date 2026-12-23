@@ -33,7 +33,7 @@ function set(next: Session) {
   listeners.forEach((listener) => listener());
 }
 
-// One at a time and in order: a sign-out has to come after a save still being written
+// One at a time and in order, so a sign-out comes after a save still being written
 let lastChange: Promise<unknown> = Promise.resolve();
 
 function inTurn(change: () => Promise<unknown>): Promise<unknown> {
@@ -96,7 +96,7 @@ export const session = {
     if (ended()) {
       return null;
     }
-    // Stored first: the old refresh token has been used, and sending it again would end the session
+    // Stored first, because sending the used refresh token again would end the session
     await inTurn(() => store(next));
     if (ended()) {
       return null;

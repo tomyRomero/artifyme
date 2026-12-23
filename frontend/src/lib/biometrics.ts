@@ -52,7 +52,7 @@ export async function promptBiometrics(promptMessage = 'Unlock ArtifyMe'): Promi
 
 export type LockState = 'checking' | 'locked' | 'open';
 
-// Decided once per launch: a restored session with the lock on waits for an unlock
+// Decided once per launch. A restored session with the lock on waits for an unlock.
 export function useAppLock({ ready, signedIn, enabled }: { ready: boolean; signedIn: boolean; enabled: boolean }) {
   const [state, setState] = useState<LockState>('checking');
 

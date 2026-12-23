@@ -48,14 +48,14 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
     return read<T>(response);
   }
 
-  // Access token expired or refused: renew and retry once
+  // The access token expired or was refused, so renew it and retry once
   const renewed = await renewTokens(sent.refresh);
   if (renewed) {
     const retried = await send(path, options, renewed.access);
     if (retried.status !== 401) {
       return read<T>(retried);
     }
-    // Refused with new tokens too: the session was ended elsewhere
+    // Refused with new tokens too, so the session was ended elsewhere
     await session.expire(renewed.refresh);
   }
   return read<T>(response, true);
@@ -63,7 +63,7 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
 
 let renewal: Promise<Tokens | null> | null = null;
 
-// Concurrent 401s share one refresh: refresh tokens are single-use, and sending one twice
+// Concurrent 401s share one refresh, since refresh tokens are single-use and sending one twice
 // ends the session.
 async function renewTokens(staleRefreshToken: string): Promise<Tokens | null> {
   const current = session.tokens();
@@ -84,7 +84,7 @@ async function renewTokens(staleRefreshToken: string): Promise<Tokens | null> {
         await session.expire(staleRefreshToken);
         return null;
       }
-      // Offline: keep the session and fail this request
+      // Being offline keeps the session and fails this request
       throw error;
     }
   })().finally(() => {

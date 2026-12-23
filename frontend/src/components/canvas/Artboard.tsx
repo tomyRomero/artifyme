@@ -24,7 +24,7 @@ interface Pen {
   color: string;
   size: number;
   brush: BrushType;
-  // Set while a shape tool is chosen: the drag draws it from corner to corner
+  // The shape a drag draws from corner to corner, while a shape tool is chosen
   shape: Shape | null;
 }
 
@@ -127,7 +127,7 @@ export function Artboard({ strokes, pen, grid = false, onStroke, onUndo }: Artbo
         if (!secondFinger.current) {
           drawingTouch.current = event.changedTouches[0].id;
         } else if (recording.current?.moved) {
-          // A palm or a stray finger: the stroke goes on, and lifting both isn't an undo
+          // A palm or a stray finger must not end the stroke, or undo when both lift
           undoBlocked.current = true;
         } else if (undoBlocked.current && !recording.current) {
           // The palm still rests there after the last stroke

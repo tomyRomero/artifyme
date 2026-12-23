@@ -40,7 +40,7 @@ export function SketchExport({ strokes, ref }: SketchExportProps) {
 }
 
 const styles = StyleSheet.create({
-  // Offscreen rather than hidden: a transparent view captures as blank
+  // Offscreen and not hidden, because a transparent view captures as blank
   offscreen: {
     position: 'absolute',
     left: -10_000,
