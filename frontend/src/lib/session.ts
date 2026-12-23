@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from 'react';
-import * as SecureStore from 'expo-secure-store';
 import type { SessionTokens } from '@/api/types';
+import * as SecureStore from '@/lib/secure-store';
 
-// Lives outside React so the API client can read and renew tokens. Tokens are kept in SecureStore.
+// Lives outside React so the API client can read and renew tokens. Tokens are kept in SecureStore, or in the tab on the web.
 export type Session =
   { status: 'loading' } | { status: 'signedOut'; expired: boolean } | { status: 'signedIn'; sessionId: string };
 

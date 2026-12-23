@@ -1,8 +1,8 @@
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import * as Crypto from 'expo-crypto';
 import * as Device from 'expo-device';
-import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
+import * as SecureStore from '@/lib/secure-store';
 
 const INSTALL_ID_KEY = 'artifyme.installId';
 

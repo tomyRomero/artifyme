@@ -4,6 +4,7 @@ import { beforeEach, expect, jest } from '@jest/globals';
 jest.mock('expo-secure-store', () => {
   const items = new Map<string, string>();
   return {
+    __esModule: true,
     getItemAsync: async (key: string) => items.get(key) ?? null,
     setItemAsync: async (key: string, value: string) => {
       items.set(key, value);
