@@ -1,6 +1,6 @@
 import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useTablet } from '@/hooks/use-room';
-import { isFaintOn, trayColors, DEFAULT_COLOR } from '@/lib/swatches';
+import { DEFAULT_COLOR, trayColors } from '@/lib/swatches';
 import { gutter } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 import { Crayon, CRAYON_WIDTH } from './Crayon';
@@ -12,7 +12,7 @@ const TOPS = [28, 10, 34, 0, 22, 8, 32, 16];
 
 // Stands at the bottom of a screen that scrolls, for looks only
 export function CrayonRow() {
-  const { colors } = useTheme();
+  const { scheme } = useTheme();
   const { width } = useWindowDimensions();
   const tablet = useTablet();
   // Enough to go past both edges
@@ -28,7 +28,7 @@ export function CrayonRow() {
     >
       {row.map((color, index) => (
         <View key={index} style={{ marginTop: TOPS[(index + Math.floor(index / box.length) * 3) % TOPS.length] }}>
-          <Crayon color={color} height={190} edged={isFaintOn(color, colors.wall)} />
+          <Crayon color={color} height={190} edged={scheme === 'dark' && color === DEFAULT_COLOR} />
         </View>
       ))}
     </View>
