@@ -1,5 +1,5 @@
 import { useEffect, useId, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, type ImageRequireSource } from 'react-native';
 import Animated, {
   Easing,
   useAnimatedProps,
@@ -15,7 +15,7 @@ import { leanAt, SCRIBBLE_LENGTH, SCRIBBLE_THICKNESS, scribblePath, scribbleTrac
 interface ScribbleProps {
   sketch: ReactNode;
   // The painting so far. Until there is one, the crayon's own color goes on.
-  painting: string | null;
+  painting: string | ImageRequireSource | null;
   // From 0 to 1, as far as the painter has got
   progress: number;
   // How long it takes to get there from the last progress
@@ -77,7 +77,11 @@ export function Scribble({ sketch, painting, progress, paceMs, width, color, cra
         />
       </Svg>
       {painting && (
-        <Animated.Image source={{ uri: painting }} style={[styles.layer, { width, height }, whole]} fadeDuration={0} />
+        <Animated.Image
+          source={typeof painting === 'string' ? { uri: painting } : painting}
+          style={[styles.layer, { width, height }, whole]}
+          fadeDuration={0}
+        />
       )}
       {crayon && (
         <Animated.View

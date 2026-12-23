@@ -45,21 +45,29 @@ const drawn = [
     Array.from({ length: POINTS_PER_ROW }, (_, index) => pointOn(curve, (index + 1) / POINTS_PER_ROW)),
   ),
 ];
-const traveled = [0];
-for (let index = 1; index < drawn.length; index++) {
-  const [last, next] = [drawn[index - 1], drawn[index]];
-  traveled.push(traveled[index - 1] + Math.hypot(next.x - last.x, next.y - last.y));
+
+// How far along the line each of its points is
+export function distancesAlong(points: Point[]): number[] {
+  const distances = [0];
+  for (let index = 1; index < points.length; index++) {
+    const [last, next] = [points[index - 1], points[index]];
+    distances.push(distances[index - 1] + Math.hypot(next.x - last.x, next.y - last.y));
+  }
+  return distances;
 }
 
-export const SCRIBBLE_LENGTH = traveled[traveled.length - 1];
-
 // Where the tip is after each equal part of the way, so a frame only has to look it up
-const PARTS = 600;
-export const scribbleTrack: Point[] = Array.from({ length: PARTS + 1 }, (_, part) => {
-  const distance = (part / PARTS) * SCRIBBLE_LENGTH;
-  const next = traveled.findIndex((length) => length >= distance);
-  return drawn[next === -1 ? drawn.length - 1 : next];
-});
+export function trackAlong(points: Point[], parts: number): Point[] {
+  const distances = distancesAlong(points);
+  const length = distances[distances.length - 1];
+  return Array.from({ length: parts + 1 }, (_, part) => {
+    const next = distances.findIndex((distance) => distance >= (part / parts) * length);
+    return points[next === -1 ? points.length - 1 : next];
+  });
+}
+
+export const SCRIBBLE_LENGTH = distancesAlong(drawn).at(-1)!;
+export const scribbleTrack = trackAlong(drawn, 600);
 
 export function tipAt(track: Point[], progress: number): Point {
   'worklet';

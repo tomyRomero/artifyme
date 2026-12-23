@@ -1,11 +1,11 @@
-import { ActivityIndicator, Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { paint, type Palette } from '@/theme/colors';
 import { minTouchTarget, radii } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 import { AppText } from './AppText';
 import { Icon, type IconName } from './Icon';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'paper' | 'yellow' | 'destructive' | 'text';
+export type ButtonVariant = 'primary' | 'secondary' | 'paper' | 'yellow' | 'destructive' | 'text' | 'link';
 
 interface ButtonProps {
   label: string;
@@ -33,6 +33,7 @@ function faceOf(variant: ButtonVariant, colors: Palette): { fill: string; text: 
     case 'destructive':
       return { fill: paint.red, text: paint.paper };
     case 'text':
+    case 'link':
       return { fill: 'transparent', text: colors.ink };
   }
 }
@@ -52,6 +53,7 @@ export function Button({
   const { colors } = useTheme();
   const face = faceOf(variant, colors);
   const inactive = disabled || loading;
+  const bare = variant === 'text' || variant === 'link';
 
   return (
     <Pressable
@@ -64,7 +66,7 @@ export function Button({
       style={({ pressed }) => [
         styles.button,
         size === 'lg' ? styles.large : styles.medium,
-        variant === 'text' && styles.text,
+        bare && styles.text,
         { backgroundColor: face.fill },
         pressed && styles.pressed,
         disabled && styles.disabled,
@@ -76,13 +78,15 @@ export function Button({
       ) : (
         <>
           {icon && <Icon name={icon} color={face.text} />}
-          <AppText
-            variant={variant === 'text' ? 'strong' : size === 'lg' ? 'button' : 'buttonSmall'}
-            maxFontSizeMultiplier={maxFontSizeMultiplier}
-            style={[styles.label, { color: face.text }, variant === 'text' && styles.underlined]}
-          >
-            {label}
-          </AppText>
+          <View style={[styles.words, variant === 'link' && [styles.underlined, { borderColor: face.text }]]}>
+            <AppText
+              variant={bare ? 'strong' : size === 'lg' ? 'button' : 'buttonSmall'}
+              maxFontSizeMultiplier={maxFontSizeMultiplier}
+              style={[styles.label, { color: face.text }]}
+            >
+              {label}
+            </AppText>
+          </View>
         </>
       )}
     </Pressable>
@@ -110,12 +114,15 @@ const styles = StyleSheet.create({
   text: {
     paddingHorizontal: 8,
   },
-  label: {
+  words: {
     flexShrink: 1,
+  },
+  label: {
     textAlign: 'center',
   },
   underlined: {
-    textDecorationLine: 'underline',
+    borderBottomWidth: 2,
+    marginBottom: -2,
   },
   pressed: {
     opacity: 0.7,

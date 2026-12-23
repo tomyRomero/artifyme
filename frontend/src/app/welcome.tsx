@@ -1,48 +1,103 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Animated, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { router } from 'expo-router';
-import { BeforeAfter } from '@/components/artwork/BeforeAfter';
-import { AppText, Button, Screen } from '@/components/ui';
-import { DrawingCouch } from '@/components/welcome/DrawingCouch';
+import { StatusBar } from 'expo-status-bar';
+import Animated, {
+  interpolateColor,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+  type SharedValue,
+} from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Scribble } from '@/components/artwork/Scribble';
+import { Sketch } from '@/components/canvas/Sketch';
+import { AppText, Button, screenBottom, screenTop, Sheet } from '@/components/ui';
+import { DrawingSunflowers } from '@/components/welcome/DrawingSunflowers';
 import { useReduceMotion } from '@/hooks/use-accessibility';
 import { usePreferences } from '@/lib/preferences';
-import { paint } from '@/theme/colors';
-import { durations, easeOut } from '@/theme/motion';
-import { radii, spacing } from '@/theme/tokens';
-import { useTheme } from '@/theme/use-theme';
+import { SUNFLOWERS, SUNFLOWERS_WORDS } from '@/lib/samples';
+import { paint, palettes, type Wall } from '@/theme/colors';
+import { durations } from '@/theme/motion';
+import { gutter, radii } from '@/theme/tokens';
+import { useTheme, WallProvider } from '@/theme/use-theme';
 
-const PAGES: { title: string; body: string; picture: (showing: boolean) => ReactNode }[] = [
+const SHEET_RATIO = 1.5;
+const SHEET_WIDTH = 270;
+// What the words, the dots and the button take on a small phone
+const ROOM_FOR_WORDS = 373;
+const PAINTING_MS = 6000;
+const TYPING_PAUSE_MS = 600;
+const LETTER_MS = 90;
+
+interface PageProps {
+  // Of the sheet of paper
+  width: number;
+  showing: boolean;
+}
+
+const PAGES: { wall: Wall; title: string; body: string; picture: (page: PageProps) => ReactNode }[] = [
   {
-    title: 'Sketch anything',
-    body: 'Draw with your finger. A few simple lines are all it takes.',
-    picture: (showing) => (
-      <Frame>
-        <DrawingCouch active={showing} />
-      </Frame>
+    wall: 'draw',
+    title: 'Draw anything',
+    body: 'A few simple lines with your finger are enough.',
+    picture: ({ width, showing }) => (
+      <Sheet tilt={-3}>
+        <DrawingSunflowers width={width} active={showing} />
+      </Sheet>
     ),
   },
   {
+    wall: 'describe',
     title: 'Say what it is',
     body: 'A few words tell the painter what your lines are meant to be.',
-    picture: (showing) => <SampleDescription typing={showing} />,
+    picture: (page) => <SayingWhatItIs {...page} />,
   },
   {
-    title: 'Watch it come to life',
-    body: "It's painted from your sketch, following your lines, and kept in your gallery.",
-    picture: () => <BeforeAfter />,
+    wall: 'painting',
+    title: 'Watch it get colored in',
+    body: 'The painting follows your lines and is saved with your drawings.',
+    picture: ({ width, showing }) => (
+      <Sheet
+        tilt={-1.5}
+        accessible
+        accessibilityRole="image"
+        accessibilityLabel="A crayon coloring the sunflowers in, until they are a painting"
+      >
+        <Scribble
+          sketch={<Sketch strokes={SUNFLOWERS} width={width} height={width * SHEET_RATIO} />}
+          painting={require('@/assets/samples/sunflowers.jpg')}
+          progress={showing ? 1 : 0}
+          // Starts over each time the page shows
+          paceMs={showing ? PAINTING_MS : 0}
+          width={width}
+          color="#F6AE2D"
+          crayon
+        />
+      </Sheet>
+    ),
   },
 ];
 
-const SAMPLE_WORDS = 'A comfy gray couch';
-const TYPING_PAUSE_MS = 500;
-const LETTER_MS = 60;
-
 export default function WelcomeScreen() {
-  const { width } = useWindowDimensions();
+  const { width, height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const reduceMotion = useReduceMotion();
   const preferences = usePreferences();
   const pager = useRef<ScrollView>(null);
   const [page, setPage] = useState(0);
+  const scrolled = useSharedValue(0);
+  const { wall } = PAGES[page];
+  const { scheme, statusBar } = useTheme(wall);
   const last = page === PAGES.length - 1;
+
+  const walls = PAGES.map((item) => palettes[item.wall][scheme].wall);
+  const background = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(scrolled.value, [0, 1, 2], walls),
+  }));
+
+  const space = height - insets.top - insets.bottom - ROOM_FOR_WORDS;
+  const sheet = Math.min(SHEET_WIDTH, Math.max(120, space / SHEET_RATIO));
 
   const finish = (startDrawing: boolean) => {
     preferences.finishWelcome();
@@ -56,113 +111,117 @@ export default function WelcomeScreen() {
   const next = () => {
     if (last) {
       finish(true);
-      return;
+    } else {
+      pager.current?.scrollTo({ x: (page + 1) * width, animated: !reduceMotion });
     }
-    pager.current?.scrollTo({ x: (page + 1) * width, animated: true });
-    setPage(page + 1);
   };
 
   return (
-    <Screen edges={['top', 'bottom']} padded={false}>
-      <View style={styles.header}>
-        <Button variant="text" label="Skip" onPress={() => finish(false)} />
-      </View>
+    <WallProvider wall={wall}>
+      <StatusBar style={statusBar} />
+      <Animated.View style={[styles.fill, background]}>
+        <View style={[styles.header, { paddingTop: screenTop(insets) }]}>
+          <Button variant="text" label="Skip" onPress={() => finish(false)} />
+        </View>
 
-      <ScrollView
-        ref={pager}
-        testID="welcome-pages"
-        horizontal
-        pagingEnabled
-        showsHorizontalScrollIndicator={false}
-        onMomentumScrollEnd={(event) => setPage(Math.round(event.nativeEvent.contentOffset.x / width))}
-      >
-        {PAGES.map((item, index) => (
-          // Scrolls at the largest text sizes
-          <ScrollView
-            key={item.title}
-            style={{ width }}
-            contentContainerStyle={styles.page}
-            showsVerticalScrollIndicator={false}
-          >
-            <View style={styles.picture}>{item.picture(index === page)}</View>
-            <View style={styles.words}>
-              <AppText
-                variant="title1"
-                accessibilityRole="header"
-                accessibilityLabel={`${item.title}. Page ${index + 1} of ${PAGES.length}`}
+        <ScrollView
+          ref={pager}
+          testID="welcome-pages"
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          scrollEventThrottle={16}
+          onScroll={({ nativeEvent }) => {
+            const at = nativeEvent.contentOffset.x / width;
+            scrolled.set(at);
+            setPage(Math.min(PAGES.length - 1, Math.max(0, Math.round(at))));
+          }}
+        >
+          {PAGES.map((item, index) => (
+            <WallProvider key={item.title} wall={item.wall}>
+              {/* Scrolls at the largest text sizes */}
+              <ScrollView
+                style={{ width }}
+                contentContainerStyle={styles.page}
+                showsVerticalScrollIndicator={false}
+                contentInsetAdjustmentBehavior="never"
               >
-                {item.title}
-              </AppText>
-              <AppText color="inkMuted">{item.body}</AppText>
-            </View>
-          </ScrollView>
-        ))}
-      </ScrollView>
+                <View style={{ height: sheet * SHEET_RATIO }}>
+                  {item.picture({ width: sheet, showing: index === page })}
+                </View>
+                <View style={styles.words}>
+                  <AppText
+                    variant="display"
+                    accessibilityRole="header"
+                    accessibilityLabel={`${item.title}. Page ${index + 1} of ${PAGES.length}`}
+                  >
+                    {item.title}
+                  </AppText>
+                  <AppText color="inkMuted">{item.body}</AppText>
+                </View>
+              </ScrollView>
+            </WallProvider>
+          ))}
+        </ScrollView>
 
-      <View style={styles.footer}>
-        <Dots page={page} />
-        <Button size="lg" label={last ? 'Start drawing' : 'Next'} onPress={next} />
-      </View>
-    </Screen>
+        <View style={[styles.footer, { paddingBottom: screenBottom(insets) }]}>
+          <Dots page={page} />
+          <Button size="lg" label={last ? 'Start drawing' : 'Next'} onPress={next} />
+        </View>
+      </Animated.View>
+    </WallProvider>
   );
 }
 
 function Dots({ page }: { page: number }) {
+  const current = useSharedValue(page);
+  const reduceMotion = useReduceMotion();
+
+  useEffect(() => {
+    current.value = reduceMotion ? page : withTiming(page, { duration: durations.base });
+  }, [page, reduceMotion, current]);
+
   return (
     <View style={styles.dots} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
       {PAGES.map((item, index) => (
-        <Dot key={item.title} current={index === page} />
+        <Dot key={item.title} index={index} current={current} />
       ))}
     </View>
   );
 }
 
-function Dot({ current }: { current: boolean }) {
+function Dot({ index, current }: { index: number; current: SharedValue<number> }) {
   const { colors } = useTheme();
-  const reduceMotion = useReduceMotion();
-  const [long] = useState(() => new Animated.Value(current ? 1 : 0));
+  const long = useAnimatedStyle(() => {
+    const near = Math.max(0, 1 - Math.abs(current.value - index));
+    return { width: 10 + 18 * near, opacity: 0.28 + 0.72 * near };
+  });
 
-  useEffect(() => {
-    if (reduceMotion) {
-      long.setValue(current ? 1 : 0);
-      return;
-    }
-    // Size and color can't use the native driver
-    const change = Animated.timing(long, {
-      toValue: current ? 1 : 0,
-      duration: durations.fast,
-      easing: easeOut,
-      useNativeDriver: false,
-    });
-    change.start();
-    return () => change.stop();
-  }, [current, reduceMotion, long]);
-
-  return (
-    <Animated.View
-      testID={current ? 'current-dot' : 'dot'}
-      style={[
-        styles.dot,
-        {
-          width: long.interpolate({ inputRange: [0, 1], outputRange: [8, 24] }),
-          backgroundColor: long.interpolate({ inputRange: [0, 1], outputRange: [colors.cardLine, colors.button] }),
-        },
-      ]}
-    />
-  );
+  return <Animated.View style={[styles.dot, { backgroundColor: colors.ink }, long]} />;
 }
 
-function SampleDescription({ typing }: { typing: boolean }) {
-  const { colors } = useTheme();
-  const words = useTyped(SAMPLE_WORDS, typing);
+function SayingWhatItIs({ width, showing }: PageProps) {
+  const words = useTyped(SUNFLOWERS_WORDS, showing);
+  const window = useWindowDimensions();
+  const paper = width * (240 / SHEET_WIDTH);
 
   return (
-    <View style={styles.sample} accessible accessibilityLabel={`What did you draw? ${SAMPLE_WORDS}`}>
-      <AppText variant="callout">What did you draw?</AppText>
-      <View style={[styles.field, { backgroundColor: colors.card, borderColor: colors.button }]}>
-        <AppText>{words}</AppText>
-        <View style={[styles.caret, { backgroundColor: colors.button }]} />
+    <View
+      style={styles.saying}
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={`The sketch, and the words typed for it: ${SUNFLOWERS_WORDS}`}
+    >
+      <View style={[styles.bubble, { width: Math.min(346, window.width - 56) }]}>
+        <AppText variant="title2" maxFontSizeMultiplier={1.3} numberOfLines={1} style={styles.typed}>
+          {words}
+        </AppText>
+        <View style={styles.caret} />
+        <View style={styles.tail} />
       </View>
+      <Sheet tilt={2} style={{ marginTop: width * (28 / SHEET_WIDTH) }}>
+        <Sketch strokes={SUNFLOWERS} width={paper} height={paper * SHEET_RATIO} />
+      </Sheet>
     </View>
   );
 }
@@ -190,65 +249,75 @@ function useTyped(text: string, typing: boolean): string {
   return reduceMotion ? text : text.slice(0, letters);
 }
 
-function Frame({ children }: { children: ReactNode }) {
-  const { colors } = useTheme();
-  return <View style={[styles.frame, { borderColor: colors.cardLine, backgroundColor: paint.paper }]}>{children}</View>;
-}
-
 const styles = StyleSheet.create({
+  fill: {
+    flex: 1,
+  },
+  // Lines the word up with the page's edge, not with the edge of its touch area
   header: {
+    zIndex: 1,
     flexDirection: 'row',
     justifyContent: 'flex-end',
-    paddingHorizontal: spacing.sm,
+    paddingHorizontal: gutter - 8,
   },
   page: {
     flexGrow: 1,
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.lg,
-    justifyContent: 'center',
-    gap: spacing.xxl,
-  },
-  picture: {
-    alignItems: 'stretch',
+    alignItems: 'center',
+    paddingTop: 20,
+    paddingBottom: 12,
   },
   words: {
-    gap: spacing.sm,
+    alignSelf: 'stretch',
+    marginTop: 51,
+    gap: 8,
+    paddingHorizontal: gutter,
   },
   footer: {
-    gap: spacing.xl,
-    paddingHorizontal: spacing.xl,
-    paddingTop: spacing.lg,
+    gap: 26,
+    paddingTop: 8,
+    paddingHorizontal: gutter,
   },
   dots: {
     flexDirection: 'row',
     justifyContent: 'center',
-    gap: spacing.sm,
+    gap: 8,
   },
   dot: {
-    height: 8,
-    borderRadius: radii.full,
+    height: 10,
+    borderRadius: 5,
   },
-  frame: {
-    aspectRatio: 1,
-    borderWidth: 1,
-    borderRadius: radii.card,
-    overflow: 'hidden',
-    padding: spacing.lg,
+  saying: {
+    alignItems: 'center',
   },
-  sample: {
-    gap: spacing.sm,
-  },
-  field: {
+  bubble: {
+    position: 'absolute',
+    zIndex: 1,
+    top: -8,
+    minHeight: 62,
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 2,
-    borderRadius: radii.field,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.md,
+    paddingHorizontal: 26,
+    borderRadius: radii.full,
+    backgroundColor: paint.onPaper,
+  },
+  typed: {
+    color: paint.paper,
   },
   caret: {
-    width: 2,
-    height: 22,
-    marginLeft: 1,
+    width: 2.5,
+    height: 21,
+    marginLeft: 2,
+    backgroundColor: paint.paper,
+  },
+  tail: {
+    position: 'absolute',
+    left: 78,
+    top: '100%',
+    marginTop: -1,
+    borderLeftWidth: 11,
+    borderRightWidth: 11,
+    borderTopWidth: 17,
+    borderColor: 'transparent',
+    borderTopColor: paint.onPaper,
   },
 });
