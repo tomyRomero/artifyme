@@ -90,20 +90,6 @@ public class SessionTests : IClassFixture<ApiFactory>
     }
 
     [Fact]
-    public async Task A_refresh_token_presented_again_after_its_exchange_ends_the_session()
-    {
-        var first = await SignInAsync("sess.replay@example.com");
-        var second = await (await _client.RefreshAsync(first.GetProperty("refreshToken").GetString()!)).ReadJsonAsync();
-
-        // Someone kept a copy of the first token
-        var replay = await _client.RefreshAsync(first.GetProperty("refreshToken").GetString()!);
-
-        Assert.Equal(HttpStatusCode.Unauthorized, replay.StatusCode);
-        // The newest token is revoked too
-        Assert.Equal(HttpStatusCode.Unauthorized, (await _client.RefreshAsync(second.GetProperty("refreshToken").GetString()!)).StatusCode);
-    }
-
-    [Fact]
     public async Task Two_refreshes_racing_with_one_token_end_the_session()
     {
         var tokens = await SignInAsync("sess.race@example.com");

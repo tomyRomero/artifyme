@@ -24,7 +24,7 @@ public class SessionRepository : ISessionRepository
             .ToListAsync();
 
     public Task<RefreshToken?> FindTokenAsync(string tokenHash) =>
-        _context.RefreshTokens.Include(t => t.Session).FirstOrDefaultAsync(t => t.TokenHash == tokenHash);
+        _context.RefreshTokens.Include(t => t.Session).Include(t => t.ReplacedBy).FirstOrDefaultAsync(t => t.TokenHash == tokenHash);
 
     public async Task CreateAsync(Session session, RefreshToken firstToken)
     {

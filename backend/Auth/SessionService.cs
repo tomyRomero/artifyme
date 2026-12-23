@@ -4,10 +4,13 @@ using Microsoft.Extensions.Options;
 namespace ArtifyMe.Auth;
 
 // Refresh tokens are single-use. An exchanged token coming back means someone has a copy, and
-// ends the session.
+// ends the session. The exception is a phone that never got the answer: for a minute it can send
+// the old token again, as long as the new one was not used.
 public class SessionService
 {
     private const int MaxRevokeAttempts = 3;
+
+    private static readonly TimeSpan LostAnswerLimit = TimeSpan.FromMinutes(1);
 
     private readonly AuthService _auth;
     private readonly ISessionRepository _sessions;
@@ -61,10 +64,9 @@ public class SessionService
         if (token is null || !token.Session.IsActive || token.ExpiresAt <= now)
             return null;
 
-        if (token.RevokedAt is not null)
+        if (token.RevokedAt is not null && !CanBeSentAgain(token, now))
         {
-            if (token.ReplacedById is not null)
-                await EndCopiedSessionAsync(token.Session, now);
+            await EndCopiedSessionAsync(token.Session, now);
             return null;
         }
 
@@ -73,7 +75,11 @@ public class SessionService
             return null;
 
         var (refreshToken, successor) = NewRefreshToken(token.SessionId, now);
-        token.RevokedAt = now;
+        // The minute counts from the first exchange
+        token.RevokedAt ??= now;
+        // The token of the lost answer gets no replacement, which makes it worthless at once
+        if (token.ReplacedBy is { } lost)
+            lost.RevokedAt = now;
         token.ReplacedBy = successor;
         token.Session.LastSeenAt = now;
         if (!string.IsNullOrWhiteSpace(request.AppVersion))
@@ -136,6 +142,9 @@ public class SessionService
                 throw new InvalidOperationException("Sessions kept changing while they were being revoked.");
         }
     }
+
+    private static bool CanBeSentAgain(RefreshToken token, DateTime now) =>
+        token.ReplacedBy is { RevokedAt: null } && now - token.RevokedAt <= LostAnswerLimit;
 
     private async Task EndCopiedSessionAsync(Session session, DateTime now)
     {

@@ -22,7 +22,7 @@ public class RefreshToken
     [ConcurrencyCheck]
     public DateTime? RevokedAt { get; set; }
 
-    // Only set by a refresh. A replaced token coming back means it was copied.
+    // Set by a refresh, and set again when the phone had to repeat it
     public long? ReplacedById { get; set; }
     public RefreshToken? ReplacedBy { get; set; }
 }
