@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { AppText } from '@/components/ui';
-import { paint } from '@/theme/colors';
+import { paint, type ColorToken } from '@/theme/colors';
+import type { TypeVariant } from '@/theme/type';
 import { useTheme } from '@/theme/use-theme';
 
 interface PainterNoteProps {
@@ -24,21 +26,59 @@ export function PainterNote({ verb, description, added }: PainterNoteProps) {
         scheme === 'light' && { boxShadow: `0 4px 0 ${colors.shadow}` },
       ]}
     >
-      <AppText variant="detailStrong" color="onNoteMuted">
-        The painter {verb} your words{added && ' '}
-        {added && <Marked>plus the style</Marked>}
-      </AppText>
-      <AppText variant="note" color="onNote">
-        {description}
-        {added && <Marked>{added}</Marked>}
-      </AppText>
+      <PartlyMarked
+        variant="detailStrong"
+        color="onNoteMuted"
+        plain={`The painter ${verb} your words${added ? ' ' : ''}`}
+        marked={added && 'plus the style'}
+      />
+      <PartlyMarked variant="note" color="onNote" plain={description} marked={added} />
     </View>
   );
 }
 
-function Marked({ children }: { children: string }) {
+interface PartlyMarkedProps {
+  variant: TypeVariant;
+  color: ColorToken;
+  plain: string;
+  marked: string | null;
+}
+
+function PartlyMarked({ variant, color, plain, marked }: PartlyMarkedProps) {
   const { scheme } = useTheme();
-  return <Text style={[styles.marked, scheme === 'dark' && styles.onMark]}>{children}</Text>;
+  const [lineEnds, setLineEnds] = useState<number[]>([]);
+  const mark = [styles.marked, scheme === 'dark' && styles.onMark];
+
+  return (
+    <AppText
+      variant={variant}
+      color={color}
+      onTextLayout={({ nativeEvent }) => {
+        const ends = endsOf(nativeEvent.lines);
+        setLineEnds((current) => (String(current) === String(ends) ? current : ends));
+      }}
+    >
+      {plain}
+      {marked &&
+        linesOf(marked, plain.length, lineEnds).map((line, index) => (
+          <Text key={index}>
+            {index > 0 && ' '}
+            <Text style={mark}>{line}</Text>
+          </Text>
+        ))}
+    </AppText>
+  );
+}
+
+function endsOf(lines: { text: string }[]): number[] {
+  let end = 0;
+  return lines.map((line) => (end += line.text.length));
+}
+
+// iOS marks the space at the end of a line all the way to the edge, so those spaces are left out
+export function linesOf(marked: string, start: number, lineEnds: number[]): string[] {
+  const cuts = lineEnds.map((end) => end - start).filter((cut) => cut < marked.length && marked[cut - 1] === ' ');
+  return [...cuts, marked.length + 1].map((cut, index) => marked.slice(cuts[index - 1] ?? 0, cut - 1));
 }
 
 const styles = StyleSheet.create({
