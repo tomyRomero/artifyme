@@ -11,6 +11,7 @@ export const paint = {
   yellow: '#FFC21A',
   green: '#0B7A43',
   red: '#C92A17',
+  crayon: '#33658A',
   crayonRed: '#E23A26',
   crayonRedLip: '#A3210F',
   highlighter: '#FFD84D',
