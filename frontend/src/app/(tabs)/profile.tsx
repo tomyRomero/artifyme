@@ -15,6 +15,7 @@ import {
   SwitchRow,
 } from '@/components/ui';
 import { useProfile } from '@/hooks/use-profile';
+import { useLargeText } from '@/hooks/use-room';
 import { useSignOut } from '@/hooks/use-sign-out';
 import { promptBiometrics, useBiometrics } from '@/lib/biometrics';
 import { appVersion, hasHaptics, inExpoGo, onWeb } from '@/lib/device';
@@ -171,8 +172,8 @@ function Identity() {
   const { data: profile, isError, refetch } = useProfile();
   const preferences = usePreferences();
   const biometrics = useBiometrics();
-  // The words and the button share a row while both fit
-  const words = [styles.words, { flexBasis: 140 * useWindowDimensions().fontScale }];
+  // Large words need the whole width, with the button below them
+  const row = useLargeText() && styles.wholeRow;
 
   // Kept behind Face ID only when Face ID can open it again
   const keepFor =
@@ -181,16 +182,16 @@ function Identity() {
   return (
     <View style={styles.identity}>
       {profile ? (
-        <Who profile={profile} style={words} />
+        <Who profile={profile} style={row} />
       ) : isError ? (
-        <View style={words}>
+        <View style={[styles.words, row]}>
           <AppText>Your name and email couldn’t be loaded.</AppText>
           <Button variant="link" label="Try again" onPress={() => refetch()} style={styles.retry} />
         </View>
       ) : (
-        <View accessible accessibilityLabel="Loading your name" style={styles.who}>
+        <View accessible accessibilityLabel="Loading your name" style={[styles.who, row]}>
           <Skeleton style={styles.avatar} />
-          <View style={[words, styles.waiting]}>
+          <View style={[styles.words, styles.waiting]}>
             <Skeleton style={{ height: 20, width: '70%' }} />
             <Skeleton style={{ height: 16, width: '90%' }} />
           </View>
@@ -206,13 +207,13 @@ function Who({ profile, style }: { profile: UserProfile; style: StyleProp<ViewSt
   const initials = `${profile.firstName.charAt(0)}${profile.lastName.charAt(0)}`.toUpperCase();
 
   return (
-    <View accessible accessibilityLabel={`Signed in as ${name}, ${profile.email}`} style={styles.who}>
+    <View accessible accessibilityLabel={`Signed in as ${name}, ${profile.email}`} style={[styles.who, style]}>
       <View style={[styles.avatar, styles.initials]}>
         <AppText variant="title2" maxFontSizeMultiplier={1.2} style={styles.onRed}>
           {initials}
         </AppText>
       </View>
-      <View style={style}>
+      <View style={styles.words}>
         <AppText variant="title2">{name}</AppText>
         <AppText color="inkMuted">{profile.email}</AppText>
       </View>
@@ -270,6 +271,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 14,
   },
+  wholeRow: {
+    flexBasis: '100%',
+    flexShrink: 0,
+  },
   avatar: {
     width: 56,
     height: 56,
@@ -286,6 +291,7 @@ const styles = StyleSheet.create({
   words: {
     flexGrow: 1,
     flexShrink: 1,
+    flexBasis: 140,
   },
   waiting: {
     gap: 8,
