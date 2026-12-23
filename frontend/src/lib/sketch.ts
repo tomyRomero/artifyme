@@ -104,11 +104,6 @@ export function trailPath({ segments, length, last }: Trail): string[] {
   return [...segments, `L${xy(length === 1 ? { x: last.x + 0.1, y: last.y } : last)}`];
 }
 
-export function toPath(points: Point[]): string[] {
-  const [first, ...rest] = points;
-  return first ? trailPath(rest.reduce(extendTrail, startTrail(first))) : [];
-}
-
 // Older strokes have segments ending in spaces; joining works for both
 export function strokePath(stroke: Stroke): string {
   return stroke.path.join('');

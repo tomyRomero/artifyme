@@ -29,10 +29,6 @@ export function timeAgo(timestamp: string, now: Date = new Date()): string {
   });
 }
 
-export function fullDate(timestamp: string): string {
-  return new Date(timestamp).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
-}
-
 export function timeAgoInSentence(timestamp: string, now: Date = new Date()): string {
   const phrase = timeAgo(timestamp, now);
   return phrase === 'Just now' || phrase === 'Yesterday' ? phrase.toLowerCase() : phrase;

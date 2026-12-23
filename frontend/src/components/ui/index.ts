@@ -1,16 +1,15 @@
 export { AppText } from './AppText';
 export { Banner } from './Banner';
-export { Button, type ButtonVariant } from './Button';
+export { Button } from './Button';
 export { Chip } from './Chip';
 export { EmptyState } from './EmptyState';
 export { Entrance } from './Entrance';
-export { Glass } from './Glass';
 export { Icon, type IconName } from './Icon';
 export { LargeTitleScreen } from './LargeTitleScreen';
 export { IconButton } from './IconButton';
 export { LinkLine } from './LinkLine';
 export { ListDivider, ListRow, ListSection, SwitchRow } from './List';
-export { Mark, MarkSheet } from './MarkSheet';
+export { MarkSheet } from './MarkSheet';
 export { PageTitle } from './PageTitle';
 export { PaperStrip } from './PaperStrip';
 export { ErrorNote } from './ErrorNote';

@@ -7,9 +7,13 @@ import {
   smoothPoint,
   startTrail,
   strokePath,
-  toPath,
   trailPath,
+  type Point,
 } from '@/lib/sketch';
+
+function toPath([first, ...rest]: Point[]): string[] {
+  return first ? trailPath(rest.reduce(extendTrail, startTrail(first))) : [];
+}
 
 describe('fitArtboard', () => {
   it('fills the width of a tall space, keeping the 2:3 shape', () => {
@@ -64,7 +68,7 @@ describe('a trail', () => {
   });
 });
 
-describe('toPath', () => {
+describe('the path of a line', () => {
   it('draws nothing without points', () => {
     expect(toPath([])).toEqual([]);
   });

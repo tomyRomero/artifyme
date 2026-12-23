@@ -48,7 +48,6 @@ describe.each(papers)('the %s wall in %s', (wall, scheme) => {
 
 it.each([
   ['words on paper', paint.onPaper, paint.paper],
-  ['quiet words on paper', paint.onPaperMuted, paint.paper],
   ['the yellow button', paint.onPaper, paint.yellow],
   ['the red button', paint.paper, paint.red],
   ['highlighted words', paint.onPaper, paint.highlighter],

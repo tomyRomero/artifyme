@@ -7,7 +7,6 @@ export type Wall = 'gallery' | 'draw' | 'painting' | 'artwork' | 'describe' | 'm
 export const paint = {
   paper: '#FFFFFF',
   onPaper: '#17171C',
-  onPaperMuted: '#5B5B66',
   yellow: '#FFC21A',
   green: '#0B7A43',
   red: '#C92A17',
