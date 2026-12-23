@@ -96,11 +96,7 @@ describe('the profile, signed in', () => {
     jest.useFakeTimers();
     await renderProfile();
     const lock = await screen.findByRole('switch', { name: 'Lock with Face ID' });
-    expect(
-      screen.getByText(
-        'Sign back in with Face ID after signing out, without your password. The lock asks for Face ID or your passcode when ArtifyMe opens.',
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText('Asks when you open the app')).toBeTruthy();
 
     auth.authenticateAsync.mockResolvedValueOnce({ success: false, error: 'user_cancel' });
     await fireEvent.press(lock);
@@ -119,7 +115,7 @@ describe('the profile, signed in', () => {
 
     const lock = await screen.findByRole('switch', { name: 'Lock with Face ID' });
     expect(lock).toBeDisabled();
-    expect(await screen.findByText("Set up Face ID in the phone's Settings to use it.")).toBeTruthy();
+    expect(await screen.findByText('Set up Face ID in Settings first')).toBeTruthy();
   });
 
   it('with Face ID sign-in on, signs out but keeps the session behind Face ID', async () => {
@@ -146,15 +142,15 @@ describe('the profile, signed in', () => {
   it("can't turn on notifications in a build that isn't set up for them", async () => {
     await renderProfile();
 
-    const notify = await screen.findByRole('switch', { name: 'When an artwork is ready' });
+    const notify = await screen.findByRole('switch', { name: 'Notifications' });
     expect(notify).toBeDisabled();
-    expect(await screen.findByText("This build isn't set up for notifications.")).toBeTruthy();
+    expect(await screen.findByText("This build isn't set up for them")).toBeTruthy();
   });
 
   it('turns notifications on once the phone allows them, and off again', async () => {
     setUpNotifications();
     await renderProfile();
-    const notify = await screen.findByRole('switch', { name: 'When an artwork is ready' });
+    const notify = await screen.findByRole('switch', { name: 'Notifications' });
     await waitFor(() => expect(notify).toBeEnabled());
 
     await fireEvent.press(notify);
@@ -169,14 +165,14 @@ describe('the profile, signed in', () => {
     setUpNotifications({ canAsk: false });
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
     await renderProfile();
-    expect(await screen.findByText('Notifications are off for ArtifyMe in Settings.')).toBeTruthy();
+    expect(await screen.findByText('Off for ArtifyMe in Settings')).toBeTruthy();
 
-    await fireEvent.press(screen.getByRole('switch', { name: 'When an artwork is ready' }));
+    await fireEvent.press(screen.getByRole('switch', { name: 'Notifications' }));
 
     await waitFor(() =>
       expect(alert).toHaveBeenCalledWith('Notifications are off for ArtifyMe', expect.any(String), expect.any(Array)),
     );
-    expect(screen.getByRole('switch', { name: 'When an artwork is ready' })).not.toBeChecked();
+    expect(screen.getByRole('switch', { name: 'Notifications' })).not.toBeChecked();
   });
 
   it('offers to try again when the profile fails to load', async () => {
@@ -185,7 +181,7 @@ describe('the profile, signed in', () => {
 
     expect(await screen.findByText("Your name and email couldn't be loaded.")).toBeTruthy();
     profileFails = false;
-    await fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByLabelText('Signed in as Ada Lovelace, ada@example.com')).toBeTruthy();
   });
 
@@ -198,7 +194,7 @@ describe('the profile, signed in', () => {
     await waitFor(() => expect(session.get().status).toBe('signedOut'));
     expect(signedOut).toEqual([refresh]);
     expect(await session.saved()).toBeNull();
-    expect(screen.getByText('Sign in to keep your art')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Create an account' })).toBeTruthy();
   });
 });
 

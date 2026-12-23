@@ -36,12 +36,25 @@ interface ListRowProps {
   icon: IconName;
   label: string;
   detail?: string;
+  // At the end of the row
+  value?: string;
+  // Rows of one group are as tall as each other, with a button in them or not
+  tall?: boolean;
   onPress?: () => void;
   destructive?: boolean;
   trailing?: ReactNode;
 }
 
-export function ListRow({ icon, label, detail, onPress, destructive = false, trailing }: ListRowProps) {
+export function ListRow({
+  icon,
+  label,
+  detail,
+  value,
+  tall = false,
+  onPress,
+  destructive = false,
+  trailing,
+}: ListRowProps) {
   const { colors } = useTheme();
   const tint = destructive ? 'danger' : 'onCard';
 
@@ -58,6 +71,11 @@ export function ListRow({ icon, label, detail, onPress, destructive = false, tra
           </AppText>
         )}
       </View>
+      {value && (
+        <AppText color="onCardMuted" style={styles.value}>
+          {value}
+        </AppText>
+      )}
       {trailing ??
         (onPress && (
           <View style={styles.chevron}>
@@ -69,7 +87,7 @@ export function ListRow({ icon, label, detail, onPress, destructive = false, tra
 
   if (!onPress) {
     return (
-      <View accessible={!trailing} style={styles.row}>
+      <View accessible={!trailing} style={[styles.row, tall && styles.tall]}>
         {content}
       </View>
     );
@@ -78,7 +96,7 @@ export function ListRow({ icon, label, detail, onPress, destructive = false, tra
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={detail ? `${label}, ${detail}` : label}
+      accessibilityLabel={[label, detail, value].filter(Boolean).join(', ')}
       style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       {content}
@@ -89,12 +107,13 @@ export function ListRow({ icon, label, detail, onPress, destructive = false, tra
 interface SwitchRowProps {
   icon: IconName;
   label: string;
+  detail?: string;
   value: boolean;
   onValueChange: (value: boolean) => void;
   disabled?: boolean;
 }
 
-export function SwitchRow({ icon, label, value, onValueChange, disabled = false }: SwitchRowProps) {
+export function SwitchRow({ icon, label, detail, value, onValueChange, disabled = false }: SwitchRowProps) {
   const { colors } = useTheme();
 
   return (
@@ -103,6 +122,7 @@ export function SwitchRow({ icon, label, value, onValueChange, disabled = false 
       disabled={disabled}
       accessibilityRole="switch"
       accessibilityLabel={label}
+      accessibilityHint={detail}
       aria-checked={value}
       aria-disabled={disabled}
       style={[styles.row, disabled && styles.disabled]}
@@ -112,6 +132,11 @@ export function SwitchRow({ icon, label, value, onValueChange, disabled = false 
         <AppText variant="row" color="onCard">
           {label}
         </AppText>
+        {detail && (
+          <AppText variant="detail" color="onCardMuted">
+            {detail}
+          </AppText>
+        )}
       </View>
       <Switch
         value={value}
@@ -149,8 +174,15 @@ const styles = StyleSheet.create({
     minHeight: 50,
     paddingVertical: 6,
   },
+  tall: {
+    minHeight: 58,
+  },
   words: {
     flex: 1,
+  },
+  // Closer to the arrow
+  value: {
+    marginRight: -8,
   },
   chevron: {
     opacity: 0.45,

@@ -2,9 +2,10 @@ import { useState, type ReactNode } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { nativeDriver } from '@/theme/motion';
-import { gutter, spacing } from '@/theme/tokens';
+import { gutter } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 import { AppText } from './AppText';
+import { screenTop } from './Screen';
 import { useTabBarSpace } from './TabBar';
 
 const BAR_HEIGHT = 44;
@@ -24,39 +25,40 @@ export function LargeTitleScreen({ title, children }: { title: string; children:
   });
 
   return (
-    <View style={[styles.fill, { backgroundColor: colors.wall, paddingTop: insets.top }]}>
-      <View style={styles.bar}>
-        {/* The big title is the one screen readers hear */}
-        <Animated.View
-          testID="collapsed-title"
-          style={{ opacity: collapsed }}
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-        >
-          <AppText variant="headline" maxFontSizeMultiplier={1.4}>
-            {title}
-          </AppText>
-        </Animated.View>
-        <Animated.View style={[styles.line, { backgroundColor: colors.line, opacity: collapsed }]} />
-      </View>
+    <View style={[styles.fill, { backgroundColor: colors.wall }]}>
       <Animated.ScrollView
         testID="large-title-scroll"
         onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: scrollY } } }], {
           useNativeDriver: nativeDriver,
         })}
         scrollEventThrottle={16}
-        contentContainerStyle={[styles.content, { paddingBottom: bottom }]}
+        contentContainerStyle={[styles.content, { paddingTop: screenTop(insets) + 2, paddingBottom: bottom }]}
       >
         <AppText
           variant="display"
           accessibilityRole="header"
           onLayout={(event) => setTitleHeight(event.nativeEvent.layout.height)}
-          style={styles.title}
         >
           {title}
         </AppText>
         {children}
       </Animated.ScrollView>
+      {/* The big title is the one screen readers hear */}
+      <Animated.View
+        testID="collapsed-title"
+        style={[
+          styles.bar,
+          { height: insets.top + BAR_HEIGHT, paddingTop: insets.top, backgroundColor: colors.wall, opacity: collapsed },
+        ]}
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+      >
+        <AppText variant="headline" maxFontSizeMultiplier={1.4}>
+          {title}
+        </AppText>
+        <View style={[styles.line, { backgroundColor: colors.line }]} />
+      </Animated.View>
     </View>
   );
 }
@@ -66,7 +68,10 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   bar: {
-    height: BAR_HEIGHT,
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -80,8 +85,5 @@ const styles = StyleSheet.create({
   content: {
     flexGrow: 1,
     paddingHorizontal: gutter,
-  },
-  title: {
-    paddingBottom: spacing.sm,
   },
 });

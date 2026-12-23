@@ -27,6 +27,7 @@ export function SegmentedControl<T extends string>({
           <Pressable
             key={option.value}
             onPress={() => onChange(option.value)}
+            hitSlop={{ top: 4, bottom: 4 }}
             accessibilityRole="button"
             {...selectedState(selected)}
             style={[styles.option, selected && styles.selected]}
@@ -51,14 +52,14 @@ const styles = StyleSheet.create({
     flex: 1,
     flexDirection: 'row',
     padding: 3,
-    borderRadius: 25,
+    borderRadius: 21,
   },
   option: {
     flex: 1,
-    minHeight: 44,
+    minHeight: 36,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: 22,
+    borderRadius: 18,
     paddingHorizontal: 8,
   },
   selected: {
