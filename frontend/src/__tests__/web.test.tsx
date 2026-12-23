@@ -7,7 +7,7 @@ import ProfileScreen from '@/app/(tabs)/profile';
 import ArtworkScreen from '@/app/artwork/[id]/index';
 import { useReduceMotion, useScreenReader } from '@/hooks/use-accessibility';
 import { showAlert } from '@/lib/alerts';
-import { deviceModel } from '@/lib/device';
+import { deviceModel, getInstallId } from '@/lib/device';
 import { notificationSupport } from '@/lib/notifications';
 import * as webImages from '@/lib/images.web';
 import { PreferencesProvider } from '@/lib/preferences';
@@ -22,6 +22,7 @@ jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({ id: 'a1' }),
 }));
 
+jest.mock('@/lib/text-files', () => jest.requireActual('@/lib/text-files.web'));
 jest.mock('@/lib/images', () => jest.requireActual('@/lib/images.web'));
 // Has no web version, and fails as soon as it's loaded
 jest.mock('expo-media-library', () => {
@@ -145,6 +146,13 @@ describe('in a browser', () => {
 
   it('is named as a browser in the devices list', () => {
     expect(deviceModel()).toBe('Web browser');
+  });
+
+  it('is one device for all its tabs', async () => {
+    const id = await getInstallId();
+
+    expect([...browser.items.values()]).toEqual([id]);
+    expect(tab.items.size).toBe(0);
   });
 
   it('never offers notifications', async () => {
