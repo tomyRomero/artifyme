@@ -47,6 +47,10 @@ interface Recording extends Pen {
 // In artboard units
 const WOBBLE = 20;
 
+function pastWobble(from: Point, to: Point): boolean {
+  return Math.hypot(to.x - from.x, to.y - from.y) > WOBBLE;
+}
+
 const DRAG_TO_DRAW: Record<Shape, string> = {
   line: 'Drag to draw a line',
   rectangle: 'Drag to draw a rectangle',
@@ -69,6 +73,8 @@ export function Artboard({ strokes, pen, grid = false, onStroke, onUndo }: Artbo
   const secondFinger = useRef(false);
   const drawingTouch = useRef<number | null>(null);
   const undoBlocked = useRef(false);
+  // Where each finger came down
+  const landed = useRef(new Map<number, Point>());
 
   // The gesture is created once and reads the latest props from here
   const latest = useRef({ pen, onStroke, onUndo, scale: 0 });
@@ -93,8 +99,7 @@ export function Artboard({ strokes, pen, grid = false, onStroke, onUndo }: Artbo
         return;
       }
       current.finger = toArtboard(position);
-      const { start } = current;
-      current.moved ||= Math.hypot(current.finger.x - start.x, current.finger.y - start.y) > WOBBLE;
+      current.moved ||= pastWobble(current.start, current.finger);
       if (current.shape) {
         show(current);
         return;
@@ -122,7 +127,9 @@ export function Artboard({ strokes, pen, grid = false, onStroke, onUndo }: Artbo
         // iOS reports fingers that land together in one event
         if (event.changedTouches.length === event.numberOfTouches) {
           undoBlocked.current = false;
+          landed.current.clear();
         }
+        event.changedTouches.forEach((touch) => landed.current.set(touch.id, toArtboard(touch)));
         secondFinger.current = event.numberOfTouches > 1;
         if (!secondFinger.current) {
           drawingTouch.current = event.changedTouches[0].id;
@@ -152,6 +159,14 @@ export function Artboard({ strokes, pen, grid = false, onStroke, onUndo }: Artbo
         moveTo(event);
       })
       .onTouchesMove((event) => {
+        // Two fingers that move are a pinch, not a tap
+        const strayed = event.changedTouches.some((touch) => {
+          const start = landed.current.get(touch.id);
+          return start && pastWobble(start, toArtboard(touch));
+        });
+        if (event.numberOfTouches > 1 && strayed) {
+          undoBlocked.current = true;
+        }
         const finger = event.allTouches.find((touch) => touch.id === drawingTouch.current);
         if (event.numberOfTouches > 1 && finger) {
           moveTo(finger);

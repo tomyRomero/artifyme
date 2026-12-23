@@ -268,6 +268,34 @@ describe('the canvas', () => {
     });
   });
 
+  it('undoes nothing when two fingers pinch', async () => {
+    await renderCanvas();
+    await drag([5, 5], [50, 5]);
+    const fingers = drawCallbacks();
+
+    await act(async () => {
+      fingers.onTouchesDown(touches([touch(1, 100, 100), touch(2, 140, 100)]));
+      fingers.onTouchesMove(touches([touch(1, 80, 100), touch(2, 160, 100)]));
+    });
+    await twoFingerTap();
+
+    expect(drawn()).toHaveLength(1);
+  });
+
+  it('undoes when the two fingers of a tap wobble', async () => {
+    await renderCanvas();
+    await drag([5, 5], [50, 5]);
+    const fingers = drawCallbacks();
+
+    await act(async () => {
+      fingers.onTouchesDown(touches([touch(1, 100, 100), touch(2, 140, 100)]));
+      fingers.onTouchesMove(touches([touch(1, 103, 100), touch(2, 138, 101)]));
+    });
+    await twoFingerTap();
+
+    expect(drawn()).toEqual([]);
+  });
+
   it('tells screen readers what the canvas is and how much is on it', async () => {
     await renderCanvas();
     expect(screen.getByLabelText('Drawing canvas').props.accessibilityValue).toEqual({ text: 'Empty' });
