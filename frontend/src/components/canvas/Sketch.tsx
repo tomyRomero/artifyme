@@ -7,8 +7,8 @@ import { paint } from '@/theme/colors';
 
 interface SketchProps {
   strokes: Stroke[];
-  width: number;
-  height: number;
+  width: number | '100%';
+  height: number | '100%';
 }
 
 const viewBox = `0 0 ${ARTBOARD.width} ${ARTBOARD.height}`;
