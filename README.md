@@ -101,7 +101,7 @@ Give the API the same key as `Inference:ApiKey`. Images stay in a local folder u
 
 The API's tests go through the real request pipeline, with SQLite and fakes for the outside services. Many are about things going wrong, like two workers on one job. The app's tests use the screens by role and label. The model itself has no automated test.
 
-GitHub runs all of them on every pull request, along with the iOS bundle, the web and Docker builds, the migrations on a real SQL Server, and a scan of the history for secrets.
+GitHub runs all of them on every pull request, along with the iOS bundle, the web build, the migrations on a real SQL Server, and a scan of the history for secrets. It also starts the whole app in Docker and takes a drawing from a new account to the finished painting, killing the image service on the way.
 
 ## Contact
 
