@@ -135,7 +135,7 @@ async function send(path: string, options: RequestOptions, accessToken: string |
     }
     throw controller.signal.aborted
       ? new ApiError('ArtifyMe is taking too long to answer. Try again.', 0, { timedOut: true })
-      : new ApiError("Couldn't reach ArtifyMe. Check your connection and try again.", 0);
+      : new ApiError('Couldn’t reach ArtifyMe. Check your connection and try again.', 0);
   } finally {
     clearTimeout(timer);
     signal?.removeEventListener('abort', cancel);
@@ -201,9 +201,9 @@ function messageFor(status: number, body: unknown): string {
     case 401:
       return 'Your session has ended. Sign in again.';
     case 403:
-      return "You don't have access to that.";
+      return 'You don’t have access to that.';
     case 404:
-      return "That couldn't be found.";
+      return 'That couldn’t be found.';
     case 429:
       return 'Too many attempts. Wait a minute and try again.';
     default:

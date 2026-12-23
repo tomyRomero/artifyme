@@ -16,7 +16,7 @@ export function writeStored(name: string, value: unknown): void {
     writeText(name, value === null ? null : JSON.stringify(value));
   } catch (error) {
     if (__DEV__) {
-      console.warn(`Couldn't save ${name}`, error);
+      console.warn(`Couldn’t save ${name}`, error);
     }
   }
 }

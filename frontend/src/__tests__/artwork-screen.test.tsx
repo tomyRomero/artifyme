@@ -203,7 +203,7 @@ describe('an artwork that is not there', () => {
 
     await renderArtwork();
 
-    expect(await screen.findByText("This drawing isn't here")).toBeTruthy();
+    expect(await screen.findByText('This drawing isn’t here')).toBeTruthy();
     await fireEvent.press(screen.getByRole('button', { name: 'Back to My drawings' }));
     expect(router.dismissTo).toHaveBeenCalledWith('/');
   });
@@ -211,7 +211,7 @@ describe('an artwork that is not there', () => {
   it("says when it can't be reached, and tries again", async () => {
     offline = true;
     await renderArtwork();
-    expect(await screen.findByText("Can't reach ArtifyMe")).toBeTruthy();
+    expect(await screen.findByText('Can’t reach ArtifyMe')).toBeTruthy();
 
     offline = false;
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));

@@ -76,7 +76,7 @@ describe('while the artwork is painted', () => {
   });
 
   it("says when it can't check on the painting, until it can again", async () => {
-    const lost = "Can't check on your painting right now. It carries on, and shows here once ArtifyMe answers.";
+    const lost = 'Can’t check on your painting right now. It carries on, and shows here once ArtifyMe answers.';
     await send();
     expect(await screen.findByText('2 ahead of you')).toBeTruthy();
 
@@ -108,7 +108,7 @@ describe('notifications while it paints', () => {
 
     await fireEvent.press(await screen.findByRole('button', offer));
 
-    await waitFor(() => expect(screen.getByText("You'll get a notification when it's ready.")).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('You’ll get a notification when it’s ready.')).toBeTruthy());
     expect(screen.queryByRole('button', offer)).toBeNull();
     await act(async () => jest.advanceTimersByTime(1000));
     expect(storedValue('preferences')).toMatchObject({ artworkNotifications: true });
@@ -181,7 +181,7 @@ describe('the artwork made', () => {
     api.artwork = couch;
     api.generation = generation({ status: 'succeeded', position: null, step: 25, artworkId: 'a1' });
 
-    await waitFor(() => expect(screen.getByText("Can't reach ArtifyMe")).toBeTruthy(), nextPoll);
+    await waitFor(() => expect(screen.getByText('Can’t reach ArtifyMe')).toBeTruthy(), nextPoll);
     api.artworkFailure = null;
     await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
 
@@ -192,7 +192,7 @@ describe('the artwork made', () => {
     await send();
     api.generation = generation({ status: 'succeeded', position: null, step: 25, artworkId: 'a1' });
 
-    await waitFor(() => expect(screen.getByText("This drawing isn't here")).toBeTruthy(), nextPoll);
+    await waitFor(() => expect(screen.getByText('This drawing isn’t here')).toBeTruthy(), nextPoll);
   });
 
   it('keeps lines drawn while it was painting', async () => {
@@ -287,7 +287,7 @@ describe('when something goes wrong', () => {
 
     await send();
 
-    expect(await screen.findByText("Can't reach ArtifyMe")).toBeTruthy();
+    expect(await screen.findByText('Can’t reach ArtifyMe')).toBeTruthy();
     expect(studio().drawing.paths).toEqual([line('#FF0000')]);
   });
 

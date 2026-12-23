@@ -160,7 +160,7 @@ describe('the studio reloaded in a browser', () => {
     const { path } = await open('/studio/describe');
     await fireEvent.changeText(await screen.findByLabelText('What did you draw?'), 'a comfy couch');
     await fireEvent.press(screen.getByRole('button', { name: 'Color it in' }));
-    expect(await screen.findByText("Can't reach ArtifyMe")).toBeTruthy();
+    expect(await screen.findByText('Can’t reach ArtifyMe')).toBeTruthy();
 
     await act(async () => answer());
     await act(async () => jest.advanceTimersByTime(1000));

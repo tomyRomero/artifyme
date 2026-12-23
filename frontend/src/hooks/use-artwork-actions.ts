@@ -36,7 +36,7 @@ export function useArtworkActions() {
           await shareImage(url);
         }
       } catch (error) {
-        alertError("Couldn't share this painting", error);
+        alertError('Couldn’t share this painting', error);
       }
     },
 
@@ -59,7 +59,7 @@ export function useArtworkActions() {
         }
         return saved;
       } catch (error) {
-        alertError("Couldn't save this painting", error);
+        alertError('Couldn’t save this painting', error);
         return false;
       }
     },
@@ -76,7 +76,7 @@ export function useArtworkActions() {
             haptic('delete');
             deletion.mutate(artwork.id, {
               onSuccess: onDeleted,
-              onError: (error) => alertError("Couldn't delete this drawing", error),
+              onError: (error) => alertError('Couldn’t delete this drawing', error),
             });
           },
         },

@@ -17,7 +17,7 @@ export function LoadError({ title, error, onRetry, top }: LoadErrorProps) {
       picture={<MarkSheet mark="noConnection" tilt={4} />}
       top={top}
       actionGap={52}
-      title={unreachable ? "Can't reach ArtifyMe" : title}
+      title={unreachable ? 'Can’t reach ArtifyMe' : title}
       body={
         unreachable
           ? 'Your drawings are safe. Check your connection.'

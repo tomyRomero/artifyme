@@ -68,13 +68,13 @@ export default function DeleteAccountScreen() {
       </AppText>
       <Goodbye />
       <AppText variant="row">
-        {"Every drawing and painting goes with it, and every device is signed out. This can't be undone."}
+        Every drawing and painting goes with it, and every device is signed out. This can’t be undone.
       </AppText>
 
       <View style={styles.fields}>
         <TextField
           label="Password"
-          helper="To be sure it's you"
+          helper="To be sure it’s you"
           {...form.field('password')}
           secureTextEntry
           autoComplete="current-password"

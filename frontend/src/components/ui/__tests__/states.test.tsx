@@ -19,13 +19,13 @@ describe('Banner', () => {
     await renderInTheme(
       <Banner
         tone="offline"
-        message="You're offline. Showing saved artworks."
+        message="You’re offline. Showing saved artworks."
         action={{ label: 'Retry', onPress: retry }}
       />,
     );
 
-    expect(screen.getByRole('alert', { name: "You're offline. Showing saved artworks." })).toBeTruthy();
-    expect(announce).toHaveBeenCalledWith("You're offline. Showing saved artworks.");
+    expect(screen.getByRole('alert', { name: 'You’re offline. Showing saved artworks.' })).toBeTruthy();
+    expect(announce).toHaveBeenCalledWith('You’re offline. Showing saved artworks.');
     await fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
     expect(retry).toHaveBeenCalledTimes(1);
   });

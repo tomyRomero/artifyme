@@ -20,7 +20,7 @@ export default function DevicesScreen() {
         text: 'Sign out',
         style: 'destructive',
         onPress: () =>
-          signOut.mutate(device.id, { onError: (error) => alertError("Couldn't sign that device out", error) }),
+          signOut.mutate(device.id, { onError: (error) => alertError('Couldn’t sign that device out', error) }),
       },
     ]);
 
@@ -60,7 +60,7 @@ export default function DevicesScreen() {
           ))}
         </ListSection>
       ) : devices.isError ? (
-        <LoadError title="Can't load your devices" error={devices.error} onRetry={() => devices.refetch()} />
+        <LoadError title="Can’t load your devices" error={devices.error} onRetry={() => devices.refetch()} />
       ) : (
         <View accessible accessibilityLabel="Loading your devices">
           <Skeleton style={styles.loading} />

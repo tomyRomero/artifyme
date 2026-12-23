@@ -41,8 +41,8 @@ function StudioScreens() {
       <Screen wall="draw" scroll edges={['top', 'bottom']}>
         <EmptyState
           picture={<MarkSheet mark="question" tilt={-4} />}
-          title="This drawing can't be opened"
-          body="It may have been deleted, or you're offline."
+          title="This drawing can’t be opened"
+          body="It may have been deleted, or you’re offline."
           action={{ label: 'Close', onPress: () => router.back() }}
         />
       </Screen>

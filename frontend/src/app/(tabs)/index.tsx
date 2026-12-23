@@ -121,7 +121,7 @@ function Gallery() {
       mark="noConnection"
       label={roomy ? 'Try again' : ''}
       accessibilityLabel={
-        offline ? "Can't reach ArtifyMe. Try again" : "Your drawings couldn't be loaded again. Try again"
+        offline ? 'Can’t reach ArtifyMe. Try again' : 'Your drawings couldn’t be loaded again. Try again'
       }
       onPress={() => gallery.refetch()}
       style={styles.tryAgain}
@@ -191,7 +191,7 @@ function Gallery() {
       ))}
     </View>
   ) : gallery.isError ? (
-    <LoadError title="Can't load your drawings" error={gallery.error} onRetry={() => gallery.refetch()} top={72} />
+    <LoadError title="Can’t load your drawings" error={gallery.error} onRetry={() => gallery.refetch()} top={72} />
   ) : filtered ? (
     <EmptyState
       picture={<MarkSheet mark="question" tilt={-4} width={104} />}

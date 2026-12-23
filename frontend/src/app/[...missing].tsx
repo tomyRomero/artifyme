@@ -7,7 +7,7 @@ export default function NotFoundScreen() {
       <EmptyState
         picture={<MarkSheet mark="question" tilt={-4} />}
         title="Nothing here"
-        body="This page doesn't exist."
+        body="This page doesn’t exist."
         action={{ label: 'Go to My drawings', onPress: () => router.replace('/') }}
       />
     </Screen>

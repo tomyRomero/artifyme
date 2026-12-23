@@ -87,7 +87,7 @@ export default function DescribeScreen() {
       studio.generate(await sketch.current!.capture());
       router.push(studio.address('generation'));
     } catch {
-      setFailure("Couldn't read your sketch. Try again.");
+      setFailure('Couldn’t read your sketch. Try again.');
     } finally {
       submitting.current = false;
     }

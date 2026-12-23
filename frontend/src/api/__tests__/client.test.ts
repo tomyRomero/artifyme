@@ -108,7 +108,7 @@ describe('turning failures into messages', () => {
     await expect(request('/api/things')).rejects.toMatchObject({
       status: 0,
       timedOut: false,
-      message: "Couldn't reach ArtifyMe. Check your connection and try again.",
+      message: 'Couldn’t reach ArtifyMe. Check your connection and try again.',
     });
   });
 

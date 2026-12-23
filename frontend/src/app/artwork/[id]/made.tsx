@@ -28,7 +28,7 @@ export default function MadeScreen() {
         {artwork?.howItWasMade ? (
           <Making artwork={artwork} making={artwork.howItWasMade} />
         ) : query.isError ? (
-          <LoadError title="Can't load this drawing" error={query.error} onRetry={() => query.refetch()} />
+          <LoadError title="Can’t load this drawing" error={query.error} onRetry={() => query.refetch()} />
         ) : query.isPending && query.fetchStatus === 'fetching' ? null : (
           <EmptyState
             picture={<MarkSheet mark="question" tilt={-4} />}

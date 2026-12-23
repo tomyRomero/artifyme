@@ -80,7 +80,7 @@ export default function GenerationScreen() {
       over={
         stopFailed && (
           <View pointerEvents="box-none" style={[styles.strip, { top: screenTop(insets) + minTouchTarget + 8 }]}>
-            <PaperStrip message="Couldn't stop it. It may be about to finish." onHide={() => setStopFailed(false)} />
+            <PaperStrip message="Couldn’t stop it. It may be about to finish." onHide={() => setStopFailed(false)} />
           </View>
         )
       }
@@ -88,13 +88,13 @@ export default function GenerationScreen() {
       {artwork.data === null ? (
         <EmptyState
           picture={<MarkSheet mark="question" tilt={-4} />}
-          title="This drawing isn't here"
+          title="This drawing isn’t here"
           body="It was deleted after it was painted."
           action={{ label: 'Close', onPress: close }}
         />
       ) : artwork.isError ? (
         <LoadError
-          title="Your painting is saved, but it can't be shown yet"
+          title="Your painting is saved, but it can’t be shown yet"
           error={artwork.error}
           onRetry={() => artwork.refetch()}
         />
@@ -130,7 +130,7 @@ function Waiting({ stage }: { stage: Stage }) {
           <CannotCheck />
         ) : (
           <AppText variant="callout" style={styles.centered}>
-            {notifying ? "You'll get a notification when it's ready." : 'Yours starts by itself. You can leave.'}
+            {notifying ? 'You’ll get a notification when it’s ready.' : 'Yours starts by itself. You can leave.'}
           </AppText>
         )}
       </Status>
@@ -218,7 +218,7 @@ function CannotCheck() {
   return (
     <Banner
       tone="offline"
-      message="Can't check on your painting right now. It carries on, and shows here once ArtifyMe answers."
+      message="Can’t check on your painting right now. It carries on, and shows here once ArtifyMe answers."
     />
   );
 }

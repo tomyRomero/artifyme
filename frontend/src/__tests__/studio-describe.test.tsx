@@ -161,7 +161,7 @@ describe('describing a new sketch', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: 'Color it in' }));
 
-    expect(await screen.findByText("Couldn't read your sketch. Try again.")).toBeTruthy();
+    expect(await screen.findByText('Couldn’t read your sketch. Try again.')).toBeTruthy();
     expect(api.started).toEqual([]);
   });
 });

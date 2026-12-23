@@ -86,7 +86,7 @@ export function startProblem(error: unknown): Problem {
   if (error.status === 0 && !error.timedOut) {
     return {
       picture: 'offline',
-      title: "Can't reach ArtifyMe",
+      title: 'Can’t reach ArtifyMe',
       message: 'Your sketch is safe.\nCheck your connection.',
       action: 'retry',
     };
@@ -94,7 +94,7 @@ export function startProblem(error: unknown): Problem {
   if (error.code === 'image_storage_unavailable') {
     return {
       picture: 'sketch',
-      title: "Paintings can't be saved right now",
+      title: 'Paintings can’t be saved right now',
       message: 'The server has nowhere to keep them yet. Your sketch is safe.',
       action: 'retry',
     };
@@ -110,7 +110,7 @@ export function startProblem(error: unknown): Problem {
   if (error.dailyLimit) {
     return {
       picture: 'sketch',
-      title: "That's all for today",
+      title: 'That’s all for today',
       message: `You can paint again ${error.retryAt ? comingTime(error.retryAt) : 'tomorrow'}.\nYour sketch is safe.`,
       action: 'retry',
     };
@@ -127,13 +127,13 @@ export function startProblem(error: unknown): Problem {
       return {
         picture: 'sketch',
         title: 'Another one is being colored in',
-        message: "They are painted one at a time. Try again once it's in My drawings.",
+        message: 'They are painted one at a time. Try again once it’s in My drawings.',
         action: 'retry',
       };
     case 400:
       return {
         picture: 'sketch',
-        title: "That couldn't be sent",
+        title: 'That couldn’t be sent',
         message: error.message,
         action: 'describe',
       };
@@ -168,6 +168,6 @@ export function generationProblem(error: GenerationError | null): Problem {
 const somethingWrong: Problem = {
   picture: 'broken',
   title: 'Something went wrong',
-  message: "It couldn't be painted. Your sketch is safe.",
+  message: 'It couldn’t be painted. Your sketch is safe.',
   action: 'retry',
 };

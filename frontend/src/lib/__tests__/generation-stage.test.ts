@@ -61,27 +61,27 @@ describe('startProblem', () => {
     const error = new ApiError('', 429, { body: { code: 'daily_limit' }, retryAfterSeconds: 60 });
 
     expect(startProblem(error)).toMatchObject({
-      title: "That's all for today",
+      title: 'That’s all for today',
       message: expect.stringMatching(/^You can paint again (at|tomorrow at) .+\.\nYour sketch is safe\.$/),
     });
     expect(startProblem(new ApiError('', 429, { retryAfterSeconds: 60 })).title).toBe('The painter is busy');
   });
 
   it('tells no answer from a slow server', () => {
-    expect(startProblem(new ApiError("Couldn't reach", 0)).title).toBe("Can't reach ArtifyMe");
+    expect(startProblem(new ApiError('Couldn’t reach', 0)).title).toBe('Can’t reach ArtifyMe');
     expect(startProblem(new ApiError('Too long', 0, { timedOut: true })).title).toBe('That took too long');
     expect(startProblem(new ApiError('Unavailable', 503)).title).toBe('That took too long');
   });
 
   it("says when the server can't store images, rather than that it's slow", () => {
-    const unavailable = new ApiError("Images are unavailable: the server's image storage isn't set up.", 503, {
+    const unavailable = new ApiError('Images are unavailable: the server’s image storage isn’t set up.', 503, {
       body: {
-        title: "Images are unavailable: the server's image storage isn't set up.",
+        title: 'Images are unavailable: the server’s image storage isn’t set up.',
         code: 'image_storage_unavailable',
       },
     });
 
-    expect(startProblem(unavailable)).toMatchObject({ title: "Paintings can't be saved right now", action: 'retry' });
+    expect(startProblem(unavailable)).toMatchObject({ title: 'Paintings can’t be saved right now', action: 'retry' });
   });
 
   it('asks to sign in again when the session has ended', () => {

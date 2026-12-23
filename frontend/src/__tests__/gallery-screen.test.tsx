@@ -222,7 +222,7 @@ describe('the gallery', () => {
   it("says when it can't reach the API, and tries again", async () => {
     offline = true;
     await renderGallery();
-    expect(await screen.findByText("Can't reach ArtifyMe")).toBeTruthy();
+    expect(await screen.findByText('Can’t reach ArtifyMe')).toBeTruthy();
     expect(screen.getByText('Your drawings are safe. Check your connection.')).toBeTruthy();
 
     offline = false;
@@ -242,7 +242,7 @@ describe('the gallery', () => {
       screen.getByTestId('gallery').props.refreshControl.props.onRefresh();
     });
 
-    const again = await screen.findByRole('button', { name: "Can't reach ArtifyMe. Try again" });
+    const again = await screen.findByRole('button', { name: 'Can’t reach ArtifyMe. Try again' });
     expect(screen.getByText('Artwork a1')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Search your drawings' })).toBeNull();
 
