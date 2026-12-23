@@ -13,6 +13,7 @@ import {
   type Shape,
   type Size,
 } from '@/lib/sketch';
+import { paint } from '@/theme/colors';
 import { useTheme } from '@/theme/use-theme';
 import { GuideGrid, Sketch, StrokeLayer } from './Sketch';
 
@@ -201,9 +202,9 @@ export function Artboard({ strokes, pen, grid = false, onStroke, onUndo, onResiz
             <Sketch strokes={strokes} width={board.width} height={board.height} />
             {live && <StrokeLayer stroke={live} width={board.width} height={board.height} />}
             {/* Over the stroke being drawn too, so erasing never hides it */}
-            {grid && <GuideGrid width={board.width} height={board.height} color={colors.guide} />}
+            {grid && <GuideGrid width={board.width} height={board.height} color={paint.guide} />}
             {/* Thin ring so the white board doesn't glare in dark mode */}
-            <View pointerEvents="none" style={[styles.ring, { borderColor: colors.border }]} />
+            <View pointerEvents="none" style={[styles.ring, { borderColor: colors.cardLine }]} />
           </View>
         </GestureDetector>
       )}

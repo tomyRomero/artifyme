@@ -106,7 +106,7 @@ export default function CreateAccountScreen() {
         <Button size="lg" label="Create account" onPress={submit} loading={busy} />
         <View style={styles.switch}>
           <AppText color="inkMuted">Already have an account?</AppText>
-          <Button variant="ghost" label="Sign in" onPress={() => router.replace('/login')} />
+          <Button variant="text" label="Sign in" onPress={() => router.replace('/login')} />
         </View>
       </View>
     </Screen>

@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { signOut } from '@/api/account';
-import { AppText, Button, Wordmark } from '@/components/ui';
+import { AppText, Button } from '@/components/ui';
 import { useBiometrics } from '@/lib/biometrics';
 import { spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -16,9 +16,8 @@ export function LockScreen({ onUnlock }: { onUnlock: () => void }) {
   }, [onUnlock]);
 
   return (
-    <View testID="lock-screen" style={[styles.screen, { backgroundColor: colors.canvas }]}>
-      <Wordmark size="lg" />
-      <AppText variant="title2" accessibilityRole="header" style={styles.centered}>
+    <View testID="lock-screen" style={[styles.screen, { backgroundColor: colors.wall }]}>
+      <AppText variant="title1" accessibilityRole="header" style={styles.centered}>
         ArtifyMe is locked
       </AppText>
       <AppText color="inkMuted" style={styles.centered}>
@@ -26,7 +25,7 @@ export function LockScreen({ onUnlock }: { onUnlock: () => void }) {
       </AppText>
       <View style={styles.actions}>
         <Button size="lg" label="Unlock" onPress={onUnlock} />
-        <Button variant="ghost" label="Sign out" onPress={() => signOut()} />
+        <Button variant="text" label="Sign out" onPress={() => signOut()} />
       </View>
     </View>
   );

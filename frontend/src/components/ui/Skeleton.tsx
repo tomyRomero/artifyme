@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react';
 import { Animated, type StyleProp, type ViewStyle } from 'react-native';
 import { useReduceMotion } from '@/hooks/use-accessibility';
 import { nativeDriver } from '@/theme/motion';
-import { radii } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
 interface SkeletonProps {
@@ -36,7 +35,7 @@ export function Skeleton({ style }: SkeletonProps) {
       testID="skeleton"
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={[{ backgroundColor: colors.surfaceMuted, borderRadius: radii.md, opacity }, style]}
+      style={[{ backgroundColor: colors.buttonQuiet, borderRadius: 7, opacity }, style]}
     />
   );
 }

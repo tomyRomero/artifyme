@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { BeforeAfter } from '@/components/artwork/BeforeAfter';
-import { AppText, Button, Screen, ScreenHeader, Wordmark } from '@/components/ui';
+import { AppText, Button, Screen, ScreenHeader } from '@/components/ui';
 import { appVersion } from '@/lib/device';
 import { radii, spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -22,10 +22,12 @@ export default function AboutScreen() {
   const { colors } = useTheme();
 
   return (
-    <Screen sheet scroll edges={['top', 'bottom']} header={<ScreenHeader close title="About" />}>
+    <Screen sheet scroll edges={['top', 'bottom']} header={<ScreenHeader close />}>
       <View style={styles.content}>
         <View style={styles.intro}>
-          <Wordmark size="lg" />
+          <AppText variant="display" accessibilityRole="header">
+            ArtifyMe
+          </AppText>
           <AppText variant="title2">Dive into your creativity</AppText>
           <AppText color="inkMuted">
             Discover a new love for sketching and doodling as ArtifyMe turns your drawings into artworks with AI.
@@ -37,8 +39,8 @@ export default function AboutScreen() {
         <View style={styles.steps}>
           {STEPS.map((step, index) => (
             <View key={step.title} style={styles.step}>
-              <View style={[styles.number, { backgroundColor: colors.primaryTonal }]}>
-                <AppText variant="headline" color="onPrimaryTonal">
+              <View style={[styles.number, { backgroundColor: colors.buttonQuiet }]}>
+                <AppText variant="headline" color="ink">
                   {index + 1}
                 </AppText>
               </View>
@@ -55,7 +57,7 @@ export default function AboutScreen() {
         </AppText>
 
         <Button size="lg" label="Start drawing" onPress={() => router.replace('/studio')} />
-        <Button variant="ghost" label="Made by Tomy F. Romero" onPress={() => router.replace('/contact')} />
+        <Button variant="text" label="Made by Tomy F. Romero" onPress={() => router.replace('/contact')} />
         <AppText variant="footnote" color="inkMuted" style={styles.centered}>
           Version {appVersion()}
         </AppText>

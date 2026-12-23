@@ -1,27 +1,32 @@
+import { type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
-import { spacing } from '@/theme/tokens';
-import { AppText } from './AppText';
+import { minTouchTarget } from '@/theme/tokens';
 import { IconButton } from './IconButton';
 
 interface ScreenHeaderProps {
-  title?: string;
   close?: boolean;
+  onLeave?: () => void;
+  // What the button says, when it isn't just Back or Close
+  leaveLabel?: string;
+  children?: ReactNode;
 }
 
-export function ScreenHeader({ title, close = false }: ScreenHeaderProps) {
+export function ScreenHeader({
+  close = false,
+  onLeave = () => router.back(),
+  leaveLabel,
+  children,
+}: ScreenHeaderProps) {
   return (
     <View style={styles.header}>
       <IconButton
-        icon={close ? 'close' : 'chevron-back'}
-        accessibilityLabel={close ? 'Close' : 'Back'}
-        onPress={() => router.back()}
+        icon={close ? 'close' : 'back'}
+        accessibilityLabel={leaveLabel ?? (close ? 'Close' : 'Back')}
+        onPress={onLeave}
+        style={styles.leave}
       />
-      {title && (
-        <AppText variant="title2" accessibilityRole="header" style={styles.title}>
-          {title}
-        </AppText>
-      )}
+      {children}
     </View>
   );
 }
@@ -30,10 +35,11 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
-    paddingVertical: spacing.sm,
+    justifyContent: 'space-between',
+    minHeight: minTouchTarget,
   },
-  title: {
-    flex: 1,
+  // Lines the icon up with the words below, not with the edge of its touch area
+  leave: {
+    marginLeft: -10,
   },
 });

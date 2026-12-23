@@ -24,21 +24,21 @@ export default function StudioLayout() {
 
 function StudioScreens() {
   const { status } = useStudio();
-  const { colors } = useTheme();
+  const { colors } = useTheme('draw');
   useStartAtCanvas();
 
   if (status === 'loading') {
     return (
-      <Screen edges={['top', 'bottom']}>
+      <Screen wall="draw" edges={['top', 'bottom']}>
         <View style={styles.centered}>
-          <ActivityIndicator size="large" color={colors.primary} accessibilityLabel="Opening the artwork" />
+          <ActivityIndicator size="large" color={colors.button} accessibilityLabel="Opening the artwork" />
         </View>
       </Screen>
     );
   }
   if (status === 'missing') {
     return (
-      <Screen scroll edges={['top', 'bottom']}>
+      <Screen wall="draw" scroll edges={['top', 'bottom']}>
         <EmptyState
           title="This artwork can't be opened"
           body="It may have been deleted, or you're offline."
@@ -47,7 +47,7 @@ function StudioScreens() {
       </Screen>
     );
   }
-  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.canvas } }} />;
+  return <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.wall } }} />;
 }
 
 const styles = StyleSheet.create({

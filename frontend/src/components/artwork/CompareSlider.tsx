@@ -6,7 +6,8 @@ import { AppText, Icon } from '@/components/ui';
 import { useReduceMotion } from '@/hooks/use-accessibility';
 import { useHaptics } from '@/lib/haptics';
 import { ARTBOARD } from '@/lib/sketch';
-import { chunky, radii, spacing } from '@/theme/tokens';
+import { paint } from '@/theme/colors';
+import { radii, spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
 export interface Picture {
@@ -128,7 +129,7 @@ export function CompareSlider({
         accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
         onAccessibilityAction={(event) => move(divide + (event.nativeEvent.actionName === 'increment' ? -STEP : STEP))}
         onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
-        style={[styles.frame, { borderColor: colors.border, backgroundColor: colors.artboard }]}
+        style={[styles.frame, { borderColor: colors.cardLine, backgroundColor: paint.paper }]}
       >
         <PictureView
           testID="artwork-image"
@@ -147,7 +148,7 @@ export function CompareSlider({
           <Tag label="Sketch" style={styles.left} />
         </View>
 
-        <View pointerEvents="none" style={[styles.line, { left: x - 1, backgroundColor: colors.surface }]} />
+        <View pointerEvents="none" style={[styles.line, { left: x - 1, backgroundColor: colors.card }]} />
         <View
           pointerEvents="none"
           style={[
@@ -155,13 +156,13 @@ export function CompareSlider({
             {
               left: x - HANDLE.width / 2,
               top: height / 2 - HANDLE.height / 2,
-              backgroundColor: colors.surface,
-              borderColor: colors.outline,
+              backgroundColor: colors.card,
+              borderColor: colors.ink,
             },
           ]}
         >
-          <Icon name="chevron-back" size={14} color={colors.ink} />
-          <Icon name="chevron-forward" size={14} color={colors.ink} />
+          <Icon name="back" size={14} color={colors.ink} />
+          <Icon name="forward" size={14} color={colors.ink} />
         </View>
       </View>
     </GestureDetector>
@@ -185,8 +186,8 @@ function PictureView({ picture, style, testID, onLoad, onError }: PictureViewPro
 function Tag({ label, style }: { label: string; style: object }) {
   const { colors } = useTheme();
   return (
-    <View style={[styles.tag, { backgroundColor: colors.surface }, style]}>
-      <AppText variant="caption" maxFontSizeMultiplier={1.5}>
+    <View style={[styles.tag, { backgroundColor: colors.card }, style]}>
+      <AppText variant="detailStrong" maxFontSizeMultiplier={1.5}>
         {label}
       </AppText>
     </View>
@@ -201,7 +202,7 @@ const styles = StyleSheet.create({
   frame: {
     width: '100%',
     aspectRatio: ARTBOARD.width / ARTBOARD.height,
-    borderRadius: radii.lg,
+    borderRadius: radii.card,
     borderWidth: 1,
     overflow: 'hidden',
   },
@@ -223,7 +224,7 @@ const styles = StyleSheet.create({
     width: HANDLE.width,
     height: HANDLE.height,
     borderRadius: radii.full,
-    borderWidth: chunky.outlineWidth,
+    borderWidth: 2,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -233,7 +234,7 @@ const styles = StyleSheet.create({
     top: spacing.sm,
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xxs,
-    borderRadius: radii.sm,
+    borderRadius: radii.field,
   },
   left: {
     left: spacing.sm,

@@ -20,10 +20,10 @@ export function ColorSwatch({ color, selected, onPress, accessibilityLabel }: Co
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
       accessibilityState={{ selected }}
-      style={[styles.target, { borderColor: selected ? colors.primary : 'transparent' }]}
+      style={[styles.target, { borderColor: selected ? colors.button : 'transparent' }]}
     >
-      <View style={[styles.swatch, { backgroundColor: color, borderColor: colors.borderStrong }]}>
-        {selected && <Icon name="checkmark" size={20} color={markOn(color)} />}
+      <View style={[styles.swatch, { backgroundColor: color, borderColor: colors.cardLine }]}>
+        {selected && <Icon name="check" size={20} color={markOn(color)} />}
       </View>
     </Pressable>
   );

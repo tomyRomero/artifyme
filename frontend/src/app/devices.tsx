@@ -24,8 +24,11 @@ export default function DevicesScreen() {
     ]);
 
   return (
-    <Screen scroll edges={['top', 'bottom']} header={<ScreenHeader title="Devices" />}>
+    <Screen scroll edges={['top', 'bottom']} header={<ScreenHeader />}>
       <View style={styles.content}>
+        <AppText variant="display" accessibilityRole="header">
+          Devices
+        </AppText>
         <AppText color="inkMuted">The phones signed in to your account. Sign out one you no longer use.</AppText>
 
         {devices.data ? (
@@ -34,13 +37,13 @@ export default function DevicesScreen() {
               <Fragment key={device.id}>
                 {index > 0 && <ListDivider />}
                 <ListRow
-                  icon="phone-portrait-outline"
+                  icon="phone"
                   label={deviceName(device)}
                   detail={details(device)}
                   trailing={
                     device.current ? undefined : (
                       <Button
-                        variant="ghost"
+                        variant="text"
                         label="Sign out"
                         accessibilityLabel={`Sign out ${deviceName(device)}`}
                         onPress={() => confirmSignOut(device)}

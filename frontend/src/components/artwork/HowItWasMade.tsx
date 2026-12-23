@@ -5,7 +5,7 @@ import SignedImage from '@/components/shared/SignedImage';
 import { AppText, Icon } from '@/components/ui';
 import { useStyles } from '@/hooks/use-styles';
 import { duration } from '@/lib/time';
-import { chunky, radii, spacing } from '@/theme/tokens';
+import { radii, spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
 const DEVICES: Record<string, string> = { mps: 'Apple GPU', cuda: 'NVIDIA GPU', cpu: 'CPU' };
@@ -17,7 +17,7 @@ export function HowItWasMade({ artwork, making }: { artwork: ArtworkDetails; mak
   const styleName = useStyles().data?.find((style) => style.id === artwork.style)?.name ?? artwork.style;
 
   return (
-    <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.outline }]}>
+    <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.ink }]}>
       <Pressable
         onPress={() => setOpen((current) => !current)}
         accessibilityRole="button"
@@ -25,11 +25,11 @@ export function HowItWasMade({ artwork, making }: { artwork: ArtworkDetails; mak
         accessibilityState={{ expanded: open }}
         style={({ pressed }) => [styles.header, pressed && styles.pressed]}
       >
-        <Icon name="color-wand-outline" size={22} color={colors.primary} />
+        <Icon name="info" size={22} color={colors.button} />
         <AppText variant="headline" style={styles.grow}>
           How it was made
         </AppText>
-        <Icon name={open ? 'chevron-up' : 'chevron-down'} size={20} color={colors.inkMuted} />
+        <Icon name={open ? 'close' : 'forward'} size={20} color={colors.inkMuted} />
       </Pressable>
       {open && <Details artwork={artwork} making={making} styleName={styleName} />}
     </View>
@@ -63,9 +63,9 @@ function Details({
     <View style={styles.body}>
       <View style={styles.pictures}>
         <Picture label="1 · Your sketch" url={artwork.sketchImageUrl} />
-        <Icon name="arrow-forward" size={16} color={colors.borderStrong} style={styles.arrow} />
+        <Icon name="forward" size={16} color={colors.cardLine} />
         <Picture label="2 · The outline it followed" url={making.outlineImageUrl} />
-        <Icon name="arrow-forward" size={16} color={colors.borderStrong} style={styles.arrow} />
+        <Icon name="forward" size={16} color={colors.cardLine} />
         <Picture label="3 · The painting" url={artwork.aiImageUrl} />
       </View>
       <View style={styles.rows}>
@@ -94,19 +94,19 @@ function Picture({ label, url }: { label: string; url: string | null }) {
       <SignedImage
         url={url}
         contentFit="cover"
-        style={[styles.image, { borderColor: colors.border, backgroundColor: colors.surfaceMuted }]}
+        style={[styles.image, { borderColor: colors.cardLine, backgroundColor: colors.buttonQuiet }]}
         accessibilityIgnoresInvertColors
       />
-      <AppText variant="caption">{label}</AppText>
+      <AppText variant="detailStrong">{label}</AppText>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   card: {
-    borderWidth: chunky.outlineWidth,
-    borderBottomWidth: chunky.outlineWidth + chunky.lip,
-    borderRadius: radii.lg,
+    borderWidth: 2,
+    borderBottomWidth: 2,
+    borderRadius: radii.card,
     overflow: 'hidden',
   },
   header: {
@@ -138,11 +138,8 @@ const styles = StyleSheet.create({
   image: {
     width: '100%',
     aspectRatio: 2 / 3,
-    borderRadius: radii.sm,
+    borderRadius: radii.field,
     borderWidth: 1,
-  },
-  arrow: {
-    marginTop: 48,
   },
   rows: {
     gap: spacing.sm,

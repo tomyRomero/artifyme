@@ -17,15 +17,10 @@ interface BannerProps {
   dismiss?: { label: string; onPress: () => void };
 }
 
-const icons = {
-  error: 'alert-circle',
-  offline: 'cloud-offline-outline',
-  info: 'information-circle-outline',
-} as const;
+const icons = { error: 'alert', offline: 'offline', info: 'info' } as const;
 
 export function Banner({ tone, message, action, dismiss }: BannerProps) {
   const { colors } = useTheme();
-  const accent = tone === 'error' ? colors.danger : colors.inkMuted;
   const alert = tone !== 'info';
 
   useEffect(() => {
@@ -35,24 +30,19 @@ export function Banner({ tone, message, action, dismiss }: BannerProps) {
   }, [alert, message]);
 
   return (
-    <View
-      style={[
-        styles.banner,
-        { backgroundColor: colors.surface, borderColor: tone === 'error' ? colors.danger : colors.border },
-      ]}
-    >
+    <View style={[styles.banner, { backgroundColor: colors.card }]}>
       <View style={styles.row} accessible accessibilityRole={alert ? 'alert' : 'text'} accessibilityLabel={message}>
-        <Icon name={icons[tone]} size={20} color={accent} />
-        <AppText variant="subhead" style={styles.message}>
+        <Icon name={icons[tone]} size={20} color={tone === 'error' ? colors.danger : colors.onCard} />
+        <AppText variant="subhead" color="onCard" style={styles.message}>
           {message}
         </AppText>
       </View>
-      {action && <Button label={action.label} onPress={action.onPress} variant="ghost" />}
+      {action && <Button label={action.label} onPress={action.onPress} variant="secondary" />}
       {dismiss && (
         <IconButton
           icon="close"
           size={20}
-          color="inkMuted"
+          color="onCard"
           accessibilityLabel={dismiss.label}
           onPress={dismiss.onPress}
         />
@@ -69,9 +59,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'flex-end',
     columnGap: spacing.sm,
-    borderWidth: 1,
-    borderRadius: radii.md,
-    paddingHorizontal: spacing.md,
+    borderRadius: radii.card,
+    paddingHorizontal: 18,
     paddingVertical: spacing.xs,
   },
   row: {

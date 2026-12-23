@@ -39,7 +39,7 @@ describe('Button', () => {
 describe('IconButton', () => {
   it('is named by its label, presses, and is at least 44 points to touch', async () => {
     const onPress = jest.fn();
-    await renderInTheme(<IconButton icon="arrow-undo" accessibilityLabel="Undo" onPress={onPress} size={16} />);
+    await renderInTheme(<IconButton icon="undo" accessibilityLabel="Undo" onPress={onPress} size={16} />);
 
     const button = screen.getByRole('button', { name: 'Undo' });
     await fireEvent.press(button);

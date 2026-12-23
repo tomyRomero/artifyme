@@ -1,6 +1,7 @@
 import { type ReactNode } from 'react';
 import { Pressable, StyleSheet, Switch, View } from 'react-native';
-import { minTouchTarget, radii, spacing } from '@/theme/tokens';
+import { paint } from '@/theme/colors';
+import { radii } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 import { AppText } from './AppText';
 import { Icon, type IconName } from './Icon';
@@ -17,11 +18,11 @@ export function ListSection({ title, footer, children }: ListSectionProps) {
   return (
     <View style={styles.section}>
       {title && (
-        <AppText variant="footnote" color="inkMuted" accessibilityRole="header" style={styles.inset}>
+        <AppText variant="label" accessibilityRole="header" style={styles.inset}>
           {title}
         </AppText>
       )}
-      <View style={[styles.group, { backgroundColor: colors.surface, borderColor: colors.border }]}>{children}</View>
+      <View style={[styles.group, { backgroundColor: colors.card }]}>{children}</View>
       {footer && (
         <AppText variant="footnote" color="inkMuted" style={styles.inset}>
           {footer}
@@ -42,20 +43,27 @@ interface ListRowProps {
 
 export function ListRow({ icon, label, detail, onPress, destructive = false, trailing }: ListRowProps) {
   const { colors } = useTheme();
-  const tint = destructive ? colors.danger : colors.ink;
+  const tint = destructive ? 'danger' : 'onCard';
 
   const content = (
     <>
-      <Icon name={icon} size={22} color={destructive ? colors.danger : colors.inkMuted} />
+      <Icon name={icon} color={colors[tint]} />
       <View style={styles.words}>
-        <AppText style={{ color: tint }}>{label}</AppText>
+        <AppText variant="row" color={tint}>
+          {label}
+        </AppText>
         {detail && (
-          <AppText variant="footnote" color="inkMuted">
+          <AppText variant="detail" color="onCardMuted">
             {detail}
           </AppText>
         )}
       </View>
-      {trailing ?? (onPress && !destructive && <Icon name="chevron-forward" size={18} color={colors.inkMuted} />)}
+      {trailing ??
+        (onPress && (
+          <View style={styles.chevron}>
+            <Icon name="forward" color={colors[tint]} />
+          </View>
+        ))}
     </>
   );
 
@@ -71,7 +79,7 @@ export function ListRow({ icon, label, detail, onPress, destructive = false, tra
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={detail ? `${label}, ${detail}` : label}
-      style={({ pressed }) => [styles.row, pressed && { backgroundColor: colors.surfaceMuted }]}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     >
       {content}
     </Pressable>
@@ -95,18 +103,22 @@ export function SwitchRow({ icon, label, value, onValueChange, disabled = false 
       disabled={disabled}
       accessibilityRole="switch"
       accessibilityLabel={label}
-      accessibilityState={{ checked: value, disabled }}
+      aria-checked={value}
+      aria-disabled={disabled}
       style={[styles.row, disabled && styles.disabled]}
     >
-      <Icon name={icon} size={22} color={colors.inkMuted} />
+      <Icon name={icon} color={colors.onCard} />
       <View style={styles.words}>
-        <AppText>{label}</AppText>
+        <AppText variant="row" color="onCard">
+          {label}
+        </AppText>
       </View>
       <Switch
         value={value}
         onValueChange={onValueChange}
         disabled={disabled}
-        trackColor={{ true: colors.primary, false: colors.borderStrong }}
+        trackColor={{ true: paint.green, false: colors.cardLine }}
+        aria-hidden
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
       />
@@ -116,38 +128,37 @@ export function SwitchRow({ icon, label, value, onValueChange, disabled = false 
 
 export function ListDivider() {
   const { colors } = useTheme();
-  return <View style={[styles.divider, { backgroundColor: colors.border }]} />;
+  return <View style={{ height: 1, backgroundColor: colors.cardLine }} />;
 }
 
 const styles = StyleSheet.create({
   section: {
-    gap: spacing.sm,
+    gap: 8,
   },
   inset: {
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: 18,
   },
   group: {
-    borderRadius: radii.lg,
-    borderWidth: 1,
-    overflow: 'hidden',
-  },
-  disabled: {
-    opacity: 0.5,
+    borderRadius: radii.card,
+    paddingHorizontal: 18,
   },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
-    minHeight: minTouchTarget + spacing.sm,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
+    gap: 14,
+    minHeight: 50,
+    paddingVertical: 6,
   },
   words: {
     flex: 1,
-    gap: spacing.xxs,
   },
-  divider: {
-    height: StyleSheet.hairlineWidth,
-    marginLeft: spacing.lg + 22 + spacing.md,
+  chevron: {
+    opacity: 0.45,
+  },
+  pressed: {
+    opacity: 0.6,
+  },
+  disabled: {
+    opacity: 0.5,
   },
 });

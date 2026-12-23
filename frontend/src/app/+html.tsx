@@ -1,4 +1,5 @@
 import { ScrollViewStyleReset } from 'expo-router/html';
+import { paint, palettes } from '@/theme/colors';
 
 // Rendered at export, without a browser
 export default function Root({ children }: { children: React.ReactNode }) {
@@ -11,20 +12,27 @@ export default function Root({ children }: { children: React.ReactNode }) {
         <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         {/* The app's scroll views scroll, not the page */}
         <ScrollViewStyleReset />
-        {/* The canvas color, until the app loads */}
-        <style dangerouslySetInnerHTML={{ __html: background }} />
+        <style dangerouslySetInnerHTML={{ __html: css }} />
       </head>
       <body>{children}</body>
     </html>
   );
 }
 
-const background = `
+// The gallery's wall until the app loads, and a ring on what the keyboard has reached
+const css = `
 body {
-  background-color: #F5F3FF;
+  background-color: ${palettes.gallery.light.wall};
+}
+:focus-visible {
+  outline: 3px solid ${paint.focus};
+  outline-offset: 3px;
+}
+input:focus-visible, textarea:focus-visible {
+  outline: none;
 }
 @media (prefers-color-scheme: dark) {
   body {
-    background-color: #0D0B1E;
+    background-color: ${palettes.gallery.dark.wall};
   }
 }`;

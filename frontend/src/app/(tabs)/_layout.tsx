@@ -1,6 +1,6 @@
 import { type ColorValue } from 'react-native';
 import { router, Tabs } from 'expo-router';
-import { AppText, Icon, IconButton, type IconName, Wordmark } from '@/components/ui';
+import { AppText, Icon, IconButton, type IconName } from '@/components/ui';
 import { spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -15,7 +15,7 @@ function tabIcon(resting: IconName, selected: IconName) {
 function tabLabel(text: string) {
   return function TabLabel({ color }: { color: ColorValue }) {
     return (
-      <AppText variant="caption" maxFontSizeMultiplier={1.4} style={{ color }}>
+      <AppText variant="tab" maxFontSizeMultiplier={1.4} style={{ color }}>
         {text}
       </AppText>
     );
@@ -28,22 +28,22 @@ export default function TabLayout() {
   return (
     <Tabs
       screenOptions={{
-        headerTitle: () => <Wordmark />,
+        headerTitle: () => <AppText variant="title2">ArtifyMe</AppText>,
         headerTitleAlign: 'left',
         headerRight: () => (
           <IconButton
-            icon="information-circle-outline"
+            icon="info"
             accessibilityLabel="About ArtifyMe"
             onPress={() => router.push('/about')}
             style={{ marginRight: spacing.sm }}
           />
         ),
-        headerStyle: { backgroundColor: colors.canvas },
+        headerStyle: { backgroundColor: colors.wall },
         headerShadowVisible: false,
-        sceneStyle: { backgroundColor: colors.canvas },
-        tabBarActiveTintColor: colors.primary,
+        sceneStyle: { backgroundColor: colors.wall },
+        tabBarActiveTintColor: colors.button,
         tabBarInactiveTintColor: colors.inkMuted,
-        tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border },
+        tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.cardLine },
         tabBarHideOnKeyboard: true,
       }}
     >
@@ -51,14 +51,14 @@ export default function TabLayout() {
         name="index"
         options={{
           title: 'Gallery',
-          tabBarIcon: tabIcon('images-outline', 'images'),
+          tabBarIcon: tabIcon('drawings', 'drawings'),
           tabBarLabel: tabLabel('Gallery'),
         }}
       />
       {/* Create opens the studio as a modal instead */}
       <Tabs.Screen
         name="create"
-        options={{ title: 'Create', tabBarIcon: tabIcon('brush-outline', 'brush'), tabBarLabel: tabLabel('Create') }}
+        options={{ title: 'Create', tabBarIcon: tabIcon('pencil', 'pencil'), tabBarLabel: tabLabel('Create') }}
         listeners={{
           tabPress: (event) => {
             event.preventDefault();
@@ -72,7 +72,7 @@ export default function TabLayout() {
           title: 'Profile',
           // It has its own bar, whose title collapses as the settings scroll
           headerShown: false,
-          tabBarIcon: tabIcon('person-circle-outline', 'person-circle'),
+          tabBarIcon: tabIcon('me', 'me'),
           tabBarLabel: tabLabel('Profile'),
         }}
       />

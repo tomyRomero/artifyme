@@ -107,7 +107,7 @@ export default function SignInScreen() {
           <View style={styles.saved}>
             <Button
               size="lg"
-              icon="scan-outline"
+              icon="face"
               label={`Sign in with ${name}`}
               accessibilityLabel={`Sign in as ${saved.email} with ${name}`}
               onPress={signInWithBiometrics}
@@ -118,7 +118,7 @@ export default function SignInScreen() {
               <AppText variant="subhead" color="inkMuted">
                 {saved.email}
               </AppText>
-              <Button variant="ghost" label="Not you?" accessibilityLabel={`Forget ${saved.email}`} onPress={forget} />
+              <Button variant="text" label="Not you?" accessibilityLabel={`Forget ${saved.email}`} onPress={forget} />
             </View>
           </View>
         )}
@@ -157,7 +157,7 @@ export default function SignInScreen() {
         />
         <View style={styles.row}>
           <AppText color="inkMuted">New to ArtifyMe?</AppText>
-          <Button variant="ghost" label="Create an account" onPress={() => router.replace('/signup')} />
+          <Button variant="text" label="Create an account" onPress={() => router.replace('/signup')} />
         </View>
       </View>
     </Screen>

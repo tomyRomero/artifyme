@@ -19,7 +19,7 @@ import { appVersion, inExpoGo } from '@/lib/device';
 import { useNotificationSupport, useTurnOffNotifications, useTurnOnNotifications } from '@/lib/notifications';
 import { usePreferences, type Appearance } from '@/lib/preferences';
 import { useSession } from '@/lib/session';
-import { chunky, radii, spacing } from '@/theme/tokens';
+import { radii, spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
 const APPEARANCES: readonly { value: Appearance; label: string }[] = [
@@ -64,7 +64,7 @@ export default function ProfileScreen() {
             <>
               <ListDivider />
               <SwitchRow
-                icon="pulse-outline"
+                icon="vibrate"
                 label="Haptics"
                 value={preferences.haptics}
                 onValueChange={preferences.setHaptics}
@@ -79,25 +79,20 @@ export default function ProfileScreen() {
 
         {signedIn && (
           <ListSection title="Account">
-            <ListRow icon="phone-portrait-outline" label="Devices" onPress={() => router.push('/devices')} />
+            <ListRow icon="phone" label="Devices" onPress={() => router.push('/devices')} />
             <ListDivider />
-            <ListRow icon="key-outline" label="Change password" onPress={() => router.push('/password')} />
+            <ListRow icon="key" label="Change password" onPress={() => router.push('/password')} />
             <ListDivider />
-            <ListRow icon="log-out-outline" label="Sign out" destructive onPress={() => signOut(keepFor)} />
+            <ListRow icon="leave" label="Sign out" destructive onPress={() => signOut(keepFor)} />
             <ListDivider />
-            <ListRow
-              icon="trash-outline"
-              label="Delete account"
-              destructive
-              onPress={() => router.push('/delete-account')}
-            />
+            <ListRow icon="bin" label="Delete account" destructive onPress={() => router.push('/delete-account')} />
           </ListSection>
         )}
 
         <ListSection title="About">
-          <ListRow icon="information-circle-outline" label="About ArtifyMe" onPress={() => router.push('/about')} />
+          <ListRow icon="info" label="About ArtifyMe" onPress={() => router.push('/about')} />
           <ListDivider />
-          <ListRow icon="person-outline" label="Contact the developer" onPress={() => router.push('/contact')} />
+          <ListRow icon="me" label="Contact the developer" onPress={() => router.push('/contact')} />
         </ListSection>
 
         <AppText variant="footnote" color="inkMuted" style={styles.version}>
@@ -132,7 +127,7 @@ function SecuritySection() {
   return (
     <ListSection title="Security" footer={biometrics.data ? footer : undefined}>
       <SwitchRow
-        icon="scan-outline"
+        icon="face"
         label={`Sign in with ${name}`}
         value={preferences.biometricSignIn && available}
         onValueChange={turnOn(preferences.setBiometricSignIn)}
@@ -140,7 +135,7 @@ function SecuritySection() {
       />
       <ListDivider />
       <SwitchRow
-        icon="lock-closed-outline"
+        icon="lock"
         label={`Lock with ${name}`}
         value={preferences.appLock && available}
         onValueChange={turnOn(preferences.setAppLock)}
@@ -170,7 +165,7 @@ function NotificationsSection() {
   return (
     <ListSection title="Notifications" footer={footer}>
       <SwitchRow
-        icon="notifications-outline"
+        icon="bell"
         label="When an artwork is ready"
         value={preferences.artworkNotifications && allowed}
         onValueChange={(on) => (on ? turnOn() : turnOff())}
@@ -197,7 +192,7 @@ function Identity({
         <AppText color="inkMuted" style={styles.identityWords}>
           {"Your name and email couldn't be loaded."}
         </AppText>
-        <Button variant="ghost" label="Retry" onPress={onRetry} />
+        <Button variant="text" label="Retry" onPress={onRetry} />
       </View>
     );
   }
@@ -217,8 +212,8 @@ function Identity({
   const initials = `${profile.firstName.charAt(0)}${profile.lastName.charAt(0)}`.toUpperCase();
   return (
     <View accessible accessibilityLabel={`Signed in as ${name}, ${profile.email}`} style={styles.identity}>
-      <View style={[styles.avatar, { backgroundColor: colors.primaryTonal }]}>
-        <AppText variant="title2" color="onPrimaryTonal">
+      <View style={[styles.avatar, { backgroundColor: colors.buttonQuiet }]}>
+        <AppText variant="title2" color="ink">
           {initials}
         </AppText>
       </View>
@@ -236,13 +231,13 @@ function SignInCard() {
   const { colors } = useTheme();
 
   return (
-    <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.outline }]}>
+    <View style={[styles.card, { backgroundColor: colors.card, borderColor: colors.ink }]}>
       <AppText variant="title2" accessibilityRole="header">
         Sign in to keep your art
       </AppText>
       <AppText color="inkMuted">Your artworks are saved to your account, ready on any phone you sign in on.</AppText>
       <Button label="Sign in" onPress={() => router.push('/login')} />
-      <Button variant="ghost" label="Create an account" onPress={() => router.push('/signup')} />
+      <Button variant="text" label="Create an account" onPress={() => router.push('/signup')} />
     </View>
   );
 }
@@ -275,8 +270,8 @@ const styles = StyleSheet.create({
   card: {
     gap: spacing.md,
     padding: spacing.lg,
-    borderWidth: chunky.outlineWidth,
-    borderRadius: radii.lg,
+    borderWidth: 2,
+    borderRadius: radii.card,
   },
   version: {
     textAlign: 'center',

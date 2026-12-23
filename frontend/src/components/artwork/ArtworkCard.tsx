@@ -51,7 +51,7 @@ export function ArtworkCard({ artwork, width, onSavedToPhotos }: ArtworkCardProp
       <SignedImage
         url={artwork.imageUrl}
         contentFit="cover"
-        style={[styles.image, { width, height: imageHeight(width), backgroundColor: colors.surfaceMuted }]}
+        style={[styles.image, { width, height: imageHeight(width), backgroundColor: colors.buttonQuiet }]}
       />
       <View style={styles.words}>
         <AppText variant="headline" numberOfLines={2}>
@@ -102,7 +102,7 @@ export function ArtworkCard({ artwork, width, onSavedToPhotos }: ArtworkCardProp
 export function ArtworkCardSkeleton({ width }: { width: number }) {
   return (
     <View style={[styles.card, { width }]}>
-      <Skeleton style={{ width, height: imageHeight(width), borderRadius: radii.lg }} />
+      <Skeleton style={{ width, height: imageHeight(width), borderRadius: radii.card }} />
       <Skeleton style={styles.titleLine} />
       <Skeleton style={styles.timeLine} />
     </View>
@@ -130,7 +130,7 @@ const styles = StyleSheet.create({
     opacity: 0.8,
   },
   image: {
-    borderRadius: radii.lg,
+    borderRadius: radii.card,
   },
   words: {
     gap: spacing.xxs,
@@ -138,11 +138,11 @@ const styles = StyleSheet.create({
   titleLine: {
     height: 18,
     width: '80%',
-    borderRadius: radii.sm,
+    borderRadius: radii.field,
   },
   timeLine: {
     height: 14,
     width: '45%',
-    borderRadius: radii.sm,
+    borderRadius: radii.field,
   },
 });

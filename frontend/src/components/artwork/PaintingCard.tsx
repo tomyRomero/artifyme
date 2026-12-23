@@ -4,7 +4,7 @@ import { router } from 'expo-router';
 import type { Generation } from '@/api/types';
 import { AppText, Icon, ProgressBar } from '@/components/ui';
 import { stageOf, stageProgress, stageText } from '@/lib/generation-stage';
-import { chunky, radii, spacing } from '@/theme/tokens';
+import { radii, spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
 export function PaintingCard({ generation }: { generation: Generation }) {
@@ -24,25 +24,25 @@ export function PaintingCard({ generation }: { generation: Generation }) {
       accessibilityHint="Opens its progress"
       style={({ pressed }) => [
         styles.card,
-        { backgroundColor: colors.surface, borderColor: colors.outline },
+        { backgroundColor: colors.card, borderColor: colors.ink },
         pressed && styles.pressed,
       ]}
     >
       {generation.preview ? (
         <Image
           source={{ uri: generation.preview }}
-          style={[styles.preview, { borderColor: colors.border }]}
+          style={[styles.preview, { borderColor: colors.cardLine }]}
           transition={400}
         />
       ) : (
-        <Icon name="color-palette-outline" size={28} color={colors.primary} />
+        <Icon name="pencil" size={28} color={colors.button} />
       )}
       <View style={styles.words}>
         <AppText variant="headline">{title}</AppText>
         <AppText variant="subhead" color="inkMuted">
           {text}
         </AppText>
-        <ProgressBar rainbow progress={stageProgress(stage)} accessibilityLabel={text} />
+        <ProgressBar progress={stageProgress(stage)} accessibilityLabel={text} />
       </View>
     </Pressable>
   );
@@ -54,8 +54,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.lg,
     padding: spacing.lg,
-    borderWidth: chunky.outlineWidth,
-    borderRadius: radii.lg,
+    borderWidth: 2,
+    borderRadius: radii.card,
   },
   pressed: {
     opacity: 0.8,
@@ -63,7 +63,7 @@ const styles = StyleSheet.create({
   preview: {
     width: 40,
     height: 60,
-    borderRadius: radii.sm,
+    borderRadius: radii.field,
     borderWidth: 1,
   },
   words: {

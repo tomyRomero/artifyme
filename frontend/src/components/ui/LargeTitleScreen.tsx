@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { nativeDriver } from '@/theme/motion';
-import { spacing } from '@/theme/tokens';
+import { gutter, spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 import { AppText } from './AppText';
 
@@ -22,7 +22,7 @@ export function LargeTitleScreen({ title, children }: { title: string; children:
   });
 
   return (
-    <View style={[styles.fill, { backgroundColor: colors.canvas, paddingTop: insets.top }]}>
+    <View style={[styles.fill, { backgroundColor: colors.wall, paddingTop: insets.top }]}>
       <View style={styles.bar}>
         {/* The big title is the one screen readers hear */}
         <Animated.View
@@ -35,7 +35,7 @@ export function LargeTitleScreen({ title, children }: { title: string; children:
             {title}
           </AppText>
         </Animated.View>
-        <Animated.View style={[styles.line, { backgroundColor: colors.border, opacity: collapsed }]} />
+        <Animated.View style={[styles.line, { backgroundColor: colors.line, opacity: collapsed }]} />
       </View>
       <Animated.ScrollView
         testID="large-title-scroll"
@@ -77,7 +77,7 @@ const styles = StyleSheet.create({
   },
   content: {
     flexGrow: 1,
-    paddingHorizontal: spacing.lg,
+    paddingHorizontal: gutter,
   },
   title: {
     paddingBottom: spacing.sm,

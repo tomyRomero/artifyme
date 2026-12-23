@@ -2,7 +2,7 @@ import { Linking, StyleSheet, View } from 'react-native';
 import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
 import { AppText, type IconName, ListDivider, ListRow, ListSection, Screen, ScreenHeader } from '@/components/ui';
-import { chunky, radii, spacing } from '@/theme/tokens';
+import { radii, spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
 const EMAIL = 'tomyfletcher99@hotmail.com';
@@ -16,21 +16,21 @@ const STATS = [
 ];
 
 const LINKS: { label: string; icon: IconName; url: string }[] = [
-  { label: 'LinkedIn', icon: 'logo-linkedin', url: 'https://www.linkedin.com/in/tomyromero/' },
-  { label: 'GitHub', icon: 'logo-github', url: 'https://github.com/tomyRomero' },
-  { label: 'Portfolio site', icon: 'globe-outline', url: 'https://tomyromero.vercel.app' },
+  { label: 'LinkedIn', icon: 'briefcase', url: 'https://www.linkedin.com/in/tomyromero/' },
+  { label: 'GitHub', icon: 'code', url: 'https://github.com/tomyRomero' },
+  { label: 'Portfolio site', icon: 'globe', url: 'https://tomyromero.vercel.app' },
 ];
 
 export default function ContactScreen() {
   const { colors } = useTheme();
 
   return (
-    <Screen sheet scroll edges={['top', 'bottom']} header={<ScreenHeader close title="Contact" />}>
+    <Screen sheet scroll edges={['top', 'bottom']} header={<ScreenHeader close />}>
       <View style={styles.content}>
         <View style={styles.profile}>
           <Image
             source={require('@/assets/images/headshot.jpg')}
-            style={[styles.photo, { borderColor: colors.outline }]}
+            style={[styles.photo, { borderColor: colors.ink }]}
             accessibilityLabel="Tomy F. Romero"
             accessibilityIgnoresInvertColors
           />
@@ -50,15 +50,15 @@ export default function ContactScreen() {
 
         <View style={styles.tags} accessibilityLabel={`Skills: ${TAGS.join(', ')}`} accessible>
           {TAGS.map((tag) => (
-            <View key={tag} style={[styles.tag, { backgroundColor: colors.primaryTonal }]}>
-              <AppText variant="caption" color="onPrimaryTonal">
+            <View key={tag} style={[styles.tag, { backgroundColor: colors.buttonQuiet }]}>
+              <AppText variant="detailStrong" color="ink">
                 {tag}
               </AppText>
             </View>
           ))}
         </View>
 
-        <View style={[styles.stats, { borderColor: colors.border }]}>
+        <View style={[styles.stats, { borderColor: colors.cardLine }]}>
           {STATS.map(({ label, value, spoken }) => (
             <View key={label} style={styles.stat} accessible accessibilityLabel={`${label}: ${spoken}`}>
               <AppText variant="footnote" color="inkMuted">
@@ -75,7 +75,7 @@ export default function ContactScreen() {
         </AppText>
 
         <ListSection>
-          <ListRow icon="mail-outline" label={EMAIL} onPress={() => Linking.openURL(`mailto:${EMAIL}`)} />
+          <ListRow icon="mail" label={EMAIL} onPress={() => Linking.openURL(`mailto:${EMAIL}`)} />
           {LINKS.map((link) => (
             <View key={link.label}>
               <ListDivider />
@@ -102,7 +102,7 @@ const styles = StyleSheet.create({
     width: 88,
     height: 88,
     borderRadius: radii.full,
-    borderWidth: chunky.outlineWidth,
+    borderWidth: 2,
   },
   profileWords: {
     flex: 1,
@@ -116,7 +116,7 @@ const styles = StyleSheet.create({
   tag: {
     paddingHorizontal: spacing.sm,
     paddingVertical: spacing.xs,
-    borderRadius: radii.sm,
+    borderRadius: radii.field,
   },
   stats: {
     flexDirection: 'row',

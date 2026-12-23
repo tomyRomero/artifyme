@@ -1,8 +1,8 @@
 import { Pressable, StyleSheet } from 'react-native';
-import { chunky, minTouchTarget, radii, spacing } from '@/theme/tokens';
+import { minTouchTarget, radii } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 import { AppText } from './AppText';
-import { Icon } from './Icon';
+import { selectedState } from './selected';
 
 interface ChipProps {
   label: string;
@@ -18,18 +18,14 @@ export function Chip({ label, selected, onPress }: ChipProps) {
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ selected }}
+      {...selectedState(selected)}
       style={({ pressed }) => [
         styles.chip,
-        {
-          backgroundColor: selected ? colors.primaryTonal : colors.surface,
-          borderColor: selected ? colors.outline : colors.border,
-        },
+        { backgroundColor: selected ? colors.button : colors.buttonQuiet },
         pressed && styles.pressed,
       ]}
     >
-      {selected && <Icon name="checkmark" size={16} color={colors.onPrimaryTonal} />}
-      <AppText variant="callout" color={selected ? 'onPrimaryTonal' : 'ink'} maxFontSizeMultiplier={1.6}>
+      <AppText variant="chip" color={selected ? 'onButton' : 'ink'}>
         {label}
       </AppText>
     </Pressable>
@@ -38,16 +34,13 @@ export function Chip({ label, selected, onPress }: ChipProps) {
 
 const styles = StyleSheet.create({
   chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xxs,
     minHeight: minTouchTarget,
-    paddingHorizontal: spacing.md,
-    borderWidth: chunky.outlineWidth,
-    borderBottomWidth: chunky.outlineWidth + chunky.lip,
+    justifyContent: 'center',
+    paddingHorizontal: 15,
+    paddingVertical: 8,
     borderRadius: radii.full,
   },
   pressed: {
-    transform: [{ translateY: 1 }],
+    opacity: 0.7,
   },
 });

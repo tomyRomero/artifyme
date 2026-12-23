@@ -3,6 +3,7 @@ import { Animated, StyleSheet } from 'react-native';
 import type { Stroke } from '@/api/types';
 import { Sketch } from '@/components/canvas/Sketch';
 import { useReduceMotion } from '@/hooks/use-accessibility';
+import { paint } from '@/theme/colors';
 import { durations, easeOut, nativeDriver } from '@/theme/motion';
 import { radii } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -62,8 +63,8 @@ export function Reveal({ strokes, ready, children }: RevealProps) {
             styles.cover,
             {
               opacity: shown.interpolate({ inputRange: [0, 1], outputRange: [1, 0] }),
-              borderColor: colors.border,
-              backgroundColor: colors.artboard,
+              borderColor: colors.cardLine,
+              backgroundColor: paint.paper,
             },
           ]}
         >
@@ -81,7 +82,7 @@ export function Reveal({ strokes, ready, children }: RevealProps) {
 const styles = StyleSheet.create({
   cover: {
     ...StyleSheet.absoluteFill,
-    borderRadius: radii.lg,
+    borderRadius: radii.card,
     borderWidth: BORDER,
     overflow: 'hidden',
   },

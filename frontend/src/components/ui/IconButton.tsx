@@ -1,17 +1,23 @@
 import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
-import { minTouchTarget, radii, type ColorToken } from '@/theme/tokens';
+import { paint, type ColorToken } from '@/theme/colors';
+import { minTouchTarget, radii } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
+import { Glass } from './Glass';
 import { Icon, type IconName } from './Icon';
+import { selectedState } from './selected';
 
 interface IconButtonProps {
   icon: IconName;
   accessibilityLabel: string;
   onPress: () => void;
+  variant?: 'bare' | 'glass';
   color?: ColorToken;
   size?: number;
   disabled?: boolean;
-  // For a toggle
+  // For a toggle, or one of a set
   selected?: boolean;
+  // For one that opens a menu
+  expanded?: boolean;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -19,10 +25,12 @@ export function IconButton({
   icon,
   accessibilityLabel,
   onPress,
+  variant = 'bare',
   color = 'ink',
   size = 24,
   disabled = false,
   selected,
+  expanded,
   style,
 }: IconButtonProps) {
   const { colors } = useTheme();
@@ -33,23 +41,42 @@ export function IconButton({
       disabled={disabled}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ disabled, selected }}
-      style={({ pressed }) => [styles.target, (pressed || disabled) && styles.dimmed, style]}
+      aria-disabled={disabled}
+      aria-expanded={expanded}
+      {...selectedState(selected)}
+      style={({ pressed }) => [
+        styles.button,
+        selected && styles.selected,
+        pressed && styles.pressed,
+        disabled && styles.disabled,
+        style,
+      ]}
     >
-      <Icon name={icon} size={size} color={colors[color]} />
+      {variant === 'glass' && <Glass style={styles.glass} />}
+      <Icon name={icon} size={size} color={selected ? paint.onPaper : colors[color]} />
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  target: {
+  button: {
     minWidth: minTouchTarget,
     minHeight: minTouchTarget,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radii.full,
   },
-  dimmed: {
-    opacity: 0.5,
+  selected: {
+    backgroundColor: paint.paper,
+  },
+  glass: {
+    ...StyleSheet.absoluteFill,
+    borderRadius: radii.full,
+  },
+  pressed: {
+    opacity: 0.6,
+  },
+  disabled: {
+    opacity: 0.35,
   },
 });

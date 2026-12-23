@@ -76,7 +76,7 @@ export function startProblem(error: unknown): Problem {
   }
   if (error.status === 401 || error.sessionEnded) {
     return {
-      icon: 'log-in-outline',
+      icon: 'lock',
       title: 'Please sign in again',
       message: 'Your session has ended. Your sketch will be waiting.',
       action: 'sign-in',
@@ -84,7 +84,7 @@ export function startProblem(error: unknown): Problem {
   }
   if (error.status === 0 && !error.timedOut) {
     return {
-      icon: 'cloud-offline-outline',
+      icon: 'offline',
       title: "Can't reach ArtifyMe",
       message: 'Your sketch is safe. Check your connection, then try again.',
       action: 'retry',
@@ -92,7 +92,7 @@ export function startProblem(error: unknown): Problem {
   }
   if (error.code === 'image_storage_unavailable') {
     return {
-      icon: 'images-outline',
+      icon: 'drawings',
       title: "Images can't be saved right now",
       message: "The server's image storage isn't set up yet, so artworks can't be made. Your sketch is safe.",
       action: 'retry',
@@ -100,7 +100,7 @@ export function startProblem(error: unknown): Problem {
   }
   if (error.status === 0 || error.status >= 500) {
     return {
-      icon: 'hourglass-outline',
+      icon: 'info',
       title: 'That took too long on our side',
       message: 'The studio is slow or unavailable right now. Try again in a moment.',
       action: 'retry',
@@ -109,21 +109,21 @@ export function startProblem(error: unknown): Problem {
   switch (error.status) {
     case 429:
       return {
-        icon: 'people-outline',
+        icon: 'info',
         title: 'The studio is busy',
         message: 'Lots of sketches are being painted right now. Try again in a minute.',
         action: 'retry',
       };
     case 409:
       return {
-        icon: 'brush-outline',
+        icon: 'pencil',
         title: 'Another artwork is being made',
         message: "Artworks are made one at a time. Try again once it's in your gallery.",
         action: 'retry',
       };
     case 400:
       return {
-        icon: 'alert-circle-outline',
+        icon: 'alert',
         title: "That couldn't be sent",
         message: error.message,
         action: 'describe',
@@ -137,7 +137,7 @@ export function generationProblem(error: GenerationError | null): Problem {
   switch (error) {
     case 'filtered':
       return {
-        icon: 'eye-off-outline',
+        icon: 'eyeOff',
         title: 'The safety filter stopped this one',
         message:
           'It sometimes flags harmless drawings. Trying again paints a new version, or you can change the words.',
@@ -146,7 +146,7 @@ export function generationProblem(error: GenerationError | null): Problem {
       };
     case 'interrupted':
       return {
-        icon: 'refresh-outline',
+        icon: 'redo',
         title: 'It stopped partway',
         message: 'The studio restarted before your artwork was finished. Try again.',
         action: 'retry',
@@ -157,7 +157,7 @@ export function generationProblem(error: GenerationError | null): Problem {
 }
 
 const somethingWrong: Problem = {
-  icon: 'alert-circle-outline',
+  icon: 'alert',
   title: 'Something went wrong',
   message: "Your artwork wasn't made. Try again, or change the sketch or the words.",
   action: 'retry',

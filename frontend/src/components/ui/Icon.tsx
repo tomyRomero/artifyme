@@ -1,9 +1,31 @@
-import { type ComponentProps } from 'react';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import { type ColorValue } from 'react-native';
+import { Path, Svg } from 'react-native-svg';
+import { icons, type IconName } from './icons';
 
-export type IconName = ComponentProps<typeof Ionicons>['name'];
+export type { IconName };
 
-// Hidden from screen readers, which would read the glyph out as a symbol
-export function Icon(props: ComponentProps<typeof Ionicons>) {
-  return <Ionicons accessibilityElementsHidden importantForAccessibility="no-hide-descendants" {...props} />;
+interface IconProps {
+  name: IconName;
+  color: ColorValue;
+  size?: number;
+}
+
+export function Icon({ name, color, size = 24 }: IconProps) {
+  const [lines, solid] = icons[name];
+
+  return (
+    <Svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      aria-hidden
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      {lines !== '' && (
+        <Path d={lines} fill="none" stroke={color} strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" />
+      )}
+      {solid !== '' && <Path d={solid} fill={color} />}
+    </Svg>
+  );
 }

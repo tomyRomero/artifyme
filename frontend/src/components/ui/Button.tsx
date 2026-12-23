@@ -1,10 +1,11 @@
-import { ActivityIndicator, Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
-import { chunky, minTouchTarget, radii, spacing, type ColorToken } from '@/theme/tokens';
+import { ActivityIndicator, Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import { paint, type Palette } from '@/theme/colors';
+import { minTouchTarget, radii } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 import { AppText } from './AppText';
 import { Icon, type IconName } from './Icon';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'destructive';
+export type ButtonVariant = 'primary' | 'secondary' | 'paper' | 'yellow' | 'destructive' | 'text';
 
 interface ButtonProps {
   label: string;
@@ -19,14 +20,23 @@ interface ButtonProps {
   style?: StyleProp<ViewStyle>;
 }
 
-const faces: Record<ButtonVariant, { fill: ColorToken | null; text: ColorToken }> = {
-  primary: { fill: 'primary', text: 'onPrimary' },
-  secondary: { fill: 'primaryTonal', text: 'onPrimaryTonal' },
-  ghost: { fill: null, text: 'primary' },
-  destructive: { fill: 'danger', text: 'onDanger' },
-};
+function faceOf(variant: ButtonVariant, colors: Palette): { fill: string; text: string } {
+  switch (variant) {
+    case 'primary':
+      return { fill: colors.button, text: colors.onButton };
+    case 'secondary':
+      return { fill: colors.buttonQuiet, text: colors.ink };
+    case 'paper':
+      return { fill: paint.paper, text: paint.onPaper };
+    case 'yellow':
+      return { fill: paint.yellow, text: paint.onPaper };
+    case 'destructive':
+      return { fill: paint.red, text: paint.paper };
+    case 'text':
+      return { fill: 'transparent', text: colors.ink };
+  }
+}
 
-// Filled buttons sit on a lip and sink onto it when pressed
 export function Button({
   label,
   onPress,
@@ -40,8 +50,7 @@ export function Button({
   style,
 }: ButtonProps) {
   const { colors } = useTheme();
-  const face = faces[variant];
-  const isChunky = face.fill !== null;
+  const face = faceOf(variant, colors);
   const inactive = disabled || loading;
 
   return (
@@ -50,35 +59,30 @@ export function Button({
       disabled={inactive}
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ disabled: inactive, busy: loading }}
-      style={[styles.pressable, isChunky && { paddingBottom: chunky.lip }, disabled && styles.disabled, style]}
+      aria-disabled={inactive}
+      aria-busy={loading}
+      style={({ pressed }) => [
+        styles.button,
+        size === 'lg' ? styles.large : styles.medium,
+        variant === 'text' && styles.text,
+        { backgroundColor: face.fill },
+        pressed && styles.pressed,
+        disabled && styles.disabled,
+        style,
+      ]}
     >
-      {({ pressed }) => (
+      {loading ? (
+        <ActivityIndicator color={face.text} />
+      ) : (
         <>
-          {isChunky && <View style={[styles.lip, { backgroundColor: colors.outline }]} />}
-          <View
-            style={[
-              styles.face,
-              size === 'lg' ? styles.large : styles.medium,
-              isChunky && {
-                backgroundColor: colors[face.fill!],
-                borderColor: colors.outline,
-                borderWidth: chunky.outlineWidth,
-              },
-              pressed && (isChunky ? { transform: [{ translateY: chunky.lip }] } : styles.ghostPressed),
-            ]}
+          {icon && <Icon name={icon} color={face.text} />}
+          <AppText
+            variant={variant === 'text' ? 'strong' : size === 'lg' ? 'button' : 'buttonSmall'}
+            maxFontSizeMultiplier={maxFontSizeMultiplier}
+            style={[styles.label, { color: face.text }, variant === 'text' && styles.underlined]}
           >
-            {loading ? (
-              <ActivityIndicator color={colors[face.text]} />
-            ) : (
-              <>
-                {icon && <Icon name={icon} size={20} color={colors[face.text]} />}
-                <AppText variant="headline" color={face.text} maxFontSizeMultiplier={maxFontSizeMultiplier}>
-                  {label}
-                </AppText>
-              </>
-            )}
-          </View>
+            {label}
+          </AppText>
         </>
       )}
     </Pressable>
@@ -86,38 +90,37 @@ export function Button({
 }
 
 const styles = StyleSheet.create({
-  pressable: {
-    minHeight: minTouchTarget,
-  },
-  lip: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    top: chunky.lip,
-    borderRadius: radii.md,
-  },
-  face: {
+  button: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: spacing.sm,
-    borderRadius: radii.md,
+    gap: 10,
+    borderRadius: radii.button,
   },
   medium: {
     minHeight: minTouchTarget,
-    paddingHorizontal: spacing.lg,
-    paddingVertical: spacing.sm,
+    paddingHorizontal: 20,
+    paddingVertical: 8,
   },
   large: {
     minHeight: 56,
-    paddingHorizontal: spacing.xl,
-    paddingVertical: spacing.md,
+    paddingHorizontal: 24,
+    paddingVertical: 12,
+  },
+  text: {
+    paddingHorizontal: 8,
+  },
+  label: {
+    flexShrink: 1,
+    textAlign: 'center',
+  },
+  underlined: {
+    textDecorationLine: 'underline',
+  },
+  pressed: {
+    opacity: 0.7,
   },
   disabled: {
-    opacity: 0.5,
-  },
-  ghostPressed: {
-    opacity: 0.6,
+    opacity: 0.4,
   },
 });

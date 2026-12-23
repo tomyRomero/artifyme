@@ -88,7 +88,7 @@ describe('Screen', () => {
     it('starts below the status bar when it fills the screen', async () => {
       await renderInTheme(<Screen edges={['top', 'bottom']}>{null}</Screen>);
 
-      expect(paddingTop()).toBe(59);
+      expect(paddingTop()).toBe(55);
     });
 
     it('leaves no empty band above a sheet on iOS, which opens below the status bar', async () => {
@@ -98,7 +98,7 @@ describe('Screen', () => {
         </Screen>,
       );
 
-      expect(paddingTop()).toBe(0);
+      expect(paddingTop()).toBe(12);
     });
 
     it('starts a sheet below the status bar on Android, where it fills the screen', async () => {
@@ -110,7 +110,7 @@ describe('Screen', () => {
         </Screen>,
       );
 
-      expect(paddingTop()).toBe(59);
+      expect(paddingTop()).toBe(55);
     });
   });
 });

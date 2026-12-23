@@ -1,15 +1,12 @@
 import { useEffect, useRef } from 'react';
-import { StyleSheet } from 'react-native';
+import { Platform, StyleSheet } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
-import { BricolageGrotesque_700Bold } from '@expo-google-fonts/bricolage-grotesque/700Bold';
-import { BricolageGrotesque_800ExtraBold } from '@expo-google-fonts/bricolage-grotesque/800ExtraBold';
-import { Figtree_400Regular } from '@expo-google-fonts/figtree/400Regular';
-import { Figtree_500Medium } from '@expo-google-fonts/figtree/500Medium';
-import { Figtree_700Bold } from '@expo-google-fonts/figtree/700Bold';
-import Ionicons from '@expo/vector-icons/Ionicons';
+import { Nunito_500Medium } from '@expo-google-fonts/nunito/500Medium';
+import { Nunito_600SemiBold } from '@expo-google-fonts/nunito/600SemiBold';
+import { Nunito_700Bold } from '@expo-google-fonts/nunito/700Bold';
+import { Nunito_800ExtraBold } from '@expo-google-fonts/nunito/800ExtraBold';
 import { useFonts } from 'expo-font';
 import { router, SplashScreen, Stack, useRootNavigationState } from 'expo-router';
-import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { LockScreen } from '@/components/shared/LockScreen';
@@ -21,7 +18,6 @@ import { useNotificationTaps, usePushRegistration } from '@/lib/notifications';
 import { PreferencesProvider, usePreferences } from '@/lib/preferences';
 import { queryClient } from '@/lib/query-client';
 import { session, useSession } from '@/lib/session';
-import { fonts, radii } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
 export { ErrorBoundary } from 'expo-router';
@@ -34,16 +30,19 @@ export const unstable_settings = {
 // Kept up until the fonts and the session are ready
 SplashScreen.preventAutoHideAsync();
 
+// The iPhone draws every weight with its own rounded face
+const loadedFonts: Record<string, number> =
+  Platform.OS === 'ios'
+    ? {}
+    : {
+        'Nunito-Medium': Nunito_500Medium,
+        'Nunito-SemiBold': Nunito_600SemiBold,
+        'Nunito-Bold': Nunito_700Bold,
+        'Nunito-ExtraBold': Nunito_800ExtraBold,
+      };
+
 export default function RootLayout() {
-  const [fontsLoaded, error] = useFonts({
-    ...Ionicons.font,
-    [fonts.heading]: BricolageGrotesque_700Bold,
-    [fonts.headingHeavy]: BricolageGrotesque_800ExtraBold,
-    [fonts.text]: Figtree_400Regular,
-    [fonts.textMedium]: Figtree_500Medium,
-    [fonts.textBold]: Figtree_700Bold,
-    [fonts.signature]: require('@/assets/fonts/Pacifico-Regular.ttf'),
-  });
+  const [fontsLoaded, error] = useFonts(loadedFonts);
   const sessionRestored = useSession().status !== 'loading';
   const ready = fontsLoaded && sessionRestored;
 
@@ -115,15 +114,15 @@ function useWelcome() {
 
 // The stack waits for the lock: iOS shows a modal above anything drawn beside it
 function LockableApp() {
-  const { scheme, colors } = useTheme();
+  const { colors } = useTheme();
   const { loaded, appLock } = usePreferences();
   const signedIn = useSession().status === 'signedIn';
   const lock = useAppLock({ ready: loaded, signedIn, enabled: appLock });
   usePushRegistration();
 
   useEffect(() => {
-    SystemUI.setBackgroundColorAsync(colors.canvas);
-  }, [colors.canvas]);
+    SystemUI.setBackgroundColorAsync(colors.wall);
+  }, [colors.wall]);
 
   // Without the stored theme, dark mode would flash light
   useEffect(() => {
@@ -134,7 +133,6 @@ function LockableApp() {
 
   return (
     <>
-      <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       {lock.state === 'locked' && <LockScreen onUnlock={lock.unlock} />}
       {lock.state === 'open' && <AppStack />}
     </>
@@ -147,7 +145,7 @@ function AppStack() {
   useNotificationTaps();
 
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.canvas } }}>
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.wall } }}>
       <Stack.Screen name="(tabs)" />
       <Stack.Screen name="about" options={{ presentation: 'modal' }} />
       <Stack.Screen name="artwork/[id]" options={{ presentation: 'modal' }} />
@@ -160,8 +158,8 @@ function AppStack() {
           presentation: 'formSheet',
           sheetAllowedDetents: [0.5, 1],
           sheetGrabberVisible: true,
-          sheetCornerRadius: radii.xl,
-          contentStyle: { backgroundColor: colors.surface },
+          sheetCornerRadius: 28,
+          contentStyle: { backgroundColor: colors.card },
         }}
       />
       <Stack.Screen name="devices" />

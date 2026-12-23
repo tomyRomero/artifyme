@@ -14,7 +14,7 @@ import type { GalleryFilters } from '@/api/types';
 import { ArtworkCard, ArtworkCardSkeleton } from '@/components/artwork/ArtworkCard';
 import { PaintingCard } from '@/components/artwork/PaintingCard';
 import { LoadError } from '@/components/shared/LoadError';
-import { AppText, Banner, Button, Chip, EmptyState, Entrance, Screen, SearchField, Toast } from '@/components/ui';
+import { AppText, Banner, Button, Chip, EmptyState, Entrance, Screen, SearchField, PaperStrip } from '@/components/ui';
 import { useGallery } from '@/hooks/use-artworks';
 import { useDebounced } from '@/hooks/use-debounced';
 import { useActiveGeneration } from '@/hooks/use-generation-flow';
@@ -35,7 +35,7 @@ export default function GalleryScreen() {
 
   if (!signedIn) {
     return (
-      <Screen scroll edges={[]}>
+      <Screen wall="gallery" scroll edges={[]}>
         <EmptyState
           title="Sign in to keep your art"
           body="Your artworks are saved to your account, ready on any phone you sign in on."
@@ -49,7 +49,7 @@ export default function GalleryScreen() {
 }
 
 function Gallery() {
-  const { colors } = useTheme();
+  const { colors } = useTheme('gallery');
   const { width } = useWindowDimensions();
   const [search, setSearch] = useState('');
   const [style, setStyle] = useState<string | null>(null);
@@ -101,8 +101,8 @@ function Gallery() {
       </AppText>
       {showFilters && (
         <Button
-          variant="ghost"
-          icon="swap-vertical"
+          variant="text"
+          icon="forward"
           label={sort === 'newest' ? 'Newest first' : 'Oldest first'}
           maxFontSizeMultiplier={1.6}
           onPress={() => setSort((current) => (current === 'newest' ? 'oldest' : 'newest'))}
@@ -162,7 +162,7 @@ function Gallery() {
   );
 
   return (
-    <Screen edges={[]} padded={false} header={title} scrolled={scrolled}>
+    <Screen wall="gallery" edges={[]} padded={false} header={title} scrolled={scrolled}>
       <FlatList
         // FlatList can't change numColumns on the fly
         key={columns}
@@ -187,7 +187,7 @@ function Gallery() {
         ListEmptyComponent={empty}
         ListFooterComponent={
           gallery.isFetchingNextPage ? (
-            <ActivityIndicator color={colors.primary} accessibilityLabel="Loading more artworks" />
+            <ActivityIndicator color={colors.button} accessibilityLabel="Loading more artworks" />
           ) : null
         }
         onEndReached={() => {
@@ -200,11 +200,11 @@ function Gallery() {
         scrollEventThrottle={16}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
-        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.primary} />}
+        refreshControl={<RefreshControl refreshing={refreshing} onRefresh={refresh} tintColor={colors.button} />}
       />
       {saved !== null && (
         <View style={styles.toast}>
-          <Toast key={saved} message="Saved to Photos" onHide={() => setSaved(null)} />
+          <PaperStrip key={saved} message="Saved to Photos" onHide={() => setSaved(null)} />
         </View>
       )}
     </Screen>

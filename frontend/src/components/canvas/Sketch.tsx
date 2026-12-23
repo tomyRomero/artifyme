@@ -3,7 +3,7 @@ import { StyleSheet } from 'react-native';
 import { Circle, Defs, Line, Path, Pattern, Rect, Svg } from 'react-native-svg';
 import type { Stroke } from '@/api/types';
 import { ARTBOARD, strokePath } from '@/lib/sketch';
-import { useTheme } from '@/theme/use-theme';
+import { paint } from '@/theme/colors';
 
 interface SketchProps {
   strokes: Stroke[];
@@ -15,12 +15,10 @@ const viewBox = `0 0 ${ARTBOARD.width} ${ARTBOARD.height}`;
 
 // Used by the canvas, the previews and the exported image, so a sketch looks the same everywhere
 export const Sketch = memo(function Sketch({ strokes, width, height }: SketchProps) {
-  const { colors } = useTheme();
-
   return (
     <Svg width={width} height={height} viewBox={viewBox}>
       <Grains strokes={strokes} />
-      <Rect width={ARTBOARD.width} height={ARTBOARD.height} fill={colors.artboard} />
+      <Rect width={ARTBOARD.width} height={ARTBOARD.height} fill={paint.paper} />
       {strokes.map((stroke, index) => (
         <StrokePath key={index} stroke={stroke} />
       ))}

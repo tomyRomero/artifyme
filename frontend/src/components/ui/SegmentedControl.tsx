@@ -1,7 +1,8 @@
 import { Pressable, StyleSheet, View } from 'react-native';
-import { chunky, minTouchTarget, radii, spacing } from '@/theme/tokens';
+import { paint } from '@/theme/colors';
 import { useTheme } from '@/theme/use-theme';
 import { AppText } from './AppText';
+import { selectedState } from './selected';
 
 interface SegmentedControlProps<T extends string> {
   options: readonly { value: T; label: string }[];
@@ -19,10 +20,7 @@ export function SegmentedControl<T extends string>({
   const { colors } = useTheme();
 
   return (
-    <View
-      accessibilityLabel={accessibilityLabel}
-      style={[styles.control, { borderColor: colors.outline, backgroundColor: colors.surface }]}
-    >
+    <View role="group" aria-label={accessibilityLabel} style={[styles.control, { backgroundColor: colors.cardLine }]}>
       {options.map((option) => {
         const selected = option.value === value;
         return (
@@ -30,10 +28,15 @@ export function SegmentedControl<T extends string>({
             key={option.value}
             onPress={() => onChange(option.value)}
             accessibilityRole="button"
-            accessibilityState={{ selected }}
-            style={[styles.option, selected && { backgroundColor: colors.primaryTonal }]}
+            {...selectedState(selected)}
+            style={[styles.option, selected && styles.selected]}
           >
-            <AppText variant="headline" color={selected ? 'onPrimaryTonal' : 'ink'} maxFontSizeMultiplier={1.4}>
+            <AppText
+              variant="label"
+              color="onCard"
+              maxFontSizeMultiplier={1.4}
+              style={selected && { color: paint.onPaper }}
+            >
               {option.label}
             </AppText>
           </Pressable>
@@ -45,18 +48,20 @@ export function SegmentedControl<T extends string>({
 
 const styles = StyleSheet.create({
   control: {
+    flex: 1,
     flexDirection: 'row',
-    padding: spacing.xxs,
-    gap: spacing.xxs,
-    borderWidth: chunky.outlineWidth,
-    borderRadius: radii.md,
+    padding: 3,
+    borderRadius: 25,
   },
   option: {
     flex: 1,
-    minHeight: minTouchTarget - spacing.xxs * 2,
+    minHeight: 44,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radii.sm,
-    paddingHorizontal: spacing.sm,
+    borderRadius: 22,
+    paddingHorizontal: 8,
+  },
+  selected: {
+    backgroundColor: paint.paper,
   },
 });

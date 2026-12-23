@@ -15,6 +15,7 @@ import { useSession } from '@/lib/session';
 import { useCloseStudio, useStudio, type Words } from '@/lib/studio';
 import { suggestTitle, TITLE_MAX_LENGTH } from '@/lib/title';
 import { artworkWords } from '@/lib/validation';
+import { paint } from '@/theme/colors';
 import { radii, spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
@@ -25,7 +26,7 @@ export default function DescribeScreen() {
   const { drawing, words, artwork } = studio;
   const close = useCloseStudio();
   const queryClient = useQueryClient();
-  const { colors } = useTheme();
+  const { colors } = useTheme('describe');
   const signedIn = useSession().status === 'signedIn';
 
   const fields = useFieldErrors<Words>(artworkWords);
@@ -95,11 +96,12 @@ export default function DescribeScreen() {
 
   return (
     <Screen
+      wall="describe"
       scroll
       edges={['top', 'bottom']}
       header={
         <View style={styles.header}>
-          <IconButton icon="chevron-back" accessibilityLabel="Back to the sketch" onPress={() => router.back()} />
+          <IconButton icon="back" accessibilityLabel="Back to the sketch" onPress={() => router.back()} />
         </View>
       }
     >
@@ -109,7 +111,7 @@ export default function DescribeScreen() {
         </AppText>
         <View style={styles.intro}>
           <View
-            style={[styles.preview, { borderColor: colors.border }]}
+            style={[styles.preview, { borderColor: colors.cardLine }]}
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
           >
@@ -200,19 +202,17 @@ function StylePicker({
 
 // The style's words are highlighted, so it's clear what the chip adds
 function PromptPreview({ description, style }: { description: string; style: Style | null }) {
-  const { colors } = useTheme();
+  const { colors } = useTheme('describe');
 
   return (
-    <View style={[styles.prompt, { backgroundColor: colors.surfaceMuted }]}>
-      <AppText variant="caption" color="onPrimaryTonal">
+    <View style={[styles.prompt, { backgroundColor: colors.buttonQuiet }]}>
+      <AppText variant="detailStrong" color="ink">
         What the model reads
       </AppText>
       <AppText color={description ? 'ink' : 'inkMuted'}>
         {description || 'Your description'}
         {style && (
-          <AppText
-            style={{ backgroundColor: colors.highlight, color: colors.onHighlight }}
-          >{`, ${style.words}`}</AppText>
+          <AppText style={{ backgroundColor: paint.yellow, color: paint.onPaper }}>{`, ${style.words}`}</AppText>
         )}
       </AppText>
     </View>
@@ -245,7 +245,7 @@ const styles = StyleSheet.create({
   },
   preview: {
     borderWidth: 1,
-    borderRadius: radii.sm,
+    borderRadius: radii.field,
     overflow: 'hidden',
   },
   introText: {
@@ -265,6 +265,6 @@ const styles = StyleSheet.create({
   prompt: {
     gap: spacing.xs,
     padding: spacing.md,
-    borderRadius: radii.md,
+    borderRadius: radii.field,
   },
 });

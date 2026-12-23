@@ -47,7 +47,7 @@ export function ZoomableImage({ url, width, height, accessibilityLabel }: Zoomab
   return (
     <ScrollView
       ref={scroll}
-      style={[styles.frame, { width, height, backgroundColor: colors.surfaceMuted }]}
+      style={[styles.frame, { width, height, backgroundColor: colors.buttonQuiet }]}
       maximumZoomScale={MAX_ZOOM}
       minimumZoomScale={1}
       centerContent
@@ -67,6 +67,6 @@ export function ZoomableImage({ url, width, height, accessibilityLabel }: Zoomab
 
 const styles = StyleSheet.create({
   frame: {
-    borderRadius: radii.lg,
+    borderRadius: radii.card,
   },
 });

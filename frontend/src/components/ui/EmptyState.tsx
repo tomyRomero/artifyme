@@ -16,14 +16,14 @@ export function EmptyState({ title, body, action, secondaryAction, illustration 
   return (
     <View style={styles.container}>
       {illustration}
-      <AppText variant="title2" accessibilityRole="header" style={styles.centered}>
+      <AppText variant="title1" accessibilityRole="header" style={styles.centered}>
         {title}
       </AppText>
       <AppText color="inkMuted" style={styles.centered}>
         {body}
       </AppText>
       {action && <Button label={action.label} onPress={action.onPress} size="lg" style={styles.action} />}
-      {secondaryAction && <Button label={secondaryAction.label} onPress={secondaryAction.onPress} variant="ghost" />}
+      {secondaryAction && <Button label={secondaryAction.label} onPress={secondaryAction.onPress} variant="text" />}
     </View>
   );
 }

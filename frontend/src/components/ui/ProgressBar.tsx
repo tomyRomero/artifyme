@@ -1,23 +1,21 @@
 import { useEffect, useState } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
-import { Defs, LinearGradient, Rect, Stop, Svg } from 'react-native-svg';
 import { useReduceMotion } from '@/hooks/use-accessibility';
 import { nativeDriver } from '@/theme/motion';
-import { chunky, radii } from '@/theme/tokens';
+import { radii } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
 interface ProgressBarProps {
   // 0 to 1, or undefined for an indeterminate sweep
   progress?: number;
-  rainbow?: boolean;
   accessibilityLabel: string;
 }
 
 const HEIGHT = 12;
 const SWEEP = 0.35;
 
-export function ProgressBar({ progress, rainbow = false, accessibilityLabel }: ProgressBarProps) {
-  const { colors, rainbow: rainbowColors } = useTheme();
+export function ProgressBar({ progress, accessibilityLabel }: ProgressBarProps) {
+  const { colors } = useTheme();
   const reduceMotion = useReduceMotion();
   const [width, setWidth] = useState(0);
   const [sweep] = useState(() => new Animated.Value(0));
@@ -52,8 +50,8 @@ export function ProgressBar({ progress, rainbow = false, accessibilityLabel }: P
       accessibilityRole="progressbar"
       accessibilityLabel={accessibilityLabel}
       accessibilityValue={known ? { min: 0, max: 100, now: Math.round(share * 100) } : undefined}
-      onLayout={(event) => setWidth(Math.max(0, event.nativeEvent.layout.width - chunky.outlineWidth * 2))}
-      style={[styles.track, { backgroundColor: colors.surfaceMuted, borderColor: colors.outline }]}
+      onLayout={(event) => setWidth(Math.max(0, event.nativeEvent.layout.width - 2 * 2))}
+      style={[styles.track, { backgroundColor: colors.buttonQuiet, borderColor: colors.ink }]}
     >
       {/* A new view once the sweep stops: the native driver leaves its last offset on the old one */}
       <Animated.View
@@ -69,20 +67,7 @@ export function ProgressBar({ progress, rainbow = false, accessibilityLabel }: P
           },
         ]}
       >
-        {rainbow ? (
-          <Svg width={width} height={HEIGHT}>
-            <Defs>
-              <LinearGradient id="rainbow" x1="0" y1="0" x2="1" y2="0">
-                {rainbowColors.map((color, index) => (
-                  <Stop key={color} offset={index / (rainbowColors.length - 1)} stopColor={color} />
-                ))}
-              </LinearGradient>
-            </Defs>
-            <Rect width={width} height={HEIGHT} fill="url(#rainbow)" />
-          </Svg>
-        ) : (
-          <View style={[styles.solid, { backgroundColor: colors.primary }]} />
-        )}
+        <View style={[styles.solid, { backgroundColor: colors.button }]} />
       </Animated.View>
     </View>
   );
@@ -90,8 +75,8 @@ export function ProgressBar({ progress, rainbow = false, accessibilityLabel }: P
 
 const styles = StyleSheet.create({
   track: {
-    height: HEIGHT + chunky.outlineWidth * 2,
-    borderWidth: chunky.outlineWidth,
+    height: HEIGHT + 2 * 2,
+    borderWidth: 2,
     borderRadius: radii.full,
     overflow: 'hidden',
   },

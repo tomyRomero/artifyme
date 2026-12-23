@@ -4,14 +4,14 @@ import { router } from 'expo-router';
 import type { Stroke } from '@/api/types';
 import { Artboard } from '@/components/canvas/Artboard';
 import { Toolbar } from '@/components/canvas/Toolbar';
-import { Banner, Button, IconButton, Screen, Toast } from '@/components/ui';
+import { Banner, Button, IconButton, Screen, PaperStrip } from '@/components/ui';
 import { isShape, useBrush } from '@/lib/brush';
 import { useHaptics } from '@/lib/haptics';
 import { usePreferences } from '@/lib/preferences';
 import { ARTBOARD } from '@/lib/sketch';
 import { useCloseStudio, useOpenPainting, useStudio } from '@/lib/studio';
+import { paint } from '@/theme/colors';
 import { spacing } from '@/theme/tokens';
-import { useTheme } from '@/theme/use-theme';
 
 export default function CanvasScreen() {
   const studio = useStudio();
@@ -20,7 +20,6 @@ export default function CanvasScreen() {
   const brush = useBrush();
   const preferences = usePreferences();
   const haptic = useHaptics();
-  const { colors } = useTheme();
   const [scale, setScale] = useState(0);
   const [cleared, setCleared] = useState<number | null>(null);
 
@@ -60,19 +59,19 @@ export default function CanvasScreen() {
   };
 
   return (
-    <Screen edges={['top', 'bottom']}>
+    <Screen wall="draw" edges={['top', 'bottom']}>
       <View style={styles.header}>
         <IconButton icon="close" accessibilityLabel="Close" onPress={close} />
         <IconButton
-          icon="trash-outline"
+          icon="bin"
           accessibilityLabel="Clear canvas"
           onPress={clear}
           disabled={drawing.paths.length === 0}
         />
-        <IconButton icon="arrow-undo-outline" accessibilityLabel="Undo" onPress={undo} disabled={!drawing.canUndo} />
-        <IconButton icon="arrow-redo-outline" accessibilityLabel="Redo" onPress={redo} disabled={!drawing.canRedo} />
+        <IconButton icon="undo" accessibilityLabel="Undo" onPress={undo} disabled={!drawing.canUndo} />
+        <IconButton icon="redo" accessibilityLabel="Redo" onPress={redo} disabled={!drawing.canRedo} />
         <IconButton
-          icon={preferences.grid ? 'grid' : 'grid-outline'}
+          icon={preferences.grid ? 'grid' : 'grid'}
           accessibilityLabel="Guide grid"
           selected={preferences.grid}
           onPress={() => preferences.setGrid(!preferences.grid)}
@@ -101,7 +100,7 @@ export default function CanvasScreen() {
         <Artboard
           strokes={drawing.paths}
           pen={{
-            color: brush.tool === 'eraser' ? colors.artboard : brush.color,
+            color: brush.tool === 'eraser' ? paint.paper : brush.color,
             size: brush.size,
             brush: brush.tool === 'pencil' || brush.tool === 'marker' ? brush.tool : 'pen',
             shape: isShape(brush.tool) ? brush.tool : null,
@@ -113,7 +112,7 @@ export default function CanvasScreen() {
         />
         {cleared !== null && (
           <View style={styles.toast}>
-            <Toast
+            <PaperStrip
               key={cleared}
               message="Canvas cleared"
               action={{ label: 'Undo', onPress: undo }}

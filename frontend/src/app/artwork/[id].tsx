@@ -6,7 +6,16 @@ import { CompareSlider } from '@/components/artwork/CompareSlider';
 import { HowItWasMade } from '@/components/artwork/HowItWasMade';
 import { ZoomableImage } from '@/components/artwork/ZoomableImage';
 import { LoadError } from '@/components/shared/LoadError';
-import { AppText, Button, EmptyState, IconButton, Screen, SegmentedControl, Skeleton, Toast } from '@/components/ui';
+import {
+  AppText,
+  Button,
+  EmptyState,
+  IconButton,
+  Screen,
+  SegmentedControl,
+  Skeleton,
+  PaperStrip,
+} from '@/components/ui';
 import { useArtworkActions } from '@/hooks/use-artwork-actions';
 import { useArtwork } from '@/hooks/use-artworks';
 import { ARTBOARD } from '@/lib/sketch';
@@ -30,6 +39,7 @@ export default function ArtworkScreen() {
 
   return (
     <Screen
+      wall="artwork"
       sheet
       scroll
       edges={['top', 'bottom']}
@@ -99,7 +109,7 @@ function Artwork({ artwork }: { artwork: ArtworkDetails }) {
       </View>
 
       <View style={styles.words}>
-        <AppText variant="artTitle" accessibilityRole="header">
+        <AppText variant="title1" accessibilityRole="header">
           {artwork.title}
         </AppText>
         {artwork.description && <AppText>{artwork.description}</AppText>}
@@ -115,14 +125,14 @@ function Artwork({ artwork }: { artwork: ArtworkDetails }) {
           <>
             <Button
               variant="secondary"
-              icon="share-outline"
+              icon="share"
               label="Share"
               onPress={() => actions.share(artwork.id)}
               style={styles.action}
             />
             <Button
               variant="secondary"
-              icon="download-outline"
+              icon="save"
               label="Save to Photos"
               onPress={saveToPhotos}
               style={styles.action}
@@ -131,14 +141,14 @@ function Artwork({ artwork }: { artwork: ArtworkDetails }) {
         )}
         <Button
           variant="secondary"
-          icon="brush-outline"
+          icon="pencil"
           label="Edit"
           onPress={() => actions.edit(artwork.id)}
           style={styles.action}
         />
         <Button
           variant="destructive"
-          icon="trash-outline"
+          icon="bin"
           label="Delete"
           style={styles.action}
           loading={actions.deleting}
@@ -146,7 +156,7 @@ function Artwork({ artwork }: { artwork: ArtworkDetails }) {
         />
       </View>
 
-      {saved !== null && <Toast key={saved} message="Saved to Photos" onHide={() => setSaved(null)} />}
+      {saved !== null && <PaperStrip key={saved} message="Saved to Photos" onHide={() => setSaved(null)} />}
     </View>
   );
 }
@@ -179,7 +189,7 @@ const styles = StyleSheet.create({
   },
   image: {
     alignSelf: 'center',
-    borderRadius: radii.lg,
+    borderRadius: radii.card,
   },
   words: {
     gap: spacing.sm,

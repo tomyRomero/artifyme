@@ -6,6 +6,7 @@ import { AppText, Button, Screen } from '@/components/ui';
 import { DrawingCouch } from '@/components/welcome/DrawingCouch';
 import { useReduceMotion } from '@/hooks/use-accessibility';
 import { usePreferences } from '@/lib/preferences';
+import { paint } from '@/theme/colors';
 import { durations, easeOut } from '@/theme/motion';
 import { radii, spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -64,7 +65,7 @@ export default function WelcomeScreen() {
   return (
     <Screen edges={['top', 'bottom']} padded={false}>
       <View style={styles.header}>
-        <Button variant="ghost" label="Skip" onPress={() => finish(false)} />
+        <Button variant="text" label="Skip" onPress={() => finish(false)} />
       </View>
 
       <ScrollView
@@ -144,7 +145,7 @@ function Dot({ current }: { current: boolean }) {
         styles.dot,
         {
           width: long.interpolate({ inputRange: [0, 1], outputRange: [8, 24] }),
-          backgroundColor: long.interpolate({ inputRange: [0, 1], outputRange: [colors.border, colors.primary] }),
+          backgroundColor: long.interpolate({ inputRange: [0, 1], outputRange: [colors.cardLine, colors.button] }),
         },
       ]}
     />
@@ -158,9 +159,9 @@ function SampleDescription({ typing }: { typing: boolean }) {
   return (
     <View style={styles.sample} accessible accessibilityLabel={`What did you draw? ${SAMPLE_WORDS}`}>
       <AppText variant="callout">What did you draw?</AppText>
-      <View style={[styles.field, { backgroundColor: colors.surface, borderColor: colors.primary }]}>
+      <View style={[styles.field, { backgroundColor: colors.card, borderColor: colors.button }]}>
         <AppText>{words}</AppText>
-        <View style={[styles.caret, { backgroundColor: colors.primary }]} />
+        <View style={[styles.caret, { backgroundColor: colors.button }]} />
       </View>
     </View>
   );
@@ -191,9 +192,7 @@ function useTyped(text: string, typing: boolean): string {
 
 function Frame({ children }: { children: ReactNode }) {
   const { colors } = useTheme();
-  return (
-    <View style={[styles.frame, { borderColor: colors.border, backgroundColor: colors.artboard }]}>{children}</View>
-  );
+  return <View style={[styles.frame, { borderColor: colors.cardLine, backgroundColor: paint.paper }]}>{children}</View>;
 }
 
 const styles = StyleSheet.create({
@@ -232,7 +231,7 @@ const styles = StyleSheet.create({
   frame: {
     aspectRatio: 1,
     borderWidth: 1,
-    borderRadius: radii.lg,
+    borderRadius: radii.card,
     overflow: 'hidden',
     padding: spacing.lg,
   },
@@ -243,7 +242,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     borderWidth: 2,
-    borderRadius: radii.md,
+    borderRadius: radii.field,
     paddingHorizontal: spacing.lg,
     paddingVertical: spacing.md,
   },

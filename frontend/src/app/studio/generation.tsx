@@ -18,7 +18,8 @@ import { stageOf, stageProgress, stageText, type Problem, type Stage } from '@/l
 import { shareImage } from '@/lib/images';
 import { ARTBOARD } from '@/lib/sketch';
 import { useCloseStudio, useStudio } from '@/lib/studio';
-import { chunky, radii, spacing } from '@/theme/tokens';
+import { paint } from '@/theme/colors';
+import { radii, spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
 export default function GenerationScreen() {
@@ -41,6 +42,7 @@ export default function GenerationScreen() {
 
   return (
     <Screen
+      wall="painting"
       scroll
       edges={['top', 'bottom']}
       header={
@@ -74,7 +76,6 @@ export default function GenerationScreen() {
 
 function Progress({ stage }: { stage: Stage }) {
   const studio = useStudio();
-  const { colors } = useTheme();
   const { width } = useWindowDimensions();
   const [cancelFailed, setCancelFailed] = useState(false);
   const generation = studio.flow.generation;
@@ -95,9 +96,9 @@ function Progress({ stage }: { stage: Stage }) {
         {shown ? (
           <>
             <Image source={{ uri: shown.uri }} style={frameSize} contentFit="cover" transition={400} />
-            <View style={[styles.badge, { backgroundColor: colors.scrim }]}>
-              {!pinned && <View style={[styles.liveDot, { backgroundColor: colors.highlight }]} />}
-              <AppText variant="caption" color="onScrim">
+            <View style={[styles.badge, { backgroundColor: paint.dim }]}>
+              {!pinned && <View style={[styles.liveDot, { backgroundColor: paint.yellow }]} />}
+              <AppText variant="detailStrong" style={{ color: paint.paper }}>
                 {pinned ? `Step ${pinned.step}` : 'Live preview'}
               </AppText>
             </View>
@@ -121,7 +122,7 @@ function Progress({ stage }: { stage: Stage }) {
         <AppText variant="headline" style={styles.centeredText}>
           {text}
         </AppText>
-        <ProgressBar rainbow progress={stageProgress(stage)} accessibilityLabel={text} />
+        <ProgressBar progress={stageProgress(stage)} accessibilityLabel={text} />
         <AppText variant="footnote" color="inkMuted" style={styles.centeredText}>
           {notifying
             ? "You can close this. You'll get a notification when it's ready."
@@ -177,7 +178,7 @@ function NotificationOffer() {
 
 function ProblemCard({ problem }: { problem: Problem }) {
   const studio = useStudio();
-  const { colors } = useTheme();
+  const { colors } = useTheme('painting');
   const describe = {
     label: 'Change the description',
     onPress: () => {
@@ -215,9 +216,9 @@ function ProblemCard({ problem }: { problem: Problem }) {
       </View>
       <View style={styles.actions}>
         {primary && <Button size="lg" label={primary.label} onPress={primary.onPress} />}
-        {problem.reword && <Button variant="ghost" label={describe.label} onPress={describe.onPress} />}
+        {problem.reword && <Button variant="text" label={describe.label} onPress={describe.onPress} />}
         <Button
-          variant={primary ? 'ghost' : 'primary'}
+          variant={primary ? 'text' : 'primary'}
           size={primary ? 'md' : 'lg'}
           label="Edit the sketch"
           onPress={editSketch}
@@ -230,7 +231,7 @@ function ProblemCard({ problem }: { problem: Problem }) {
 function Result({ artwork }: { artwork: ArtworkDetails }) {
   const studio = useStudio();
   const close = useCloseStudio();
-  const { colors } = useTheme();
+  const { colors } = useTheme('painting');
   const [loaded, setLoaded] = useState(false);
 
   const share = async () => {
@@ -257,14 +258,14 @@ function Result({ artwork }: { artwork: ArtworkDetails }) {
         />
       </Reveal>
       <View>
-        <AppText variant="artTitle" accessibilityRole="header">
+        <AppText variant="title1" accessibilityRole="header">
           {artwork.title}
         </AppText>
         {artwork.description && <AppText color="inkMuted">{artwork.description}</AppText>}
       </View>
       <View style={styles.saved}>
-        <Icon name="checkmark-circle" size={20} color={colors.success} />
-        <AppText variant="subhead" color="success">
+        <Icon name="check" size={20} color={colors.ink} />
+        <AppText variant="subhead" color="ink">
           Saved to your gallery
         </AppText>
       </View>
@@ -272,13 +273,13 @@ function Result({ artwork }: { artwork: ArtworkDetails }) {
         {studio.sent && (
           <Button
             variant="secondary"
-            icon="refresh"
+            icon="redo"
             label="Try again"
             accessibilityLabel="Try again: a new image from the same sketch"
             onPress={studio.sendAgain}
           />
         )}
-        {Platform.OS !== 'web' && <Button variant="secondary" icon="share-outline" label="Share" onPress={share} />}
+        {Platform.OS !== 'web' && <Button variant="secondary" icon="share" label="Share" onPress={share} />}
       </View>
       <Button size="lg" label="Done" onPress={done} />
     </View>
@@ -316,11 +317,11 @@ function Filmstrip({
   pinned: Frame | null;
   onPick: (frame: Frame) => void;
 }) {
-  const { colors } = useTheme();
+  const { colors } = useTheme('painting');
 
   return (
     <View style={styles.filmstrip} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-      <AppText variant="caption" color="inkMuted">
+      <AppText variant="detailStrong" color="inkMuted">
         Steps so far
       </AppText>
       <View style={styles.frames}>
@@ -338,13 +339,13 @@ function Filmstrip({
                 style={[
                   styles.frameImage,
                   {
-                    borderColor: selected ? colors.primary : colors.border,
-                    borderWidth: selected ? 3 : chunky.outlineWidth,
+                    borderColor: selected ? colors.button : colors.cardLine,
+                    borderWidth: selected ? 3 : 2,
                   },
                 ]}
                 contentFit="cover"
               />
-              <AppText variant="caption">{frame.step}</AppText>
+              <AppText variant="detailStrong">{frame.step}</AppText>
             </Pressable>
           );
         })}
@@ -354,10 +355,10 @@ function Filmstrip({
 }
 
 function Framed({ children }: { children: ReactNode }) {
-  const { colors } = useTheme();
+  const { colors } = useTheme('painting');
   return (
     <View
-      style={[styles.framed, { borderColor: colors.border }]}
+      style={[styles.framed, { borderColor: colors.cardLine }]}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
@@ -432,7 +433,7 @@ const styles = StyleSheet.create({
   },
   framed: {
     borderWidth: 1,
-    borderRadius: radii.sm,
+    borderRadius: radii.field,
     overflow: 'hidden',
   },
   badge: {
@@ -466,7 +467,7 @@ const styles = StyleSheet.create({
   frameImage: {
     width: 44,
     height: 66,
-    borderRadius: radii.sm,
+    borderRadius: radii.field,
   },
   result: {
     gap: spacing.xl,

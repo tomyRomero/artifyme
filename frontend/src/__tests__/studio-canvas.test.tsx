@@ -392,7 +392,7 @@ describe('the canvas tools', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: 'Clear canvas' }));
     expect(drawn()).toEqual([]);
-    const note = screen.getByTestId('toast');
+    const note = screen.getByTestId('paper-strip');
     expect(within(note).getByText('Canvas cleared')).toBeTruthy();
 
     await fireEvent.press(within(note).getByRole('button', { name: 'Undo' }));

@@ -6,7 +6,8 @@ import { BRUSHES, isShape, SHAPES, useBrush, type Tool } from '@/lib/brush';
 import { useHaptics } from '@/lib/haptics';
 import { BRUSH_SIZE } from '@/lib/sketch';
 import { colorName } from '@/lib/swatches';
-import { chunky, minTouchTarget, radii, spacing } from '@/theme/tokens';
+import { paint } from '@/theme/colors';
+import { minTouchTarget, radii, spacing } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 import { EraserIcon, LineIcon, MarkerIcon, PenIcon } from './ToolIcons';
 
@@ -22,15 +23,15 @@ function ToolIcon({ tool, color, selected }: { tool: Tool; color: string; select
     case 'pen':
       return <PenIcon color={color} filled={selected} />;
     case 'pencil':
-      return <Icon name={selected ? 'pencil' : 'pencil-outline'} size={24} color={color} />;
+      return <Icon name={selected ? 'pencil' : 'pencil'} size={24} color={color} />;
     case 'marker':
       return <MarkerIcon color={color} filled={selected} />;
     case 'line':
       return <LineIcon color={color} />;
     case 'rectangle':
-      return <Icon name={selected ? 'square' : 'square-outline'} size={22} color={color} />;
+      return <Icon name={selected ? 'rectangle' : 'rectangle'} size={22} color={color} />;
     case 'ellipse':
-      return <Icon name={selected ? 'ellipse' : 'ellipse-outline'} size={24} color={color} />;
+      return <Icon name={selected ? 'ellipse' : 'ellipse'} size={24} color={color} />;
     case 'eraser':
       return <EraserIcon color={color} filled={selected} />;
   }
@@ -52,8 +53,8 @@ export function Toolbar({ scale, onOpenColors }: ToolbarProps) {
 
   return (
     <View style={styles.chunky}>
-      <View style={[styles.lip, { backgroundColor: colors.outline }]} />
-      <View style={[styles.bar, { backgroundColor: colors.surface, borderColor: colors.outline }]}>
+      <View style={[styles.lip, { backgroundColor: colors.ink }]} />
+      <View style={[styles.bar, { backgroundColor: colors.card, borderColor: colors.ink }]}>
         <View style={styles.tools}>
           {[...BRUSHES, null, ...SHAPES, null, { tool: 'eraser' as const, label: 'Eraser' }].map((option, index) =>
             option ? (
@@ -66,7 +67,7 @@ export function Toolbar({ scale, onOpenColors }: ToolbarProps) {
                 {(color) => <ToolIcon tool={option.tool} color={color} selected={brush.tool === option.tool} />}
               </ToolButton>
             ) : (
-              <View key={index} style={[styles.divider, { backgroundColor: colors.border }]} />
+              <View key={index} style={[styles.divider, { backgroundColor: colors.cardLine }]} />
             ),
           )}
         </View>
@@ -80,8 +81,8 @@ export function Toolbar({ scale, onOpenColors }: ToolbarProps) {
                 {
                   width: dot,
                   height: dot,
-                  backgroundColor: erasing ? colors.artboard : brush.color,
-                  borderColor: colors.borderStrong,
+                  backgroundColor: erasing ? paint.paper : brush.color,
+                  borderColor: colors.cardLine,
                   opacity: brush.tool === 'marker' ? 0.6 : 1,
                 },
               ]}
@@ -94,9 +95,9 @@ export function Toolbar({ scale, onOpenColors }: ToolbarProps) {
             step={1}
             value={brush.size}
             onValueChange={brush.setSize}
-            minimumTrackTintColor={colors.primary}
-            maximumTrackTintColor={colors.borderStrong}
-            thumbTintColor={colors.primary}
+            minimumTrackTintColor={colors.button}
+            maximumTrackTintColor={colors.cardLine}
+            thumbTintColor={colors.button}
             accessibilityLabel={erasing ? 'Eraser size' : isShape(brush.tool) ? 'Line width' : 'Brush size'}
           />
           <Pressable
@@ -106,7 +107,7 @@ export function Toolbar({ scale, onOpenColors }: ToolbarProps) {
             accessibilityHint="Opens the colors"
             style={({ pressed }) => [styles.tool, pressed && styles.pressed]}
           >
-            <View style={[styles.swatch, { backgroundColor: brush.color, borderColor: colors.borderStrong }]} />
+            <View style={[styles.swatch, { backgroundColor: brush.color, borderColor: colors.cardLine }]} />
           </Pressable>
         </View>
       </View>
@@ -132,32 +133,32 @@ function ToolButton({ label, selected, onPress, children }: ToolButtonProps) {
       accessibilityState={{ selected }}
       style={({ pressed }) => [
         styles.tool,
-        selected && { backgroundColor: colors.primaryTonal },
+        selected && { backgroundColor: colors.buttonQuiet },
         pressed && styles.pressed,
       ]}
     >
-      {children(selected ? colors.onPrimaryTonal : colors.ink)}
+      {children(selected ? colors.ink : colors.ink)}
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
   chunky: {
-    paddingBottom: chunky.lip,
+    paddingBottom: 3,
   },
   lip: {
     position: 'absolute',
     left: 0,
     right: 0,
     bottom: 0,
-    top: chunky.lip,
-    borderRadius: radii.lg,
+    top: 3,
+    borderRadius: radii.card,
   },
   bar: {
     gap: spacing.xxs,
     padding: spacing.xs,
-    borderWidth: chunky.outlineWidth,
-    borderRadius: radii.lg,
+    borderWidth: 2,
+    borderRadius: radii.card,
   },
   tools: {
     flexDirection: 'row',
@@ -173,7 +174,7 @@ const styles = StyleSheet.create({
     height: minTouchTarget,
     alignItems: 'center',
     justifyContent: 'center',
-    borderRadius: radii.md,
+    borderRadius: radii.field,
   },
   pressed: {
     opacity: 0.6,
