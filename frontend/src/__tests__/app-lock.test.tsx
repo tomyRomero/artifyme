@@ -37,6 +37,14 @@ async function launch(initialUrl: string) {
   );
 }
 
+function keptFromTalkBack(text: string): boolean {
+  let node = screen.getByText(text, { includeHiddenElements: true }).parent;
+  while (node && node.props.importantForAccessibility !== 'no-hide-descendants') {
+    node = node.parent;
+  }
+  return node !== null;
+}
+
 beforeEach(async () => {
   auth.hasHardwareAsync.mockResolvedValue(true);
   auth.isEnrolledAsync.mockResolvedValue(true);
@@ -116,12 +124,14 @@ describe('with the app lock on', () => {
 
       expect(await screen.findByTestId('lock-screen')).toBeTruthy();
       expect(screen.getByText('A private artwork', { includeHiddenElements: true })).toBeTruthy();
+      expect(keptFromTalkBack('A private artwork')).toBe(true);
 
       auth.authenticateAsync.mockResolvedValue({ success: true });
       await fireEvent.press(screen.getByRole('button', { name: 'Unlock' }));
 
       await waitFor(() => expect(screen.queryByTestId('lock-screen')).toBeNull());
       expect(screen.getByText('A private artwork')).toBeTruthy();
+      expect(keptFromTalkBack('A private artwork')).toBe(false);
     });
   });
 

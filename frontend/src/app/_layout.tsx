@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Platform, StyleSheet } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { Nunito_500Medium } from '@expo-google-fonts/nunito/500Medium';
 import { Nunito_600SemiBold } from '@expo-google-fonts/nunito/600SemiBold';
@@ -138,9 +138,15 @@ function LockableApp() {
     }
   }, [loaded, lock.state]);
 
+  const hidden = lock.state !== 'open' || lock.covered;
   return (
     <>
-      {opened && <AppStack />}
+      {opened && (
+        // TalkBack reads what is under a cover; VoiceOver doesn't
+        <View style={styles.root} importantForAccessibility={hidden ? 'no-hide-descendants' : 'auto'}>
+          <AppStack />
+        </View>
+      )}
       {lock.state === 'locked' ? (
         <OverTheApp>
           <LockScreen onUnlock={lock.unlock} />
