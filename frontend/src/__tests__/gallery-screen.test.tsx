@@ -214,7 +214,7 @@ describe('the gallery', () => {
     await renderGallery();
 
     const card = await screen.findByRole('button', { name: 'Coloring it in, step 5 of 25' });
-    expect(screen.queryByText('No drawings yet')).toBeNull();
+    expect(screen.queryByText('Your first drawing goes here')).toBeNull();
     await fireEvent.press(card);
     expect(router.push).toHaveBeenCalledWith('/studio');
   });
@@ -222,14 +222,41 @@ describe('the gallery', () => {
   it("says when it can't reach the API, and tries again", async () => {
     offline = true;
     await renderGallery();
-    expect(await screen.findByText("Can't load your drawings")).toBeTruthy();
-    expect(screen.getByText("ArtifyMe can't be reached. Check your connection, then try again.")).toBeTruthy();
+    expect(await screen.findByText("Can't reach ArtifyMe")).toBeTruthy();
+    expect(screen.getByText('Your drawings are safe. Check your connection.')).toBeTruthy();
 
     offline = false;
     artworks = [summary('a1')];
-    await fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByText('Artwork a1')).toBeTruthy();
+  });
+
+  it('keeps the drawings already loaded when the connection is cut, with a way to try again', async () => {
+    artworks = [summary('a1')];
+    await renderGallery();
+    await screen.findByText('Artwork a1');
+
+    offline = true;
+    await act(async () => {
+      screen.getByTestId('gallery').props.refreshControl.props.onRefresh();
+    });
+
+    const again = await screen.findByRole('button', { name: "Can't reach ArtifyMe. Try again" });
+    expect(screen.getByText('Artwork a1')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Search your drawings' })).toBeNull();
+
+    offline = false;
+    await fireEvent.press(again);
+    expect(await screen.findByRole('button', { name: 'Search your drawings' })).toBeTruthy();
+  });
+
+  it('starts the first drawing from an empty gallery', async () => {
+    await renderGallery();
+
+    expect(await screen.findByText('Your first drawing goes here')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Start drawing' }));
+    expect(router.push).toHaveBeenCalledWith('/studio');
   });
 
   it('offers what the long-press menu does to screen readers too', async () => {
@@ -317,10 +344,9 @@ describe('finding an artwork', () => {
     await fireEvent.changeText(screen.getByLabelText('Search your drawings'), 'boats');
     await act(async () => jest.advanceTimersByTime(300));
 
-    expect(await screen.findByText('No matches')).toBeTruthy();
-    expect(screen.getByText('None of your Pencil artworks match "boats".')).toBeTruthy();
+    expect(await screen.findByText('No drawing in Pencil matches “boats”')).toBeTruthy();
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Clear filters' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Clear search' }));
     await act(async () => jest.advanceTimersByTime(300));
 
     expect(await screen.findByText('Harbour')).toBeTruthy();
@@ -354,7 +380,7 @@ describe('the gallery for a guest', () => {
 
     await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
     expect(router.push).toHaveBeenCalledWith('/login');
-    await fireEvent.press(screen.getByRole('button', { name: 'Try without an account' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Try it first' }));
     expect(router.push).toHaveBeenCalledWith('/studio');
     expect(fetchMock).not.toHaveBeenCalled();
   });

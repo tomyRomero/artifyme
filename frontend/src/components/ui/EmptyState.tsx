@@ -1,5 +1,5 @@
 import { type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { useRoom } from '@/hooks/use-room';
 import { AppText } from './AppText';
 import { Button } from './Button';
@@ -17,18 +17,33 @@ interface EmptyStateProps {
   top?: number;
   // Between the picture and the words
   gap?: number;
+  // Between the words and the buttons
+  actionGap?: number;
+  // The largest words, and buttons as wide as the screen
+  large?: boolean;
   action?: Action;
   secondaryAction?: Action;
 }
 
-export function EmptyState({ title, body, picture, top, gap = 40, action, secondaryAction }: EmptyStateProps) {
+export function EmptyState({
+  title,
+  body,
+  picture,
+  top,
+  gap = 40,
+  actionGap = 40,
+  large = false,
+  action,
+  secondaryAction,
+}: EmptyStateProps) {
   const room = useRoom();
+  const button = large ? styles.wide : styles.narrow;
 
   return (
     <View style={[styles.container, top === undefined ? styles.centered : { paddingTop: top * room }]}>
       {picture}
       <View style={[styles.words, picture !== undefined && { marginTop: gap * room }]}>
-        <AppText variant="title1" accessibilityRole="header" style={styles.text}>
+        <AppText variant={large ? 'display' : 'title1'} accessibilityRole="header" style={styles.text}>
           {title}
         </AppText>
         {body && (
@@ -37,8 +52,20 @@ export function EmptyState({ title, body, picture, top, gap = 40, action, second
           </AppText>
         )}
       </View>
-      {action && <Button label={action.label} onPress={action.onPress} size="lg" style={styles.action} />}
-      {secondaryAction && <Button label={secondaryAction.label} onPress={secondaryAction.onPress} variant="link" />}
+      {action && (
+        <View style={[styles.actions, { marginTop: actionGap * room }]}>
+          <Button label={action.label} onPress={action.onPress} size="lg" style={button} />
+          {secondaryAction && (
+            <Button
+              label={secondaryAction.label}
+              onPress={secondaryAction.onPress}
+              variant="secondary"
+              size="lg"
+              style={button}
+            />
+          )}
+        </View>
+      )}
     </View>
   );
 }
@@ -59,10 +86,18 @@ const styles = StyleSheet.create({
   },
   text: {
     textAlign: 'center',
+    // Lines of about the same length, where the browser can do it
+    ...Platform.select({ web: { textWrap: 'balance' } as object }),
   },
-  action: {
+  actions: {
+    alignSelf: 'stretch',
+    gap: 12,
+  },
+  wide: {
+    alignSelf: 'stretch',
+  },
+  narrow: {
+    alignSelf: 'center',
     minWidth: 210,
-    marginTop: 30,
-    marginBottom: 8,
   },
 });

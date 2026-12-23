@@ -211,10 +211,10 @@ describe('an artwork that is not there', () => {
   it("says when it can't be reached, and tries again", async () => {
     offline = true;
     await renderArtwork();
-    expect(await screen.findByText("Can't load this drawing")).toBeTruthy();
+    expect(await screen.findByText("Can't reach ArtifyMe")).toBeTruthy();
 
     offline = false;
-    await fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByRole('header', { name: 'Couch' })).toBeTruthy();
   });

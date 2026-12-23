@@ -1,14 +1,12 @@
 import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { signOut } from '@/api/account';
-import { AppText, Button } from '@/components/ui';
+import { CrayonBox } from '@/components/canvas/CrayonBox';
+import { Button, EmptyState, Screen } from '@/components/ui';
 import { useBiometrics } from '@/lib/biometrics';
-import { spacing } from '@/theme/tokens';
-import { useTheme } from '@/theme/use-theme';
 
 // The prompt opens by itself; Unlock retries after a cancel, and Sign out is the way back to a password
 export function LockScreen({ onUnlock }: { onUnlock: () => void }) {
-  const { colors } = useTheme();
   const name = useBiometrics().data?.name ?? 'Face ID';
 
   useEffect(() => {
@@ -16,35 +14,32 @@ export function LockScreen({ onUnlock }: { onUnlock: () => void }) {
   }, [onUnlock]);
 
   return (
-    <View testID="lock-screen" style={[styles.screen, { backgroundColor: colors.wall }]}>
-      <AppText variant="title1" accessibilityRole="header" style={styles.centered}>
-        ArtifyMe is locked
-      </AppText>
-      <AppText color="inkMuted" style={styles.centered}>
-        Unlock with {name} or your passcode.
-      </AppText>
-      <View style={styles.actions}>
-        <Button size="lg" label="Unlock" onPress={onUnlock} />
-        <Button variant="text" label="Sign out" onPress={() => signOut()} />
-      </View>
+    <View testID="lock-screen" style={StyleSheet.absoluteFill}>
+      <Screen
+        wall="gallery"
+        scroll
+        footer={
+          <View style={styles.actions}>
+            <Button size="lg" icon={name === 'Face ID' ? 'face' : 'lock'} label="Unlock" onPress={onUnlock} />
+            <Button size="lg" variant="secondary" label="Sign out" onPress={() => signOut()} />
+          </View>
+        }
+      >
+        <EmptyState
+          large
+          picture={<CrayonBox />}
+          top={92}
+          gap={60}
+          title="ArtifyMe is locked"
+          body={`Unlock with ${name} or your passcode.`}
+        />
+      </Screen>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  screen: {
-    ...StyleSheet.absoluteFill,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: spacing.md,
-    padding: spacing.xl,
-  },
-  centered: {
-    textAlign: 'center',
-  },
   actions: {
-    alignSelf: 'stretch',
-    gap: spacing.sm,
-    marginTop: spacing.lg,
+    gap: 12,
   },
 });

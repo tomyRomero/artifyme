@@ -4,7 +4,7 @@ import type { ArtworkDetails, HowItWasMade } from '@/api/types';
 import { PainterNote } from '@/components/artwork/PainterNote';
 import { LoadError } from '@/components/shared/LoadError';
 import SignedImage from '@/components/shared/SignedImage';
-import { AppText, EmptyState, Screen, ScreenHeader, Sheet } from '@/components/ui';
+import { AppText, EmptyState, MarkSheet, Screen, ScreenHeader, Sheet } from '@/components/ui';
 import { useArtwork } from '@/hooks/use-artworks';
 import { useStyles } from '@/hooks/use-styles';
 import { duration } from '@/lib/time';
@@ -31,6 +31,7 @@ export default function MadeScreen() {
           <LoadError title="Can't load this drawing" error={query.error} onRetry={() => query.refetch()} />
         ) : query.isPending && query.fetchStatus === 'fetching' ? null : (
           <EmptyState
+            picture={<MarkSheet mark="question" tilt={-4} />}
             title="Nobody wrote it down"
             body="This one was made before ArtifyMe kept notes."
             action={{ label: 'Back', onPress: leave }}

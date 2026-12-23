@@ -11,15 +11,18 @@ import {
 import { router, useIsFocused } from 'expo-router';
 import { ApiError } from '@/api/client';
 import type { GalleryFilters } from '@/api/types';
+import { FirstSheet } from '@/components/artwork/FirstSheet';
 import { BlankPair, BusyPair, Pair } from '@/components/artwork/Pair';
+import { CrayonBox } from '@/components/canvas/CrayonBox';
 import { LoadError } from '@/components/shared/LoadError';
 import {
   AppText,
-  Banner,
+  Button,
   Chip,
   EmptyState,
   Entrance,
   IconButton,
+  MarkSheet,
   PaperStrip,
   Screen,
   SearchField,
@@ -31,7 +34,7 @@ import { useActiveGeneration } from '@/hooks/use-generation-flow';
 import { useStyles } from '@/hooks/use-styles';
 import { SAVED_MESSAGE } from '@/lib/images';
 import { useSession } from '@/lib/session';
-import { gutter } from '@/theme/tokens';
+import { gutter, minTouchTarget } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 
 const MAX_WIDTH = 1240;
@@ -44,25 +47,33 @@ const SEARCH_MAX_LENGTH = 100;
 
 export default function GalleryScreen() {
   const signedIn = useSession().status === 'signedIn';
+  return signedIn ? <Gallery /> : <Guest />;
+}
 
-  if (!signedIn) {
-    return (
-      <Screen wall="gallery" scroll edges={['top', 'bottom']}>
+function Guest() {
+  const bottom = useTabBarSpace();
+
+  return (
+    <Screen wall="gallery" scroll>
+      <View style={[styles.guest, { paddingBottom: bottom }]}>
         <EmptyState
-          title="Sign in to keep your art"
-          body="Your artworks are saved to your account, ready on any phone you sign in on."
+          large
+          picture={<CrayonBox open />}
+          top={54}
+          gap={34}
+          title={'Sign in to keep\nyour drawings'}
+          body={'They are saved to your account,\nready on any device.'}
           action={{ label: 'Sign in', onPress: () => router.push('/login') }}
-          secondaryAction={{ label: 'Try without an account', onPress: () => router.push('/studio') }}
+          secondaryAction={{ label: 'Try it first', onPress: () => router.push('/studio') }}
         />
-      </Screen>
-    );
-  }
-  return <Gallery />;
+      </View>
+    </Screen>
+  );
 }
 
 function Gallery() {
   const { colors } = useTheme('gallery');
-  const { width } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
   const bottom = useTabBarSpace();
   const [searching, setSearching] = useState(false);
   const [search, setSearch] = useState('');
@@ -102,6 +113,21 @@ function Gallery() {
     setSort('newest');
   };
 
+  const outdated = gallery.isError && gallery.artworks.length > 0;
+  const roomy = width >= 360 && fontScale <= 1.2;
+  const tryAgain = outdated && (
+    <Button
+      variant="paper"
+      mark="noConnection"
+      label={roomy ? 'Try again' : ''}
+      accessibilityLabel={
+        offline ? "Can't reach ArtifyMe. Try again" : "Your drawings couldn't be loaded again. Try again"
+      }
+      onPress={() => gallery.refetch()}
+      style={styles.tryAgain}
+    />
+  );
+
   const refresh = async () => {
     setRefreshing(true);
     try {
@@ -137,7 +163,8 @@ function Gallery() {
       <AppText variant="display" accessibilityRole="header" style={styles.title}>
         My drawings
       </AppText>
-      {searchable && (
+      {tryAgain}
+      {searchable && !outdated && (
         <IconButton
           icon="search"
           variant="glass"
@@ -148,20 +175,11 @@ function Gallery() {
     </View>
   );
 
-  const outdated = gallery.isError && gallery.artworks.length > 0;
   const busy = searching ? null : painting;
   // An empty header would still get a gap below it
-  const above = (outdated || busy) && (
+  const above = ((searching && outdated) || busy) && (
     <View style={styles.above}>
-      {outdated && (
-        <Banner
-          tone={offline ? 'offline' : 'error'}
-          message={
-            offline ? "Can't reach ArtifyMe. Showing the drawings already loaded." : "Couldn't refresh your drawings."
-          }
-          action={{ label: 'Retry', onPress: () => gallery.refetch() }}
-        />
-      )}
+      {searching && tryAgain}
       {busy && <BusyPair generation={busy} width={pairWidth} />}
     </View>
   );
@@ -173,19 +191,18 @@ function Gallery() {
       ))}
     </View>
   ) : gallery.isError ? (
-    <LoadError title="Can't load your drawings" error={gallery.error} onRetry={() => gallery.refetch()} />
+    <LoadError title="Can't load your drawings" error={gallery.error} onRetry={() => gallery.refetch()} top={72} />
   ) : filtered ? (
     <EmptyState
-      title="No matches"
-      body={noMatches(filters.search, styleName)}
-      action={{ label: 'Clear filters', onPress: closeSearch }}
+      picture={<MarkSheet mark="question" tilt={-4} width={104} />}
+      top={0}
+      gap={18}
+      actionGap={22}
+      title={noMatches(filters.search, styleName)}
+      action={{ label: filters.search ? 'Clear search' : 'All styles', onPress: closeSearch }}
     />
   ) : painting ? null : (
-    <EmptyState
-      title="No drawings yet"
-      body="Draw something and we'll turn it into art."
-      action={{ label: 'Start drawing', onPress: () => router.push('/studio') }}
-    />
+    <FirstSheet onStart={() => router.push('/studio')} />
   );
 
   return (
@@ -282,12 +299,9 @@ function Filters({ style, onStyle, oldestFirst, onOldestFirst }: FiltersProps) {
 
 function noMatches(search: string, styleName: string | null): string {
   if (search && styleName) {
-    return `None of your ${styleName} artworks match "${search}".`;
+    return `No drawing in ${styleName} matches “${search}”`;
   }
-  if (search) {
-    return `None of your artworks match "${search}".`;
-  }
-  return `None of your artworks are in ${styleName} yet.`;
+  return search ? `No drawing matches “${search}”` : `No drawing in ${styleName} yet`;
 }
 
 const NO_ARRIVALS: ReadonlySet<string> = new Set();
@@ -321,6 +335,9 @@ function useArrivals(artworks: { id: string }[], loaded: boolean, view: string):
 }
 
 const styles = StyleSheet.create({
+  guest: {
+    flexGrow: 1,
+  },
   list: {
     flex: 1,
   },
@@ -337,6 +354,7 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   bar: {
+    minHeight: minTouchTarget,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 10,
@@ -344,6 +362,11 @@ const styles = StyleSheet.create({
   },
   title: {
     flex: 1,
+  },
+  tryAgain: {
+    gap: 7,
+    paddingLeft: 12,
+    paddingRight: 16,
   },
   // Runs edge to edge, past the header's padding
   chips: {

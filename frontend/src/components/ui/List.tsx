@@ -1,5 +1,5 @@
 import { type ReactNode } from 'react';
-import { Pressable, StyleSheet, Switch, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, Switch, View } from 'react-native';
 import { paint } from '@/theme/colors';
 import { radii } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
@@ -143,6 +143,7 @@ export function SwitchRow({ icon, label, detail, value, onValueChange, disabled 
         onValueChange={onValueChange}
         disabled={disabled}
         trackColor={{ true: paint.green, false: colors.cardLine }}
+        thumbColor={Platform.OS === 'android' ? paint.paper : undefined}
         aria-hidden
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"

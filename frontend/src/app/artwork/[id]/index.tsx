@@ -10,6 +10,7 @@ import {
   Button,
   EmptyState,
   IconButton,
+  MarkSheet,
   Menu,
   MenuDivider,
   MenuItem,
@@ -117,6 +118,7 @@ export default function ArtworkScreen() {
         <LoadError title="Can't load this drawing" error={query.error} onRetry={() => query.refetch()} />
       ) : (
         <EmptyState
+          picture={<MarkSheet mark="question" tilt={-4} />}
           title="This drawing isn't here"
           body="It was deleted, or never existed."
           action={{ label: 'Back to My drawings', onPress: () => router.dismissTo('/') }}

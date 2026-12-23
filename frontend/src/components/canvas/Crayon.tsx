@@ -23,6 +23,20 @@ const WRAPPER_WAVE = 'M4 66q8.5-7 17 0t17 0v9q-8.5 7-17 0t-17 0z';
 // Room for the line around it, which would be cut at the edge of the drawing
 const BLEED = 5;
 
+// For a drawing with a crayon in it
+export function CrayonShapes({ color, height }: { color: string; height: number }) {
+  return (
+    <>
+      <Path d={TIP} fill={color} />
+      <Path d={TIP_SHADE} fill="#000000" fillOpacity={0.12} />
+      <Path d={`M4 36h34v${height - 36}H4z`} fill={color} />
+      <Path d={`M4 54h34v${height - 54}H4z`} fill="#FFFFFF" fillOpacity={0.2} />
+      <Path d={WRAPPER_WAVE} fill={paint.onPaper} />
+      <Path d={`M29 36h9v${height - 36}h-9z`} fill="#000000" fillOpacity={0.13} />
+    </>
+  );
+}
+
 export const Crayon = memo(function Crayon({ color, height, selected, edged, scale = 1 }: CrayonProps) {
   const { colors } = useTheme();
   const outline = `M16.5 3.5Q21 0 25.5 3.5L33 36H38V${height}H4V36H9z`;
@@ -39,12 +53,7 @@ export const Crayon = memo(function Crayon({ color, height, selected, edged, sca
         {selected && (
           <Path d={outline} fill={paint.paper} stroke={paint.paper} strokeWidth={9} strokeLinejoin="round" />
         )}
-        <Path d={TIP} fill={color} />
-        <Path d={TIP_SHADE} fill="#000000" fillOpacity={0.12} />
-        <Path d={`M4 36h34v${height - 36}H4z`} fill={color} />
-        <Path d={`M4 54h34v${height - 54}H4z`} fill="#FFFFFF" fillOpacity={0.2} />
-        <Path d={WRAPPER_WAVE} fill={paint.onPaper} />
-        <Path d={`M29 36h9v${height - 36}h-9z`} fill="#000000" fillOpacity={0.13} />
+        <CrayonShapes color={color} height={height} />
         {edged && !selected && (
           <Path d={outline} fill="none" stroke={colors.crayonEdge} strokeWidth={2} strokeLinejoin="round" />
         )}

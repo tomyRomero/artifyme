@@ -4,6 +4,7 @@ import { minTouchTarget, radii } from '@/theme/tokens';
 import { useTheme } from '@/theme/use-theme';
 import { AppText } from './AppText';
 import { Icon, type IconName } from './Icon';
+import { Mark, type MarkName } from './MarkSheet';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'paper' | 'yellow' | 'destructive' | 'text' | 'link';
 
@@ -15,6 +16,7 @@ interface ButtonProps {
   color?: ColorToken;
   size?: 'md' | 'lg';
   icon?: IconName;
+  mark?: MarkName;
   loading?: boolean;
   disabled?: boolean;
   accessibilityLabel?: string;
@@ -47,6 +49,7 @@ export function Button({
   color,
   size = 'md',
   icon,
+  mark,
   loading = false,
   disabled = false,
   accessibilityLabel,
@@ -82,6 +85,7 @@ export function Button({
       ) : (
         <>
           {icon && <Icon name={icon} color={face.text} />}
+          {mark && <Mark name={mark} size={26} />}
           <View style={[styles.words, variant === 'link' && [styles.underlined, { borderColor: face.text }]]}>
             <AppText
               variant={bare ? 'strong' : size === 'lg' ? 'button' : 'buttonSmall'}
