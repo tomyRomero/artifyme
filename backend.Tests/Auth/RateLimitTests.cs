@@ -86,19 +86,31 @@ public class RateLimitTests : IClassFixture<ApiFactory>
         Assert.Equal(HttpStatusCode.TooManyRequests, await GuessAsync(api, forwardedFor: "198.51.100.2"));
     }
 
-    private WebApplicationFactory<Program> LimitedToOneAttempt(string connectionFrom, (string? Setting, string? Value) proxy) =>
+    [Fact]
+    public async Task A_host_that_turns_forwarded_headers_on_does_not_let_a_caller_choose_an_address()
+    {
+        // What the host's ASPNETCORE_FORWARDEDHEADERS_ENABLED sets. Its proxy adds the last address.
+        using var api = LimitedToOneAttempt(connectionFrom: null, ("ForwardedHeaders_Enabled", "true"));
+
+        Assert.Equal(HttpStatusCode.Unauthorized, await GuessAsync(api, forwardedFor: "198.51.100.1, 203.0.113.9"));
+        Assert.Equal(HttpStatusCode.TooManyRequests, await GuessAsync(api, forwardedFor: "198.51.100.2, 203.0.113.9"));
+        Assert.Equal(HttpStatusCode.Unauthorized, await GuessAsync(api, forwardedFor: "198.51.100.1, 203.0.113.10"));
+    }
+
+    private WebApplicationFactory<Program> LimitedToOneAttempt(string? connectionFrom, (string? Setting, string? Value) proxy) =>
         ApiWith(connectionFrom, ("RateLimiting:AuthPermitLimit", "1"), proxy);
 
     private WebApplicationFactory<Program> BehindAProxy(int newAccountsPerDay) =>
         ApiWith("10.0.0.7", ("RateLimiting:NewAccountsPerDay", newAccountsPerDay.ToString()), ("ForwardedHeaders:KnownProxies:0", "10.0.0.7"));
 
-    private WebApplicationFactory<Program> ApiWith(string connectionFrom, params (string? Name, string? Value)[] settings) =>
+    private WebApplicationFactory<Program> ApiWith(string? connectionFrom, params (string? Name, string? Value)[] settings) =>
         _factory.WithWebHostBuilder(builder =>
         {
             foreach (var (name, value) in settings.Where(s => s.Name is not null))
                 builder.UseSetting(name!, value);
-            builder.ConfigureTestServices(services =>
-                services.AddSingleton<IStartupFilter>(new ConnectionsFrom(IPAddress.Parse(connectionFrom))));
+            if (connectionFrom is not null)
+                builder.ConfigureTestServices(services =>
+                    services.AddSingleton<IStartupFilter>(new ConnectionsFrom(IPAddress.Parse(connectionFrom))));
         });
 
     private static async Task<HttpStatusCode> GuessAsync(WebApplicationFactory<Program> api, string forwardedFor) =>

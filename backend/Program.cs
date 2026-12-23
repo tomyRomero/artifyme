@@ -50,20 +50,23 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy =>
 // can write: only the proxies named in the settings are believed.
 var knownProxies = builder.Configuration.GetSection("ForwardedHeaders:KnownProxies").Get<string[]>() ?? [];
 var knownNetworks = builder.Configuration.GetSection("ForwardedHeaders:KnownNetworks").Get<string[]>() ?? [];
-builder.Services.Configure<ForwardedHeadersOptions>(options =>
+var hasKnownProxies = knownProxies.Length + knownNetworks.Length > 0;
+if (hasKnownProxies)
 {
-    // The default trusts this machine
-    options.KnownProxies.Clear();
-    options.KnownIPNetworks.Clear();
-    foreach (var proxy in knownProxies)
-        options.KnownProxies.Add(IPAddress.Parse(proxy));
-    foreach (var network in knownNetworks)
-        options.KnownIPNetworks.Add(IPNetwork.Parse(network));
+    builder.Services.Configure<ForwardedHeadersOptions>(options =>
+    {
+        // The default trusts this machine
+        options.KnownProxies.Clear();
+        options.KnownIPNetworks.Clear();
+        foreach (var proxy in knownProxies)
+            options.KnownProxies.Add(IPAddress.Parse(proxy));
+        foreach (var network in knownNetworks)
+            options.KnownIPNetworks.Add(IPNetwork.Parse(network));
 
-    if (knownProxies.Length + knownNetworks.Length > 0)
         options.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
-    options.ForwardLimit = null;
-});
+        options.ForwardLimit = null;
+    });
+}
 
 builder.Services.AddControllers()
     .AddJsonOptions(options =>
@@ -100,7 +103,9 @@ else if (imageStorage.Store == ImageStore.Unavailable)
         string.Join(", ", imageStorage.MissingR2Settings));
 }
 
-app.UseForwardedHeaders();
+// ASPNETCORE_FORWARDEDHEADERS_ENABLED adds this by itself; twice, it would believe one address too many
+if (hasKnownProxies)
+    app.UseForwardedHeaders();
 app.UseExceptionHandler();
 // Gives an error without a body one the app can show
 app.UseStatusCodePages();
