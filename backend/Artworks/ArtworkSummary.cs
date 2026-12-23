@@ -15,5 +15,9 @@ public class ArtworkSummary
     [JsonIgnore]
     public string? ThumbnailImage { get; set; }
 
+    [JsonIgnore]
+    public string? SketchedImage { get; set; }
+
     public string? ImageUrl { get; set; }
+    public string? SketchImageUrl { get; set; }
 }

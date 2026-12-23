@@ -47,6 +47,7 @@ public class ArtworkRepository : IArtworkRepository
                 Description = a.Description,
                 AiImage = a.AiImage,
                 ThumbnailImage = a.ThumbnailImage,
+                SketchedImage = a.SketchedImage,
                 CreationDateTime = a.CreationDateTime
             })
             .ToListAsync();

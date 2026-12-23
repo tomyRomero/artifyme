@@ -26,6 +26,7 @@ public class ArtworkService
         foreach (var artwork in page)
         {
             artwork.ImageUrl = await LinkTo(artwork.ThumbnailImage ?? artwork.AiImage);
+            artwork.SketchImageUrl = await LinkTo(artwork.SketchedImage);
         }
 
         return new ArtworkPage { Items = page, HasMore = artworks.Count > query.PageSize };
