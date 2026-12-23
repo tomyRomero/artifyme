@@ -1,5 +1,6 @@
 using ArtifyMe.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace ArtifyMe.Auth;
 
@@ -104,7 +105,7 @@ public class SessionRepository : ISessionRepository
             await _context.SaveChangesAsync();
             return true;
         }
-        catch (DbUpdateException e)
+        catch (Exception e) when (e is DbUpdateException or RetryLimitExceededException)
         {
             _context.ChangeTracker.Clear();
             if (newToken is not null && await _context.RefreshTokens.AnyAsync(t => t.TokenHash == newToken.TokenHash))

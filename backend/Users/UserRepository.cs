@@ -1,5 +1,6 @@
 using ArtifyMe.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Storage;
 
 namespace ArtifyMe.Users;
 
@@ -32,7 +33,7 @@ public class UserRepository
             await _context.SaveChangesAsync();
             return true;
         }
-        catch (DbUpdateException)
+        catch (Exception e) when (e is DbUpdateException or RetryLimitExceededException)
         {
             _context.ChangeTracker.Clear();
             if (await GetUserByEmailAsync(user.Email!) is not { } registered)

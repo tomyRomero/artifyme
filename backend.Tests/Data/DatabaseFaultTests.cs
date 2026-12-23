@@ -31,27 +31,34 @@ public class DatabaseFaultTests : IClassFixture<ApiFactory>
         Assert.True(database.CreateExecutionStrategy().RetriesOnFailure);
     }
 
-    [Fact]
-    public async Task A_registration_that_was_saved_while_the_answer_got_lost_counts_as_saved()
+    // The answer is lost once, or every later try fails too
+    [Theory]
+    [InlineData(1)]
+    [InlineData(RetryAfterTransientFaults.Attempts)]
+    public async Task A_registration_that_was_saved_while_the_answer_got_lost_counts_as_saved(int faults)
     {
-        using var api = _factory.With(new CommandFault("INSERT INTO \"Users\"", new TransientFault(), onceItHasRun: true));
+        var email = $"fault.register.{faults}@example.com";
+        using var api = _factory.With(new CommandFault("INSERT INTO \"Users\"", new TransientFault(), onceItHasRun: true, times: faults));
 
-        var response = await api.CreateClient().RegisterAsync("fault.register@example.com");
+        var response = await api.CreateClient().RegisterAsync(email);
 
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         var client = _factory.CreateClient();
-        var tokens = await (await client.SignInAsync("fault.register@example.com")).ReadJsonAsync();
+        var tokens = await (await client.SignInAsync(email)).ReadJsonAsync();
         client.DefaultRequestHeaders.Authorization = new("Bearer", tokens.GetProperty("accessToken").GetString());
         var me = await (await client.GetAsync("/api/v1/users/me")).ReadJsonAsync();
         Assert.Equal(me.GetProperty("userId").GetInt32(), (await response.ReadJsonAsync()).GetProperty("userId").GetInt32());
     }
 
-    [Fact]
-    public async Task A_refresh_that_was_saved_while_the_answer_got_lost_counts_as_saved()
+    [Theory]
+    [InlineData(1)]
+    [InlineData(RetryAfterTransientFaults.Attempts)]
+    public async Task A_refresh_that_was_saved_while_the_answer_got_lost_counts_as_saved(int faults)
     {
-        await _factory.CreateClient().RegisterAsync("fault.refresh@example.com");
-        var tokens = await (await _factory.CreateClient().SignInAsync("fault.refresh@example.com")).ReadJsonAsync();
-        using var api = _factory.With(new LostCommitAnswer());
+        var email = $"fault.refresh.{faults}@example.com";
+        await _factory.CreateClient().RegisterAsync(email);
+        var tokens = await (await _factory.CreateClient().SignInAsync(email)).ReadJsonAsync();
+        using var api = _factory.With(new LostCommitAnswer(downFor: faults - 1));
 
         var refreshed = await api.CreateClient().RefreshAsync(tokens.GetProperty("refreshToken").GetString()!);
 

@@ -25,7 +25,8 @@ public sealed class BeforeSaving<T>(Func<DbContext, Task> action) : SaveChangesI
     }
 }
 
-// Fails the first commands that contain the given SQL, either before they run or once they have
+// Fails the first commands that contain the given SQL, either before they run, or the first one once
+// it has and the rest before
 public sealed class CommandFault(string sql, Exception error, bool onceItHasRun = false, int times = 1) : DbCommandInterceptor
 {
     private int _failures;
@@ -33,7 +34,7 @@ public sealed class CommandFault(string sql, Exception error, bool onceItHasRun 
     public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(DbCommand command, CommandEventData eventData,
         InterceptionResult<DbDataReader> result, CancellationToken cancellationToken = default)
     {
-        if (!onceItHasRun)
+        if (!onceItHasRun || _failures > 0)
             Fail(command);
         return ValueTask.FromResult(result);
     }
@@ -52,7 +53,7 @@ public sealed class CommandFault(string sql, Exception error, bool onceItHasRun 
     public override ValueTask<InterceptionResult<int>> NonQueryExecutingAsync(DbCommand command, CommandEventData eventData,
         InterceptionResult<int> result, CancellationToken cancellationToken = default)
     {
-        if (!onceItHasRun)
+        if (!onceItHasRun || _failures > 0)
             Fail(command);
         return ValueTask.FromResult(result);
     }
@@ -74,10 +75,23 @@ public sealed class CommandFault(string sql, Exception error, bool onceItHasRun 
     }
 }
 
-// The first commit goes through, but the connection breaks before the answer arrives
-public sealed class LostCommitAnswer : DbTransactionInterceptor
+// The first commit goes through, but the connection breaks before the answer arrives, and no other
+// transaction starts for as many tries as given
+public sealed class LostCommitAnswer(int downFor = 0) : DbTransactionInterceptor
 {
     private bool _lost;
+    private int _refused;
+
+    public override ValueTask<InterceptionResult<DbTransaction>> TransactionStartingAsync(DbConnection connection,
+        TransactionStartingEventData eventData, InterceptionResult<DbTransaction> result, CancellationToken cancellationToken = default)
+    {
+        if (_lost && _refused < downFor)
+        {
+            _refused++;
+            throw new TransientFault();
+        }
+        return ValueTask.FromResult(result);
+    }
 
     public override Task TransactionCommittedAsync(DbTransaction transaction, TransactionEndEventData eventData,
         CancellationToken cancellationToken = default)
