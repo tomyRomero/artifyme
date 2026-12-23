@@ -17,7 +17,7 @@ import {
 import { useProfile } from '@/hooks/use-profile';
 import { useSignOut } from '@/hooks/use-sign-out';
 import { promptBiometrics, useBiometrics } from '@/lib/biometrics';
-import { appVersion, inExpoGo, onWeb } from '@/lib/device';
+import { appVersion, hasHaptics, inExpoGo, onWeb } from '@/lib/device';
 import { useNotificationSupport, useTurnOffNotifications, useTurnOnNotifications } from '@/lib/notifications';
 import { usePreferences, type Appearance } from '@/lib/preferences';
 import { useSession } from '@/lib/session';
@@ -57,7 +57,7 @@ export default function ProfileScreen() {
                 onChange={preferences.setAppearance}
               />
             </View>
-            {!onWeb() && (
+            {hasHaptics() && (
               <>
                 <ListDivider />
                 <SwitchRow

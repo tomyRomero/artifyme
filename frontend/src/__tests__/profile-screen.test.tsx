@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import React from 'react';
 import { QueryClientProvider } from '@tanstack/react-query';
-import { Alert } from 'react-native';
+import { Alert, Platform, type PlatformIOSStatic } from 'react-native';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
 import * as LocalAuthentication from 'expo-local-authentication';
@@ -247,6 +247,14 @@ describe('the profile, for everyone', () => {
     expect(router.push).toHaveBeenCalledWith('/signup');
     expect(screen.queryByRole('button', { name: 'Devices' })).toBeNull();
     expect(screen.queryByRole('switch', { name: 'Lock with Face ID' })).toBeNull();
+  });
+
+  it('has nothing to turn off on an iPad, which has no haptics', async () => {
+    jest.spyOn(Platform as PlatformIOSStatic, 'isPad', 'get').mockReturnValue(true);
+    await renderProfile();
+
+    expect(screen.getByRole('button', { name: 'Dark' })).toBeTruthy();
+    expect(screen.queryByRole('switch', { name: 'Haptics' })).toBeNull();
   });
 
   it('chooses the look, and turns haptics off', async () => {
