@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useEffectEvent, useState, type ReactNode } from 'react';
-import { useNavigation } from 'expo-router';
+import { router, useNavigation, usePathname } from 'expo-router';
 import { isInProgress } from '@/api/generations';
 import type { ArtworkDetails, GenerationRequest } from '@/api/types';
 import { useArtwork } from '@/hooks/use-artworks';
@@ -15,6 +15,9 @@ export interface Words {
 
 const NO_WORDS: Words = { description: '', title: '', style: null };
 
+type StudioScreen = 'describe' | 'generation';
+type StudioAddress = `/studio/${StudioScreen}` | `/studio/${StudioScreen}?artwork=${string}`;
+
 export interface Studio {
   artwork: ArtworkDetails | null;
   status: 'ready' | 'loading' | 'missing';
@@ -26,6 +29,7 @@ export interface Studio {
   sent: GenerationRequest | null;
   painting: boolean;
   resumed: boolean;
+  address: (screen: StudioScreen) => StudioAddress;
   generate: (sketch: string) => void;
   sendAgain: () => void;
 }
@@ -96,6 +100,9 @@ export function StudioProvider({ artworkId, children }: StudioProviderProps) {
     sent,
     painting,
     resumed: sent === null && painting,
+    // With the artwork, for when a browser reloads the screen
+    address: (screen) =>
+      artworkId ? `/studio/${screen}?artwork=${encodeURIComponent(artworkId)}` : `/studio/${screen}`,
     generate: (sketch) =>
       send({
         sketch,
@@ -126,14 +133,14 @@ export function useStudio(): Studio {
 
 // Opens the painting found running from an earlier visit, and any painting once it ends
 export function useOpenPainting(): void {
-  const navigation = useNavigation<{ navigate: (screen: 'generation') => void }>();
-  const { flow, resumed, startError } = useStudio();
+  const navigation = useNavigation<{ navigate: (screen: 'generation', params?: { artwork: string }) => void }>();
+  const { artwork, flow, resumed, startError } = useStudio();
   const status = flow.generation?.status;
   const ended = status === 'succeeded' || status === 'failed' || Boolean(startError);
   const reason = ended ? 'ended' : resumed ? 'resumed' : null;
 
   // Not router.push: with the colors open on top, that opens a second studio
-  const open = useEffectEvent(() => navigation.navigate('generation'));
+  const open = useEffectEvent(() => navigation.navigate('generation', artwork ? { artwork: artwork.id } : undefined));
   useEffect(() => {
     if (reason) {
       // The navigator drops what a screen opens while it is still mounting
@@ -141,6 +148,26 @@ export function useOpenPainting(): void {
       return () => clearTimeout(timer);
     }
   }, [reason]);
+}
+
+// A reload or a link can open a screen that has nothing to show
+export function useStartAtCanvas(): void {
+  const pathname = usePathname();
+  const { artwork, status, drawing, flow, sent } = useStudio();
+  const settled = status === 'ready' && drawing.loaded && !flow.isChecking;
+
+  const startAtCanvas = useEffectEvent(() => {
+    const nothingPainted = pathname === '/studio/generation' && sent === null && flow.generation === null;
+    const nothingDrawn = pathname === '/studio/describe' && artwork === null && drawing.paths.length === 0;
+    if (nothingPainted || nothingDrawn) {
+      router.dismissTo(artwork ? { pathname: '/studio', params: { artwork: artwork.id } } : '/studio');
+    }
+  });
+  useEffect(() => {
+    if (settled) {
+      startAtCanvas();
+    }
+  }, [settled]);
 }
 
 export function useCloseStudio(): () => void {

@@ -81,7 +81,7 @@ export default function CanvasScreen() {
         {/* Capped so it fits beside the icons */}
         <Button
           label="Next"
-          onPress={() => router.push('/studio/describe')}
+          onPress={() => router.push(studio.address('describe'))}
           disabled={drawing.paths.length === 0}
           maxFontSizeMultiplier={2}
         />

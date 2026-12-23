@@ -20,6 +20,8 @@ export const generationKeys = {
 
 export interface GenerationFlow {
   generation: Generation | null;
+  // Until it's known whether a painting is already running
+  isChecking: boolean;
   pollFailed: boolean;
   start: (request: GenerationRequest, callbacks?: { onError?: (error: unknown) => void }) => void;
   isStarting: boolean;
@@ -30,13 +32,15 @@ export interface GenerationFlow {
 
 export function useGenerationFlow(artworkId?: string): GenerationFlow {
   const queryClient = useQueryClient();
-  const signedIn = useSession().status === 'signedIn';
+  const { status } = useSession();
+  const signedIn = status === 'signedIn';
   const [id, setId] = useState<string | null>(null);
 
   const active = useQuery({
     queryKey: generationKeys.active,
     queryFn: ({ signal }) => getActiveGeneration(signal),
     enabled: signedIn && id === null,
+    ...EVEN_OFFLINE,
   });
 
   // Only pick up this screen's own generation; a new drawing has no artworkId yet
@@ -84,6 +88,7 @@ export function useGenerationFlow(artworkId?: string): GenerationFlow {
 
   return {
     generation,
+    isChecking: status === 'loading' || (signedIn && id === null && active.isPending),
     pollFailed: followed.isError,
     start: (request, callbacks) => starting.mutate(request, { onError: (error) => callbacks?.onError?.(error) }),
     isStarting: starting.isPending,

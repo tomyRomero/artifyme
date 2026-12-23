@@ -480,7 +480,7 @@ describe('leaving the canvas', () => {
 
     await renderCanvas();
 
-    await waitFor(() => expect(navigate).toHaveBeenCalledWith('generation'));
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith('generation', undefined));
   });
 
   it("opens a sketch that couldn't be sent while more is drawn", async () => {
@@ -491,7 +491,7 @@ describe('leaving the canvas', () => {
 
     await act(async () => studio().generate('data:image/png;base64,AAAA'));
 
-    await waitFor(() => expect(navigate).toHaveBeenCalledWith('generation'));
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith('generation', undefined));
   });
 
   it.each([
@@ -507,7 +507,7 @@ describe('leaving the canvas', () => {
     api.active = ended;
 
     await waitFor(() => expect(navigate).toHaveBeenCalledTimes(2), { timeout: 3000 });
-    expect(navigate).toHaveBeenLastCalledWith('generation');
+    expect(navigate).toHaveBeenLastCalledWith('generation', undefined);
     expect(drawn()).toHaveLength(1);
   });
 });

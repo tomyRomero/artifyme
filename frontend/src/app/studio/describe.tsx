@@ -62,7 +62,7 @@ export default function DescribeScreen() {
 
     if (!wordsOnly && studio.painting) {
       // Paintings are made one at a time
-      router.navigate('/studio/generation');
+      router.navigate(studio.address('generation'));
       return;
     }
 
@@ -85,7 +85,7 @@ export default function DescribeScreen() {
 
     try {
       studio.generate(await sketch.current!.capture());
-      router.push('/studio/generation');
+      router.push(studio.address('generation'));
     } catch {
       setFailure("Couldn't read your sketch. Try again.");
     } finally {

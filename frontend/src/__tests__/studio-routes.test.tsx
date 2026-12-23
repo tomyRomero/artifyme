@@ -4,8 +4,8 @@ import { Text } from 'react-native';
 import { router, Stack } from 'expo-router';
 import { renderRouter, screen } from 'expo-router/testing-library';
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
-import { act, waitFor } from '@testing-library/react-native';
-import StudioLayout from '@/app/studio/_layout';
+import { act, fireEvent, waitFor } from '@testing-library/react-native';
+import StudioLayout, { unstable_settings } from '@/app/studio/_layout';
 import CanvasScreen from '@/app/studio';
 import DescribeScreen from '@/app/studio/describe';
 import GenerationScreen from '@/app/studio/generation';
@@ -14,10 +14,14 @@ import { BrushProvider } from '@/lib/brush';
 import { DrawingProvider } from '@/lib/drawing';
 import { PreferencesProvider } from '@/lib/preferences';
 import { session } from '@/lib/session';
-import { fakeTokens, testQueryClient } from '@/test-utils';
-import { couch, fakeStudioApi, generation } from '@/test-utils/studio';
+import { fakeTokens, store, testQueryClient } from '@/test-utils';
+import { couch, fakeStudioApi, generation, line } from '@/test-utils/studio';
 
 // The studio's screens with the real router
+
+jest.mock('react-native-view-shot', () => ({
+  captureRef: jest.fn(async () => 'data:image/png;base64,AAAA'),
+}));
 
 let api: ReturnType<typeof fakeStudioApi>;
 let queryClient: QueryClient;
@@ -57,7 +61,7 @@ async function open(initialUrl: string) {
       _layout: Root,
       index: () => <Text>Gallery</Text>,
       palette: () => <Text>Color</Text>,
-      'studio/_layout': StudioLayout,
+      'studio/_layout': { default: StudioLayout, unstable_settings },
       'studio/index': CanvasScreen,
       'studio/describe': DescribeScreen,
       'studio/generation': GenerationScreen,
@@ -66,6 +70,20 @@ async function open(initialUrl: string) {
   );
   await app;
   return { path: () => app.getPathnameWithParams() };
+}
+
+// Keeps the app waiting to hear whether a painting is running, until the answer is let go
+function holdActive() {
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  const respond = api.fetch.getMockImplementation()!;
+  api.fetch.mockImplementation(async (url, init) => {
+    if (url.endsWith('/active')) {
+      await held;
+    }
+    return respond(url, init);
+  });
+  return () => answer();
 }
 
 describe('a painting still running from before', () => {
@@ -86,19 +104,11 @@ describe('a painting still running from before', () => {
     const { path } = await open('/studio?artwork=a1');
 
     expect(await screen.findByText('Painting… 5 of 25')).toBeTruthy();
-    expect(path()).toBe('/studio/generation');
+    expect(path()).toBe('/studio/generation?artwork=a1');
   });
 
   it('opens in the studio beneath the colors, not in a second studio', async () => {
-    let answer = () => {};
-    const held = new Promise<void>((resolve) => (answer = resolve));
-    const respond = api.fetch.getMockImplementation()!;
-    api.fetch.mockImplementation(async (url, init) => {
-      if (url.endsWith('/active')) {
-        await held;
-      }
-      return respond(url, init);
-    });
+    const answer = holdActive();
     const { path } = await open('/studio');
     await act(async () => router.push('/palette'));
 
@@ -110,5 +120,65 @@ describe('a painting still running from before', () => {
     expect(path()).toBe('/studio/generation');
     await act(async () => router.back());
     expect(path()).toBe('/studio');
+  });
+});
+
+describe('the studio reloaded in a browser', () => {
+  it.each(['/studio/generation', '/studio/describe'])(
+    'goes from %s to the canvas when nothing was drawn',
+    async (url) => {
+      const { path } = await open(url);
+
+      await waitFor(() => expect(path()).toBe('/studio'));
+      expect(screen.getByTestId('artboard-space')).toBeTruthy();
+    },
+  );
+
+  it('stays with a painting that is still running, over the canvas', async () => {
+    api.active = generation({ status: 'running', step: 5 });
+    const { path } = await open('/studio/generation');
+
+    expect(await screen.findByText('Painting… 5 of 25')).toBeTruthy();
+    expect(path()).toBe('/studio/generation');
+    await act(async () => router.back());
+    expect(path()).toBe('/studio');
+  });
+
+  it('stays with the words when there is a draft', async () => {
+    store('drawing-draft', [line('#FF0000')]);
+    const { path } = await open('/studio/describe');
+
+    expect(await screen.findByRole('button', { name: 'Generate' })).toBeTruthy();
+    await act(async () => jest.advanceTimersByTime(1000));
+    expect(path()).toBe('/studio/describe');
+  });
+
+  it('stays with a sketch sent before it is known that nothing else is running', async () => {
+    store('drawing-draft', [line('#FF0000')]);
+    const answer = holdActive();
+    api.refuseStart = new TypeError('Network request failed');
+    const { path } = await open('/studio/describe');
+    await fireEvent.changeText(await screen.findByLabelText('Description'), 'a comfy couch');
+    await fireEvent.press(screen.getByRole('button', { name: 'Generate' }));
+    expect(await screen.findByText("Can't reach ArtifyMe")).toBeTruthy();
+
+    await act(async () => answer());
+    await act(async () => jest.advanceTimersByTime(1000));
+
+    expect(path()).toBe('/studio/generation');
+  });
+
+  it('comes back to the artwork being edited', async () => {
+    api.artwork = couch;
+    const { path } = await open('/studio?artwork=a1');
+    await fireEvent.press(await screen.findByRole('button', { name: 'Next' }));
+    const address = path();
+    expect(address).toBe('/studio/describe?artwork=a1');
+
+    await screen.unmount();
+    await open(address);
+
+    expect(await screen.findByDisplayValue('a comfy couch')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Save changes' })).toBeTruthy();
   });
 });

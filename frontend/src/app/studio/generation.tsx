@@ -182,7 +182,7 @@ function ProblemCard({ problem }: { problem: Problem }) {
     label: 'Change the description',
     onPress: () => {
       studio.flow.reset();
-      router.dismissTo('/studio/describe');
+      router.dismissTo(studio.address('describe'));
     },
   };
 

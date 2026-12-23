@@ -2,8 +2,13 @@ import { useState } from 'react';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { router, Stack, useGlobalSearchParams } from 'expo-router';
 import { EmptyState, Screen } from '@/components/ui';
-import { StudioProvider, useStudio } from '@/lib/studio';
+import { StudioProvider, useStartAtCanvas, useStudio } from '@/lib/studio';
 import { useTheme } from '@/theme/use-theme';
+
+// Puts the canvas beneath a screen reloaded in a browser
+export const unstable_settings = {
+  initialRouteName: 'index',
+};
 
 export default function StudioLayout() {
   const { artwork } = useGlobalSearchParams<{ artwork?: string }>();
@@ -20,6 +25,7 @@ export default function StudioLayout() {
 function StudioScreens() {
   const { status } = useStudio();
   const { colors } = useTheme();
+  useStartAtCanvas();
 
   if (status === 'loading') {
     return (

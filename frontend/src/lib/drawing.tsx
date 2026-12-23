@@ -134,29 +134,33 @@ function sameStrokes(a: Stroke[], b: Stroke[]): boolean {
   return a.length === b.length && a.every((stroke, index) => stroke === b[index]);
 }
 
-const DrawingContext = createContext<{ drawings: Record<string, Entry>; dispatch: Dispatch<Action> } | undefined>(
-  undefined,
-);
+interface Drawings {
+  drawings: Record<string, Entry>;
+  loaded: boolean;
+  dispatch: Dispatch<Action>;
+}
+
+const DrawingContext = createContext<Drawings | undefined>(undefined);
 
 // Only the new drawing is kept as a draft; an edit still has the artwork's drawing
 const DRAFT = 'drawing-draft';
 
 export function DrawingProvider({ children }: { children: ReactNode }) {
   const [drawings, dispatch] = useReducer(drawingsReducer, {});
-  const value = useMemo(() => ({ drawings, dispatch }), [drawings]);
+  const [loaded, setLoaded] = useState(false);
+  const value = useMemo(() => ({ drawings, loaded, dispatch }), [drawings, loaded]);
 
-  const [draftRead, setDraftRead] = useState(false);
   useEffect(() => {
     readStored(DRAFT).then((draft) => {
       if (isStrokes(draft) && draft.length > 0) {
         dispatch({ type: 'restore', id: NEW_DRAWING, paths: draft });
       }
-      setDraftRead(true);
+      setLoaded(true);
     });
   }, []);
 
   const newPaths = drawings[NEW_DRAWING]?.paths ?? NO_STROKES;
-  useStoredLater(DRAFT, newPaths.length > 0 ? newPaths : null, draftRead);
+  useStoredLater(DRAFT, newPaths.length > 0 ? newPaths : null, loaded);
 
   // Signing out clears the drawings. A session that ended by itself keeps them for signing back in.
   const current = useSession();
@@ -178,6 +182,8 @@ export function DrawingProvider({ children }: { children: ReactNode }) {
 
 export interface Drawing {
   paths: Stroke[];
+  // Once the draft has been read
+  loaded: boolean;
   changed: boolean;
   changedSinceSent: boolean;
   canUndo: boolean;
@@ -197,7 +203,7 @@ export function useDrawing(id: string = NEW_DRAWING): Drawing {
   if (!context) {
     throw new Error('useDrawing must be used within a DrawingProvider');
   }
-  const { drawings, dispatch } = context;
+  const { drawings, loaded, dispatch } = context;
 
   const actions = useMemo(
     () => ({
@@ -216,6 +222,7 @@ export function useDrawing(id: string = NEW_DRAWING): Drawing {
   const entry = drawings[id] ?? BLANK;
   return {
     paths: entry.paths,
+    loaded,
     changed: !sameStrokes(entry.paths, entry.original),
     changedSinceSent: !sameStrokes(entry.paths, entry.sent ?? entry.original),
     canUndo: entry.done.length > 0,
