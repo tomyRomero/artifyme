@@ -183,10 +183,15 @@ function AppStack() {
     <Stack screenOptions={{ headerShown: false, ...wall('me') }}>
       <Stack.Screen name="(tabs)" options={wall('gallery')} />
       <Stack.Screen name="about" />
-      {/* A stray swipe would lose the sketch */}
       <Stack.Screen
         name="studio"
-        options={{ presentation: 'fullScreenModal', gestureEnabled: false, ...wall('draw') }}
+        options={{
+          // Under a full screen modal, iOS adds the opened artwork only after the painting has slid away
+          presentation: Platform.OS === 'ios' ? 'transparentModal' : 'fullScreenModal',
+          // A stray swipe would lose the sketch
+          gestureEnabled: false,
+          ...wall('draw'),
+        }}
       />
       <Stack.Screen
         name="welcome"
