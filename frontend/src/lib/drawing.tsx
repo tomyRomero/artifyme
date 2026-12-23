@@ -93,6 +93,10 @@ function drawingsReducer(drawings: Record<string, Entry>, action: Action): Recor
   if (action.type === 'reset') {
     return {};
   }
+  // Too late, once an artwork's last studio has closed
+  if (action.type !== 'start' && action.id !== NEW_DRAWING && !(action.id in drawings)) {
+    return drawings;
+  }
   const entry = drawings[action.id] ?? BLANK;
   const update = (changes: Partial<Entry>) => ({ ...drawings, [action.id]: { ...entry, ...changes } });
   const remove = () => {

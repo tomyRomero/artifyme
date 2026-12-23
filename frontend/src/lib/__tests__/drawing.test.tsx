@@ -141,6 +141,21 @@ describe('useDrawing', () => {
     expect(result.current.edit.paths).toEqual([]);
     expect(result.current.edit.changed).toBe(false);
   });
+
+  it('opens an artwork with its own lines when a stroke or words came after its studio closed', async () => {
+    const { result } = await renderDrawings();
+    await act(async () => {
+      result.current.edit.start([stroke('#000000')], WORDS);
+      result.current.edit.leave();
+      result.current.edit.draw(stroke('#FF0000'));
+      result.current.edit.describe({ ...WORDS, title: 'Late' });
+    });
+
+    await act(async () => result.current.edit.start([stroke('#000000')], WORDS));
+
+    expect(result.current.edit.paths).toEqual([stroke('#000000')]);
+    expect(result.current.edit.words).toEqual(WORDS);
+  });
 });
 
 describe('a drawing that is being painted', () => {
