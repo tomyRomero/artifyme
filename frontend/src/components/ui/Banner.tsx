@@ -39,7 +39,7 @@ export function Banner({ tone, message, action, dismiss }: BannerProps) {
       </View>
       {(action || dismiss) && (
         <View style={styles.buttons}>
-          {action && <Button label={action.label} onPress={action.onPress} variant="secondary" />}
+          {action && <Button label={action.label} onPress={action.onPress} variant="card" />}
           {dismiss && (
             <IconButton
               icon="close"

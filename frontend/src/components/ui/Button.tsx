@@ -6,7 +6,7 @@ import { AppText } from './AppText';
 import { Icon, type IconName } from './Icon';
 import { Mark, type MarkName } from './MarkSheet';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'paper' | 'yellow' | 'destructive' | 'text' | 'link';
+export type ButtonVariant = 'primary' | 'secondary' | 'card' | 'paper' | 'yellow' | 'destructive' | 'text' | 'link';
 
 interface ButtonProps {
   label: string;
@@ -30,6 +30,8 @@ function faceOf(variant: ButtonVariant, colors: Palette): { fill: string; text: 
       return { fill: colors.button, text: colors.onButton };
     case 'secondary':
       return { fill: colors.buttonQuiet, text: colors.ink };
+    case 'card':
+      return { fill: colors.cardLine, text: colors.onCard };
     case 'paper':
       return { fill: paint.paper, text: paint.onPaper };
     case 'yellow':
