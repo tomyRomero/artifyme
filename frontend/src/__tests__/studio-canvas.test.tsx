@@ -482,6 +482,18 @@ describe('leaving the canvas', () => {
 
     await waitFor(() => expect(router.push).toHaveBeenCalledWith('/studio/generation'));
   });
+
+  it("opens a sketch that couldn't be sent while more is drawn", async () => {
+    await session.save(fakeTokens());
+    await renderCanvas();
+    await drag([5, 5], [50, 5]);
+    api.refuseStart = new TypeError('Network request failed');
+
+    await act(async () => studio().generate('data:image/png;base64,AAAA'));
+
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith('generation'));
+  });
+
   it.each([
     ['is painted', generation({ status: 'succeeded', artworkId: 'a1' })],
     ['fails', generation({ status: 'failed', error: 'interrupted' })],

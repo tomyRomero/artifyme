@@ -34,7 +34,7 @@ export default function CanvasScreen() {
   // Open what became of it while drawing. Not router.push: with the colors open on top, that opens a second studio.
   const navigation = useNavigation<{ navigate: (screen: 'generation') => void }>();
   const status = studio.flow.generation?.status;
-  const ended = status === 'succeeded' || status === 'failed';
+  const ended = status === 'succeeded' || status === 'failed' || Boolean(studio.startError);
   useEffect(() => {
     if (ended) {
       navigation.navigate('generation');
