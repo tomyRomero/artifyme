@@ -215,7 +215,9 @@ function Who({ profile, style }: { profile: UserProfile; style: StyleProp<ViewSt
       </View>
       <View style={styles.words}>
         <AppText variant="title2">{name}</AppText>
-        <AppText color="inkMuted">{profile.email}</AppText>
+        <AppText color="inkMuted" maxFontSizeMultiplier={2}>
+          {profile.email}
+        </AppText>
       </View>
     </View>
   );
