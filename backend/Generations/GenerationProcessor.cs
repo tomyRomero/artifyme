@@ -2,6 +2,7 @@ using ArtifyMe.Artworks;
 using ArtifyMe.Images;
 using ArtifyMe.Inference;
 using ArtifyMe.Notifications;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 
 namespace ArtifyMe.Generations;
@@ -264,9 +265,19 @@ public class GenerationProcessor
         generation.TotalSteps = job.TotalSteps;
         generation.Finish(GenerationStatus.Succeeded, null, now);
 
-        if (!await _generations.TrySaveAsync(generation, created))
+        var saved = false;
+        try
         {
-            // Cancelled, or finished by another worker, during the upload
+            saved = await _generations.TrySaveAsync(generation, created);
+        }
+        catch (DbUpdateException e)
+        {
+            // The job is still there, so the next check tries again
+            _logger.LogError(e, "Couldn't save the artwork of generation {GenerationId}", generation.Id);
+        }
+        // Also not saved when it was cancelled, or finished by another worker, during the upload
+        if (!saved)
+        {
             await _imageStorage.DeleteQuietlyAsync(uploaded, _logger);
             return;
         }

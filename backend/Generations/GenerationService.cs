@@ -1,6 +1,7 @@
 using ArtifyMe.Artworks;
 using ArtifyMe.Images;
 using ArtifyMe.Inference;
+using Microsoft.EntityFrameworkCore;
 
 namespace ArtifyMe.Generations;
 
@@ -60,10 +61,15 @@ public class GenerationService : IGenerationService
             UpdatedAt = now,
         };
 
-        if (!await _generations.TryInsertAsync(generation))
+        try
+        {
+            if (!await _generations.TryInsertAsync(generation))
+                throw new GenerationInProgressException((await _generations.FindActiveAsync(ownerId))?.Id);
+        }
+        catch (Exception e) when (e is GenerationInProgressException or DbUpdateException)
         {
             await _imageStorage.DeleteQuietlyAsync([generation.SketchImage], _logger);
-            throw new GenerationInProgressException((await _generations.FindActiveAsync(ownerId))?.Id);
+            throw;
         }
 
         return GenerationView.From(generation);
