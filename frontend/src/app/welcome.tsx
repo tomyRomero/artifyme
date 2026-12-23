@@ -15,7 +15,7 @@ import { Sketch } from '@/components/canvas/Sketch';
 import { AppText, Button, PageTitle, screenBottom, screenTop, Sheet, SideBySide, UnderWords } from '@/components/ui';
 import { DrawingSunflowers } from '@/components/welcome/DrawingSunflowers';
 import { useReduceMotion } from '@/hooks/use-accessibility';
-import { useBeside, useTablet } from '@/hooks/use-room';
+import { useBeside, useLargeText, useTablet } from '@/hooks/use-room';
 import { onWeb } from '@/lib/device';
 import { usePreferences } from '@/lib/preferences';
 import { SUNFLOWERS, SUNFLOWERS_WORDS } from '@/lib/samples';
@@ -102,7 +102,8 @@ export default function WelcomeScreen() {
   }));
 
   const beside = useBeside();
-  const space = height - insets.top - insets.bottom - (beside ? ROOM_BESIDE : ROOM_FOR_WORDS);
+  const words = ROOM_FOR_WORDS + (useLargeText() ? 140 : 0);
+  const space = height - insets.top - insets.bottom - (beside ? ROOM_BESIDE : words);
   const sheet = Math.min(useTablet() ? TABLET_SHEET_WIDTH : SHEET_WIDTH, Math.max(120, space / SHEET_RATIO));
 
   const finish = (startDrawing: boolean) => {

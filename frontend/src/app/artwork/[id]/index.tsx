@@ -22,7 +22,7 @@ import {
 } from '@/components/ui';
 import { useArtworkActions } from '@/hooks/use-artwork-actions';
 import { useArtwork } from '@/hooks/use-artworks';
-import { useBeside, useTablet } from '@/hooks/use-room';
+import { useBeside, useLargeText, useTablet } from '@/hooks/use-room';
 import { canShareImages, SAVE_LABEL, SAVED_MESSAGE } from '@/lib/images';
 
 // A longer name takes two lines, in a smaller size
@@ -164,6 +164,9 @@ function useSwapScale(): number {
 function Words({ artwork, onSave }: { artwork: ArtworkDetails; onSave: () => Promise<void> }) {
   const actions = useArtworkActions();
   const [fetching, setFetching] = useState(false);
+  const lines = useLargeText() ? undefined : 2;
+  // Side by side, until the letters are too large for it
+  const button = { flexGrow: 1, flexBasis: 140 * useWindowDimensions().fontScale };
 
   // The painting is downloaded first, which can take a while
   const send = (action: () => Promise<void>) => {
@@ -176,12 +179,12 @@ function Words({ artwork, onSave }: { artwork: ArtworkDetails; onSave: () => Pro
       <AppText
         variant={artwork.title.length > SHORT_NAME ? 'title1' : 'display'}
         accessibilityRole="header"
-        numberOfLines={2}
+        numberOfLines={lines}
       >
         {artwork.title}
       </AppText>
       {artwork.description && (
-        <AppText variant="callout" numberOfLines={2} style={styles.description}>
+        <AppText variant="callout" numberOfLines={lines} style={styles.description}>
           {artwork.description}
         </AppText>
       )}
@@ -194,7 +197,7 @@ function Words({ artwork, onSave }: { artwork: ArtworkDetails; onSave: () => Pro
             label="Share"
             onPress={() => send(() => actions.share(artwork.id))}
             loading={fetching}
-            style={styles.button}
+            style={button}
           />
         ) : (
           <Button
@@ -204,7 +207,7 @@ function Words({ artwork, onSave }: { artwork: ArtworkDetails; onSave: () => Pro
             label="Save"
             onPress={() => send(onSave)}
             loading={fetching}
-            style={styles.button}
+            style={button}
           />
         )}
         <Button
@@ -213,7 +216,7 @@ function Words({ artwork, onSave }: { artwork: ArtworkDetails; onSave: () => Pro
           icon="pencil"
           label="Redraw"
           onPress={() => actions.redraw(artwork.id)}
-          style={styles.button}
+          style={button}
         />
       </View>
     </View>
@@ -246,9 +249,5 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: 12,
     marginTop: 20,
-  },
-  button: {
-    flexGrow: 1,
-    flexBasis: 140,
   },
 });

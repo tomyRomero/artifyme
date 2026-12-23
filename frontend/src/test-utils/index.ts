@@ -28,8 +28,8 @@ export function fakeResponse(status: number, body?: unknown, headers: Record<str
   } as unknown as Response;
 }
 
-export async function setWindow(width: number, height: number) {
-  const size = { width, height, scale: 2, fontScale: 1 };
+export async function setWindow(width: number, height: number, fontScale = 1) {
+  const size = { width, height, scale: 2, fontScale };
   await act(async () => Dimensions.set({ window: size, screen: size }));
 }
 

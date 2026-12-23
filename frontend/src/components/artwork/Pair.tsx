@@ -17,6 +17,7 @@ import { useReduceMotion, useScreenReader } from '@/hooks/use-accessibility';
 import { useArtworkActions } from '@/hooks/use-artwork-actions';
 import { useArtwork } from '@/hooks/use-artworks';
 import { ACTIVE_POLL_INTERVAL_MS } from '@/hooks/use-generation-flow';
+import { useLargeText } from '@/hooks/use-room';
 import { onWeb } from '@/lib/device';
 import { useDrawing } from '@/lib/drawing';
 import { canShareImages, SAVE_LABEL } from '@/lib/images';
@@ -257,6 +258,7 @@ interface PairLayoutProps {
 }
 
 function PairLayout({ width, flipped = false, pressed = false, sketch, painting, margin, title }: PairLayoutProps) {
+  const largeText = useLargeText();
   const sheet = { width: width / 2, height: (width / 2) * 1.5 };
 
   const sketchSheet = (
@@ -275,7 +277,7 @@ function PairLayout({ width, flipped = false, pressed = false, sketch, painting,
         {flipped && sketchSheet}
       </View>
       {title !== undefined && (
-        <AppText variant="headline" numberOfLines={1} style={styles.title}>
+        <AppText variant="headline" numberOfLines={largeText ? undefined : 1} style={styles.title}>
           {title}
         </AppText>
       )}

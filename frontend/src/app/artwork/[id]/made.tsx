@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, useWindowDimensions, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import type { ArtworkDetails, HowItWasMade } from '@/api/types';
 import { PainterNote } from '@/components/artwork/PainterNote';
@@ -77,6 +77,7 @@ function Making({ artwork, making }: MakingProps) {
   const style = useStyles().data?.find((option) => option.id === artwork.style)?.name ?? artwork.style;
   const seconds = making.startedAt ? (Date.parse(making.finishedAt) - Date.parse(making.startedAt)) / 1000 : null;
   const description = artwork.description?.trim() ?? '';
+  const labelWidth = 92 * Math.min(1.6, useWindowDimensions().fontScale);
   // The words can have been changed since
   const added = making.prompt.startsWith(description) ? making.prompt.slice(description.length) : null;
 
@@ -103,7 +104,7 @@ function Making({ artwork, making }: MakingProps) {
             accessibilityLabel={`${label}: ${value}`}
             style={[styles.fact, index > 0 && { borderTopWidth: 1, borderTopColor: colors.line }]}
           >
-            <AppText color="inkMuted" style={styles.label}>
+            <AppText color="inkMuted" style={{ width: labelWidth }}>
               {label}
             </AppText>
             <AppText variant="strong" style={styles.value}>
@@ -129,7 +130,8 @@ function Picture({ caption, url, tilt, margin }: PictureProps) {
       <Sheet tilt={tilt} margin={margin} style={styles.sheet}>
         <SignedImage url={url} style={styles.image} />
       </Sheet>
-      <AppText variant="label" style={styles.caption}>
+      {/* Capped so a word fits under its picture */}
+      <AppText variant="label" maxFontSizeMultiplier={1.4} style={styles.caption}>
         {caption}
       </AppText>
     </View>
@@ -174,9 +176,6 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: 14,
     paddingVertical: 8,
-  },
-  label: {
-    width: 92,
   },
   value: {
     flex: 1,

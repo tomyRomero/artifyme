@@ -15,6 +15,11 @@ export function useTablet(): boolean {
   return useWindowDimensions().width >= TABLET_WIDTH;
 }
 
+// Words that are cut short at the usual size take the lines they need at a larger one
+export function useLargeText(): boolean {
+  return useWindowDimensions().fontScale > 1.3;
+}
+
 // On a wide screen a picture is next to its words, and the paper next to its tools
 export function useBeside(): boolean {
   const { width, height } = useWindowDimensions();

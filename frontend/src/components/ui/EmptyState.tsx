@@ -1,6 +1,6 @@
 import { type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
-import { useRoom } from '@/hooks/use-room';
+import { useLargeText, useRoom } from '@/hooks/use-room';
 import { columnWidth } from '@/theme/tokens';
 import { AppText } from './AppText';
 import { Button } from './Button';
@@ -39,17 +39,20 @@ export function EmptyState({
 }: EmptyStateProps) {
   const room = useRoom();
   const button = large ? styles.wide : styles.narrow;
+  const largeText = useLargeText();
+  // The line breaks are for the usual size
+  const flowing = (words: string) => (largeText ? words.replaceAll('\n', ' ') : words);
 
   return (
     <View style={[styles.container, top === undefined ? styles.centered : { paddingTop: top * room }]}>
       {picture}
       <View style={[styles.words, picture !== undefined && { marginTop: gap * room }]}>
         <AppText variant={large ? 'display' : 'title1'} accessibilityRole="header" style={styles.text}>
-          {title}
+          {flowing(title)}
         </AppText>
         {body && (
           <AppText color="inkMuted" balanced style={styles.text}>
-            {body}
+            {flowing(body)}
           </AppText>
         )}
       </View>

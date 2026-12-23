@@ -24,7 +24,7 @@ import {
   SideBySide,
 } from '@/components/ui';
 import { useBackButton } from '@/hooks/use-back-button';
-import { useBeside, useRoom, useTablet } from '@/hooks/use-room';
+import { useBeside, useLargeText, useRoom, useTablet } from '@/hooks/use-room';
 import { POLL_INTERVAL_MS, useGenerationArtwork } from '@/hooks/use-generation-flow';
 import { useHaptics } from '@/lib/haptics';
 import { useNotificationSupport, useTurnOnNotifications } from '@/lib/notifications';
@@ -273,7 +273,8 @@ function Failed({ problem }: { problem: Problem }) {
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   // What the header, the words and two or three buttons leave
-  const space = height - insets.top - insets.bottom - (problem.reword ? 498 : 370);
+  const words = (problem.reword ? 498 : 370) + (useLargeText() ? 200 : 0);
+  const space = height - insets.top - insets.bottom - words;
   const largest = Math.min(width * 0.62, useTablet() ? space / 1.5 - 60 : height * 0.286, space / 1.5);
   const paperWidth = beside ? Math.min(width * 0.3, (height - 300) / 1.7) : Math.max(90, largest);
   const room = useRoom();

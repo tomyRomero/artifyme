@@ -11,7 +11,7 @@ import MadeScreen from '@/app/artwork/[id]/made';
 import type { ArtworkDetails } from '@/api/types';
 import { PreferencesProvider } from '@/lib/preferences';
 import { session } from '@/lib/session';
-import { fakeResponse, fakeTokens, testQueryClient } from '@/test-utils';
+import { fakeResponse, fakeTokens, setWindow, testQueryClient } from '@/test-utils';
 import { couch, styles } from '@/test-utils/studio';
 
 jest.mock('expo-router', () => ({
@@ -35,6 +35,7 @@ beforeAll(() => {
 
 beforeEach(async () => {
   jest.clearAllMocks();
+  await setWindow(402, 874);
   stored = { ...couch, creationDateTime: '2026-03-12T12:00:00Z' };
   offline = false;
   deleted.length = 0;
@@ -80,6 +81,16 @@ describe('an artwork', () => {
     expect(await screen.findByRole('header', { name: 'Couch' })).toBeTruthy();
     expect(screen.getByText('a comfy couch')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Bring the sketch to the front' })).toBeTruthy();
+  });
+
+  it('cuts its words short, but not at a large text size', async () => {
+    await renderArtwork();
+    const words = await screen.findByText('a comfy couch');
+    expect(words.props.numberOfLines).toBe(2);
+
+    await setWindow(402, 874, 2);
+
+    expect(screen.getByText('a comfy couch').props.numberOfLines).toBeUndefined();
   });
 
   it('brings the sketch to the front, and back', async () => {
