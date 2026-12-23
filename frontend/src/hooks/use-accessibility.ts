@@ -31,7 +31,12 @@ function followSetting(event: SettingEvent, read: () => Promise<boolean>): () =>
     };
   }
 
-  return () => useSyncExternalStore(subscribe, () => enabled);
+  return () =>
+    useSyncExternalStore(
+      subscribe,
+      () => enabled,
+      () => false,
+    );
 }
 
 export const useReduceMotion = followSetting('reduceMotionChanged', () => AccessibilityInfo.isReduceMotionEnabled());

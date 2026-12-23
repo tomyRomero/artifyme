@@ -5,12 +5,13 @@ import { QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react-native';
 import ProfileScreen from '@/app/(tabs)/profile';
 import ArtworkScreen from '@/app/artwork/[id]';
+import { useReduceMotion, useScreenReader } from '@/hooks/use-accessibility';
 import { showAlert } from '@/lib/alerts';
 import { deviceModel } from '@/lib/device';
 import { notificationSupport } from '@/lib/notifications';
 import { PreferencesProvider } from '@/lib/preferences';
 import * as secureStore from '@/lib/secure-store.web';
-import { session } from '@/lib/session';
+import { session, useSession } from '@/lib/session';
 import * as textFiles from '@/lib/text-files.web';
 import { fakeResponse, fakeTokens, setUpNotifications, testQueryClient } from '@/test-utils';
 import { couch, styles } from '@/test-utils/studio';
@@ -74,6 +75,10 @@ async function renderSignedIn(screenElement: React.ReactElement) {
   );
 }
 
+const { renderToString } = jest.requireActual<{ renderToString: (element: React.ReactElement) => string }>(
+  'react-dom/server',
+);
+
 describe('in a browser', () => {
   it('keeps the tokens for the tab only', async () => {
     await secureStore.setItemAsync('artifyme.refreshToken', 'secret');
@@ -94,6 +99,14 @@ describe('in a browser', () => {
 
     textFiles.writeText('preferences', null);
     expect(await textFiles.readText('preferences')).toBeNull();
+  });
+
+  it('renders its pages at export, with no browser to ask', () => {
+    function Page() {
+      return `${useSession().status}, reduce motion ${useReduceMotion()}, screen reader ${useScreenReader()}`;
+    }
+
+    expect(renderToString(<Page />)).toMatch(/, reduce motion false, screen reader false$/);
   });
 
   it('asks in a browser dialog', () => {
