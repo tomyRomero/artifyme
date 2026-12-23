@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { IconButton, selectedState } from '@/components/ui';
 import { BRUSHES, isShape, LINES, useBrush, type Tool } from '@/lib/brush';
 import { useHaptics } from '@/lib/haptics';
@@ -16,6 +16,8 @@ interface ToolRowProps {
 
 // How wide each line looks on its button
 const DOTS = [6, 11, 18];
+// Five tools, the divider and three sizes, with the margins
+const ROW_WIDTH = 344;
 
 export function ToolRow({ menu, onOpenMenu, upright = false }: ToolRowProps) {
   const { colors } = useTheme();
@@ -23,6 +25,9 @@ export function ToolRow({ menu, onOpenMenu, upright = false }: ToolRowProps) {
   const haptic = useHaptics();
   const erasing = brush.tool === 'eraser';
   const shape = isShape(brush.tool) ? brush.tool : null;
+  // On the narrowest phones the touch areas overlap a little, and stay as large
+  const { width } = useWindowDimensions();
+  const closer = !upright && width < ROW_WIDTH && { marginHorizontal: (width - ROW_WIDTH) / 10 };
 
   const choose = (tool: Tool) => {
     if (tool !== brush.tool) {
@@ -39,6 +44,7 @@ export function ToolRow({ menu, onOpenMenu, upright = false }: ToolRowProps) {
           icon={tool}
           accessibilityLabel={label}
           selected={brush.tool === tool}
+          style={closer}
           onPress={() => choose(tool)}
         />
       ))}
@@ -46,6 +52,7 @@ export function ToolRow({ menu, onOpenMenu, upright = false }: ToolRowProps) {
         icon={shape ?? 'shape'}
         accessibilityLabel="Shapes"
         selected={shape !== null}
+        style={closer}
         expanded={menu === 'shape'}
         onPress={() => onOpenMenu('shape')}
       />
@@ -54,6 +61,7 @@ export function ToolRow({ menu, onOpenMenu, upright = false }: ToolRowProps) {
         accessibilityLabel="Eraser"
         accessibilityHint={erasing ? 'Offers to clear the paper' : undefined}
         selected={erasing}
+        style={closer}
         expanded={menu === 'eraser'}
         onPress={() => (erasing ? onOpenMenu('eraser') : choose('eraser'))}
       />
