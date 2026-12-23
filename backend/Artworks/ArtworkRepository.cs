@@ -58,9 +58,9 @@ public class ArtworkRepository : IArtworkRepository
     private static string EscapeLike(string text) =>
         text.Replace(LikeEscape, LikeEscape + LikeEscape).Replace("%", LikeEscape + "%").Replace("_", LikeEscape + "_").Replace("[", LikeEscape + "[");
 
+    // Writes only the columns that changed: a redraw may have replaced the images meanwhile
     public async Task UpdateArtworkAsync(Artwork artwork)
     {
-        _context.Artworks.Update(artwork);
         await _context.SaveChangesAsync();
     }
 

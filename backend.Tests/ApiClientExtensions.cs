@@ -44,7 +44,7 @@ public static class ApiClientExtensions
     }
 
     public static async Task<string> StartGenerationAsync(this HttpClient client, string title = "Couch",
-        string description = "A comfy couch", string? style = null)
+        string description = "A comfy couch", string? style = null, string? artworkId = null)
     {
         var started = await client.PostAsJsonAsync("/api/v1/generations", new
         {
@@ -52,6 +52,7 @@ public static class ApiClientExtensions
             title,
             description,
             style,
+            artworkId,
             paths = new[]
             {
                 new { path = new[] { "M1,1 ", "2,2 " }, color = "#171A21", size = 4 },
