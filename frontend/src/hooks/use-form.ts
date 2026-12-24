@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ValidationError, type AnyObjectSchema } from 'yup';
 import { announceProblems } from '@/lib/announce';
 
@@ -49,12 +49,14 @@ export function useFieldErrors<T extends object>(schema: AnyObjectSchema) {
 
 export function useForm<T extends Record<string, string>>(schema: AnyObjectSchema, initial: T) {
   const [values, setValues] = useState<T>(initial);
+  // A password manager fills two fields before the next render
+  const latest = useRef(initial);
   const { errors, check, reject, recheck, validate } = useFieldErrors<T>(schema);
 
   const change = (name: keyof T, text: string) => {
-    const next = { ...values, [name]: text };
-    setValues(next);
-    recheck(next);
+    latest.current = { ...latest.current, [name]: text };
+    setValues(latest.current);
+    recheck(latest.current);
   };
 
   return {
@@ -66,7 +68,7 @@ export function useForm<T extends Record<string, string>>(schema: AnyObjectSchem
     field: (name: keyof T) => ({
       value: values[name],
       onChangeText: (text: string) => change(name, text),
-      onBlur: () => check(name, values),
+      onBlur: () => check(name, latest.current),
       error: errors[name],
     }),
     validate: () => validate(values),
