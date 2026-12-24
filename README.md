@@ -68,8 +68,10 @@ docker compose --profile app up -d --build --wait
 cd frontend
 cp .env-example .env    # for a phone, your computer's network address
 npm install
-npm run web             # or npm start, for Expo Go
+npm run web             # or npm start, for Expo Go in a simulator
 ```
+
+For an iPhone, run `npx expo run:ios --device`. It needs Xcode and a paid Apple developer account, for the notifications. The App Store's Expo Go no longer opens SDK 57.
 
 On Apple silicon, turn on Rosetta in Docker Desktop, or SQL Server crashes.
 
