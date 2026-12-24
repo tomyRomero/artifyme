@@ -43,8 +43,8 @@ export default function ContactScreen() {
       </View>
 
       <AppText style={styles.bio}>
-        I build home care software at MEDsys, working across C#/.NET services, React frontends and the SQL Server behind
-        scheduling, billing and authorizations. Nights and weekends I ship my own projects end to end, like this one.
+        I build web and mobile apps end to end: C#/.NET services, React and React Native frontends, and the SQL Server
+        behind them. ArtifyMe is one of my own projects.
       </AppText>
       <AppText variant="subhead" color="inkMuted" style={styles.place}>
         Ocala, Florida. English and Spanish.

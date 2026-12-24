@@ -83,6 +83,16 @@ async function type(label: string, text: string) {
 }
 
 describe('signing in', () => {
+  // Both fields change before the screen is drawn again
+  async function fillAtOnce() {
+    const email = screen.getByLabelText('Email');
+    const password = screen.getByLabelText('Password');
+    await act(async () => {
+      email.props.onChangeText('ada@example.com');
+      password.props.onChangeText('correct horse battery');
+    });
+  }
+
   it('signs in with the trimmed email, then goes back to what needed it', async () => {
     await renderScreen(<SignInScreen />);
     await type('Email', ' ada@example.com ');
@@ -134,6 +144,27 @@ describe('signing in', () => {
 
     expect(screen.queryByText('Password is required')).toBeNull();
     expect(screen.getByText('Email is required')).toBeTruthy();
+  });
+
+  it('keeps both fields when a password manager fills them at once', async () => {
+    await renderScreen(<SignInScreen />);
+
+    await fillAtOnce();
+
+    expect(screen.getByLabelText('Email').props.value).toBe('ada@example.com');
+    expect(screen.getByLabelText('Password').props.value).toBe('correct horse battery');
+  });
+
+  it('takes both mistakes away when a password manager fixes them at once', async () => {
+    await renderScreen(<SignInScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Sign in' }));
+    expect(screen.getByText('Email is required')).toBeTruthy();
+    expect(screen.getByText('Password is required')).toBeTruthy();
+
+    await fillAtOnce();
+
+    expect(screen.queryByText('Email is required')).toBeNull();
+    expect(screen.queryByText('Password is required')).toBeNull();
   });
 
   it('says under the password that it or the email is wrong, until it is typed again', async () => {

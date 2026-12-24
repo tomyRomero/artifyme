@@ -68,6 +68,14 @@
           "isAccessMediaLocationEnabled": false,
           "granularPermissions": ["photo"]
         }
+      ],
+      [
+        "expo-build-properties",
+        {
+          "ios": {
+            "enableSceneSupport": true
+          }
+        }
       ]
     ],
     "experiments": {
